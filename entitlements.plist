@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Extra permissions ClipSort asks for under Apple's "hardened runtime" (needed for notarisation).
+  sign_and_notarise.sh attaches this to the app. Keep the list short: each one weakens a protection.
+-->
+<plist version="1.0">
+<dict>
+  <!-- Python's ctypes and PyObjC build small pieces of machine code while running (libffi
+       "closures"). That's how ClipSort talks to MediaInfo and to the macOS window. -->
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+</dict>
+</plist>

@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Build output (made by build_mac.sh / sign_and_notarise.sh)
+build/
+dist/
+*.dmg
+
+# The downloaded scene-tagging model is never committed (GitHub rejects files over 100 MB)
+scene_model/
+*.partial
+
+# Footage, frames and screenshots stay on the Mac
+*.mov
+*.mp4
+*.MOV
+*.MP4
+
+# macOS
+.DS_Store

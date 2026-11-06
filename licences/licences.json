@@ -1,0 +1,21 @@
+[
+  {"name": "FFmpeg", "version": "9.0", "licence": "GPL 2.0 or later", "file": "FFmpeg.txt", "use": "Thumbnails, filmstrips, preview copies and audio for speech detection", "url": "https://ffmpeg.org", "source": "https://ffmpeg.org/releases/ffmpeg-9.0.tar.xz"},
+  {"name": "ExifTool", "version": "13.60", "licence": "Perl Artistic License or GPL", "file": "ExifTool.txt", "use": "Camera models, maker notes, GPS and photo orientation", "url": "https://exiftool.org"},
+  {"name": "MediaInfoLib", "version": "", "licence": "BSD 2-Clause", "file": "MediaInfoLib.txt", "use": "Codec, resolution, frame rate and other technical details", "url": "https://mediaarea.net/en/MediaInfo"},
+  {"name": "YuNet face detector", "version": "2023mar", "licence": "MIT", "file": "YuNet.txt", "use": "Finds faces for auto-tagging (never who someone is)", "url": "https://github.com/opencv/opencv_zoo"},
+  {"name": "ONNX Runtime", "version": "1.31.1", "licence": "MIT", "file": "onnxruntime.txt", "use": "Runs the face detector on this Mac", "url": "https://onnxruntime.ai"},
+  {"name": "NumPy", "version": "2.5.4", "licence": "BSD 3-Clause", "file": "numpy.txt", "use": "Number crunching for auto-tagging", "url": "https://numpy.org"},
+  {"name": "SigLIP (scene model, downloaded on request)", "version": "base-patch16-224", "licence": "Apache 2.0", "file": "SigLIP.txt", "use": "Scene tags such as Landscape, Food and Water. Not included: downloaded only if you choose to", "url": "https://huggingface.co/google/siglip-base-patch16-224"},
+  {"name": "SentencePiece", "version": "0.2.3", "licence": "Apache 2.0", "file": "sentencepiece.txt", "use": "Reads the scene-tag descriptions for the scene model", "url": "https://github.com/google/sentencepiece"},
+  {"name": "pymediainfo", "version": "7.0.1", "licence": "MIT", "file": "pymediainfo.txt", "use": "Connects ClipSort to MediaInfoLib", "url": "https://github.com/sbraz/pymediainfo"},
+  {"name": "imageio-ffmpeg", "version": "0.8.1", "licence": "BSD 2-Clause", "file": "imageio-ffmpeg.txt", "use": "Supplies the ffmpeg program", "url": "https://github.com/imageio/imageio-ffmpeg"},
+  {"name": "py-webrtcvad and WebRTC VAD", "version": "2.0.14", "licence": "MIT and BSD 3-Clause", "file": "webrtcvad.txt", "use": "Speech detection for A-Roll and B-Roll", "url": "https://github.com/daanzu/py-webrtcvad-wheels"},
+  {"name": "pywebview", "version": "6.2.1", "licence": "BSD 3-Clause", "file": "pywebview.txt", "use": "The native app window", "url": "https://pywebview.flowrl.com"},
+  {"name": "PyObjC", "version": "13.0", "licence": "MIT", "file": "PyObjC.txt", "use": "Lets pywebview talk to macOS", "url": "https://github.com/ronaldoussoren/pyobjc"},
+  {"name": "Bottle", "version": "0.13.4", "licence": "MIT", "file": "bottle.txt", "use": "Used inside pywebview", "url": "https://bottlepy.org"},
+  {"name": "proxy_tools", "version": "0.1.0", "licence": "MIT", "file": "proxy_tools.txt", "use": "Used inside pywebview", "url": "https://github.com/jtushman/proxy_tools"},
+  {"name": "Python", "version": "3.12", "licence": "PSF License", "file": "Python.txt", "use": "Runs ClipSort's engine", "url": "https://www.python.org"},
+  {"name": "typing_extensions", "version": "4.16.0", "licence": "PSF License", "file": "typing_extensions.txt", "use": "Used inside pywebview", "url": "https://github.com/python/typing_extensions"},
+  {"name": "Instrument Sans", "version": "", "licence": "SIL Open Font License 1.1", "file": "InstrumentSans-OFL.txt", "use": "Interface typeface", "url": "https://github.com/Instrument/instrument-sans"},
+  {"name": "IBM Plex Mono", "version": "", "licence": "SIL Open Font License 1.1", "file": "IBMPlexMono-OFL.txt", "use": "Typeface for numbers and labels", "url": "https://github.com/IBM/plex"}
+]

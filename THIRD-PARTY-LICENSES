@@ -1,0 +1,125 @@
+THIRD-PARTY LICENCES
+====================
+
+ClipSort includes the open-source software, model and typefaces below. The full text of each
+licence is in the licences/ folder (inside the app: Contents/Resources/licences), and in the app
+under Settings › Licences. The SigLIP scene model is not included in the app: it is downloaded
+only if the user presses "Download scene tagging model" in Settings.
+
+When you add or upgrade one of these: put its licence text in licences/, add or update its entry
+in licences/licences.json, and add it to this list.
+
+FFmpeg 9.0
+  Licence:  GPL 2.0 or later
+  Used for: Thumbnails, filmstrips, preview copies and audio for speech detection
+  Website:  https://ffmpeg.org
+  Source:   https://ffmpeg.org/releases/ffmpeg-9.0.tar.xz
+  Full text: licences/FFmpeg.txt
+
+ExifTool 13.60
+  Licence:  Perl Artistic License or GPL
+  Used for: Camera models, maker notes, GPS and photo orientation
+  Website:  https://exiftool.org
+  Full text: licences/ExifTool.txt
+
+MediaInfoLib
+  Licence:  BSD 2-Clause
+  Used for: Codec, resolution, frame rate and other technical details
+  Website:  https://mediaarea.net/en/MediaInfo
+  Full text: licences/MediaInfoLib.txt
+
+YuNet face detector 2023mar
+  Licence:  MIT
+  Used for: Finds faces for auto-tagging (never who someone is)
+  Website:  https://github.com/opencv/opencv_zoo
+  Full text: licences/YuNet.txt
+
+ONNX Runtime 1.31.1
+  Licence:  MIT
+  Used for: Runs the face detector on this Mac
+  Website:  https://onnxruntime.ai
+  Full text: licences/onnxruntime.txt
+
+NumPy 2.5.4
+  Licence:  BSD 3-Clause
+  Used for: Number crunching for auto-tagging
+  Website:  https://numpy.org
+  Full text: licences/numpy.txt
+
+SigLIP (scene model, downloaded on request) base-patch16-224
+  Licence:  Apache 2.0
+  Used for: Scene tags such as Landscape, Food and Water. Not included: downloaded only if you choose to
+  Website:  https://huggingface.co/google/siglip-base-patch16-224
+  Full text: licences/SigLIP.txt
+
+SentencePiece 0.2.3
+  Licence:  Apache 2.0
+  Used for: Reads the scene-tag descriptions for the scene model
+  Website:  https://github.com/google/sentencepiece
+  Full text: licences/sentencepiece.txt
+
+pymediainfo 7.0.1
+  Licence:  MIT
+  Used for: Connects ClipSort to MediaInfoLib
+  Website:  https://github.com/sbraz/pymediainfo
+  Full text: licences/pymediainfo.txt
+
+imageio-ffmpeg 0.8.1
+  Licence:  BSD 2-Clause
+  Used for: Supplies the ffmpeg program
+  Website:  https://github.com/imageio/imageio-ffmpeg
+  Full text: licences/imageio-ffmpeg.txt
+
+py-webrtcvad and WebRTC VAD 2.0.14
+  Licence:  MIT and BSD 3-Clause
+  Used for: Speech detection for A-Roll and B-Roll
+  Website:  https://github.com/daanzu/py-webrtcvad-wheels
+  Full text: licences/webrtcvad.txt
+
+pywebview 6.2.1
+  Licence:  BSD 3-Clause
+  Used for: The native app window
+  Website:  https://pywebview.flowrl.com
+  Full text: licences/pywebview.txt
+
+PyObjC 13.0
+  Licence:  MIT
+  Used for: Lets pywebview talk to macOS
+  Website:  https://github.com/ronaldoussoren/pyobjc
+  Full text: licences/PyObjC.txt
+
+Bottle 0.13.4
+  Licence:  MIT
+  Used for: Used inside pywebview
+  Website:  https://bottlepy.org
+  Full text: licences/bottle.txt
+
+proxy_tools 0.1.0
+  Licence:  MIT
+  Used for: Used inside pywebview
+  Website:  https://github.com/jtushman/proxy_tools
+  Full text: licences/proxy_tools.txt
+
+Python 3.12
+  Licence:  PSF License
+  Used for: Runs ClipSort's engine
+  Website:  https://www.python.org
+  Full text: licences/Python.txt
+
+typing_extensions 4.16.0
+  Licence:  PSF License
+  Used for: Used inside pywebview
+  Website:  https://github.com/python/typing_extensions
+  Full text: licences/typing_extensions.txt
+
+Instrument Sans
+  Licence:  SIL Open Font License 1.1
+  Used for: Interface typeface
+  Website:  https://github.com/Instrument/instrument-sans
+  Full text: licences/InstrumentSans-OFL.txt
+
+IBM Plex Mono
+  Licence:  SIL Open Font License 1.1
+  Used for: Typeface for numbers and labels
+  Website:  https://github.com/IBM/plex
+  Full text: licences/IBMPlexMono-OFL.txt

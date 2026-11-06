@@ -1,0 +1,150 @@
+# ClipSort
+
+A desktop app that sorts creator footage into a clean folder library. Point it at a card dump, a folder or your T7, check the results, then press **Organise**.
+
+**What it sorts by**
+
+| Category | How it's worked out |
+|---|---|
+| **A-Roll / B-Roll** | Offline speech detection on each clip's audio. If at least 30% of the clip is sustained speech, it's A-Roll. One click overrides it. |
+| **Vertical / Horizontal / Square** | Frame size plus the rotation flag (iPhone clips filmed upright are stored sideways with a rotation flag) |
+| **Camera** | Make/model in the file metadata. If that's missing, the file naming (P1000123 = LUMIX, IMG_ = iPhone, DJI_, GoPro…) |
+| **Resolution** | 8K / 6K / 5K / 4K / 2.7K / 1440p / 1080p / 720p for video, megapixels for photos |
+| **Frame rate** | 24p / 25p / 30p / 50p / 60p / 120p… Anything 48p or above is flagged **Slow-mo** |
+| **Colour profile** | Log curves from every major brand: Panasonic **V-Log / V-Log L**, Sony **S-Log3 / S-Log2**, Canon **C-Log3 / C-Log2 / C-Log**, Fujifilm **F-Log2 / F-Log2 C / F-Log**, Nikon **N-Log**, DJI **D-Log M / D-Log**, **Apple Log**, GoPro **GP-Log**, Insta360 **I-Log**, Leica **L-Log**, ARRI **LogC4 / LogC3**, RED **Log3G10**, Z CAM **ZLog2**, **Blackmagic Film**, **Samsung Log**. Also **HLG**, **HDR (PQ)** and **Rec.709**. ClipSort checks maker notes and camera sidecar files (Sony XML, DJI SRT) first. If neither names the profile, it guesses the brand's log for untagged 10-bit clips and flags them as *Profile guessed*. You can change any clip, one at a time or in bulk. |
+| **Shoot** | Clips are grouped by time: a gap of more than 2 hours (adjustable) starts a new shoot |
+| **Location** | iPhone/drone GPS is turned into a place name. **Offline by default**: a built-in database of cities and towns gives names like "Camden Town". You can also look up finer neighbourhood names online (e.g. "South Bank"). Other clips from the same shoot share the location, so LUMIX clips get one too. |
+| **Date / Month** | Recording time. When the camera's embedded time and the file time disagree, ClipSort checks one against the other. |
+| **Media type** | Video, Photos (JPG/HEIC/RAW), Audio (mic WAVs etc.) |
+| **Misfires** | Clips under 2 seconds are set aside in `_Review/` |
+| **Content** (optional, off by default) | Settings › Auto-tagging. **People:** suggests **Interview** (two or more faces, steady camera, sustained speech) or **Talking head** (one face, sustained speech), using a tiny face *detector* (YuNet) that finds faces, never who someone is. **Scenes:** suggests **Landscape, City street, Food, Crowd, Product, Interior, Water, Vehicle** or **Nature** from what the shot looks like (Google's SigLIP model, a one-off 206 MB download from Settings, then fully offline). People tags win over scene tags. Everything runs on this Mac; tags are always shown as *suggested*; change any clip, or many at once, with the Content menu or keys `1`–`9`, `0`. |
+| **Duplicates** | The same file found twice (e.g. on two cards) is copied only once |
+
+**What else it does**
+
+- **Folder structure builder:** drag levels into any order (default `Shoot › A/B Roll › Orientation`) and see a live preview of the folders before anything is touched.
+- **Copy or Move:**
+  - Copy writes to a temporary `.partial` file and checks the size before it counts as done. You can also turn on full checksum verification.
+  - Move is instant on the same drive.
+- **Undo:** every run is logged in `<destination>/.clipsort/` and can be undone from the results screen or from Settings › History.
+- **Safe to re-run:** files that are already in place are skipped.
+- **DaVinci Resolve CSV:** keywords, scene (shoot), shot (A/B) and a description for every clip. In Resolve, use *File › Import Metadata To › Media Pool* and match by file name.
+- **Daylight / Night / Match Mac:** the appearance switch at the bottom of the sidebar. Match Mac follows your system setting live.
+- **Camera sidecars travel with their clips:** Sony `M01.XML`, DJI `.SRT` and so on, renamed to match if you add specs to filenames.
+- **Catalogue CSV:** every technical detail for every clip, which you can open in Excel or Power BI.
+
+---
+
+## Quick start (on your Mac)
+
+1. Double-click **`Setup.command`** (once). It creates a private Python environment and installs four libraries. If you have `uv` it uses that.
+2. Double-click **`Run ClipSort.command`**.
+
+ExifTool is **built in** (in `vendor/exiftool`, run with the Perl that ships with every Mac), so there's nothing else to install. It's what reads camera models, maker notes, GPS, photo orientation and offline place names.
+
+> If macOS says the `.command` file "can't be opened", right-click it, choose **Open**, then confirm. Or run `bash Setup.command` in Terminal.
+
+### Build a real `.app`
+
+```bash
+bash build_mac.sh
+```
+
+This produces `dist/ClipSort.app` (drag it to Applications) and `dist/ClipSort.dmg`. Python, ffmpeg, MediaInfo, ExifTool and the fonts are all bundled inside, so the app runs on another Mac without installing anything. It's built for **Apple silicon Macs on macOS 12 or later** (set in `ClipSort.spec`).
+
+To check a build works (ffmpeg, MediaInfo, ExifTool, speech detection, interface and licence files):
+
+```bash
+dist/ClipSort.app/Contents/MacOS/ClipSort --check
+```
+
+**Sharing it with other people:** an app you build yourself runs fine on your own Mac. Before strangers can open it without Gatekeeper warnings, it has to be signed with an Apple Developer ID ($99/year) and notarised. See "Shipping" below.
+
+---
+
+## How it's built (the framework, in plain English)
+
+```
+┌───────────────────────── ClipSort.app ─────────────────────────┐
+│                                                                │
+│   Native Mac window  (pywebview → Apple's WebKit, like Safari) │
+│        │ shows                                                 │
+│        ▼                                                       │
+│   ui/index.html + styles.css + app.js   ← the interface        │
+│        │ fetch("/api/scan") …                                  │
+│        ▼                                                       │
+│   clipsort/server.py   ← tiny local web server (127.0.0.1)     │
+│        │ calls                                                 │
+│        ▼                                                       │
+│   The Python engine                                            │
+│     scanner.py   find files, run analysis in parallel, shoots  │
+│     metadata.py  MediaInfo/ExifTool → camera, res, fps…        │
+│     logprofiles.py  log / HDR detection across camera brands   │
+│     speech.py    ffmpeg audio → WebRTC VAD → A/B roll          │
+│     autotag.py   optional: faces + steadiness + speech → tags  │
+│     scenes.py    optional: SigLIP scene tags (model downloaded) │
+│     thumbs.py    ffmpeg/sips thumbnails                        │
+│     geocode.py   GPS → place name (offline, or OpenStreetMap)  │
+│     organiser.py plan → copy/move → undo log → CSV exports     │
+└────────────────────────────────────────────────────────────────┘
+```
+
+**Why this stack?**
+
+- **Python for the engine.** It's the language you already know, and the strongest ecosystem for reading media metadata. Anything you want to add later (a new category, an AI tagger) is a few lines of Python.
+- **HTML/CSS for the interface.** It's the quickest way to build a modern, polished UI: cards, drag-and-drop, animations, a dark theme. **pywebview** shows it in a real native Mac window using the system's own WebKit, so the app stays light. It doesn't ship a whole Chrome the way Electron does.
+- **A small local server between them.** The UI and engine talk over `http://127.0.0.1` with a random per-launch token, so no other app or website can call it. As a bonus, `python app.py --browser` runs the exact same app in your browser, which is handy for development.
+- **No system installs needed.** `pymediainfo` ships MediaInfo, `imageio-ffmpeg` ships ffmpeg, `webrtcvad-wheels` ships Google's speech detector, and ExifTool is in `vendor/`. PyInstaller packs it all into one `.app`.
+- **Typefaces:** *Instrument Sans* for the interface and *IBM Plex Mono* for numbers and labels. Both are bundled in `ui/fonts` under the SIL Open Font License, so they're free to ship in a paid app and need no internet.
+
+**Where to change things**
+
+| I want to… | Edit |
+|---|---|
+| Tune A-Roll sensitivity | `A_ROLL_RATIO` / `A_ROLL_MIN_SECONDS` in `clipsort/speech.py` |
+| Change the misfire length | `MISFIRE_SECONDS` in `clipsort/scanner.py` |
+| Add a folder level / category | `LEVELS` + `level_value()` in `clipsort/organiser.py`, plus a facet in `ui/app.js` (`FACETS`) |
+| Add or tweak a log profile | `PATTERNS`, `GROUPS` and `BRAND_LOG` in `clipsort/logprofiles.py` |
+| Change the Daylight / Night palettes | the two `:root[data-theme=…]` blocks at the top of `ui/styles.css` |
+| Tune people tags | the constants at the top of `clipsort/autotag.py`, rules in `suggest_tag()` |
+| Add, remove or reword scene tags | `SCENE_TAGS` at the top of `clipsort/scenes.py` (each tag has a few things to look for); thresholds just below it |
+| Rename cameras (e.g. "LUMIX S1M2ES" → "S1IIE") | `friendly_camera()` in `clipsort/metadata.py` |
+
+ClipSort's own data (settings, thumbnail cache, analysis cache) lives in `~/Library/Application Support/ClipSort`. Re-scanning the same files is near-instant because results are cached.
+
+---
+
+## Known limits (v1)
+
+- **A/B roll is a heuristic.** Talking over B-roll, music or a loud crowd can fool it. That's why every card has an **A | B** toggle and the keyboard shortcuts (`A`, `B`, `X`, arrows) exist.
+- **Colour profile:** some cameras don't record which log curve they used. When that happens ClipSort makes an educated guess, and those clips show up under the *Profile guessed* filter. Select them and fix them in one go with *Colour profile ▾*.
+- **Location:** the LUMIX doesn't write GPS into video. Location comes from your iPhone clips in the same shoot, or you type it into the shoot header.
+
+## Shipping (when you're ready to sell or share)
+
+1. Join the Apple Developer Program and create a "Developer ID Application" certificate (Xcode › Settings › Accounts › Manage Certificates).
+2. Once, save your notarisation login in the keychain: `xcrun notarytool store-credentials ClipSort-notary --apple-id you@example.com --team-id ABCDE12345` (it asks for an app-specific password).
+3. Every release: `bash build_mac.sh`, then `bash sign_and_notarise.sh`. The script signs every program and library inside the app with the hardened runtime, runs the self-check, makes a signed `dist/ClipSort.dmg`, sends it to Apple, and staples the approval to it.
+4. Test the DMG on a Mac (or a new user account) without Homebrew or Python.
+5. Sell the DMG via Gumroad / Lemon Squeezy, the same way you would a LUT pack.
+
+No certificate yet? `bash sign_and_notarise.sh --test` does the same signing ad hoc and skips Apple, to prove the app still works once hardened.
+
+## Credits & licences
+
+ClipSort bundles open-source tools and typefaces. Their licences are in `licences/` and inside the app (Settings › Licences, or `ClipSort.app/Contents/Resources/licences`).
+
+- [FFmpeg](https://ffmpeg.org) 9.0 (via imageio-ffmpeg): GPL 2.0 or later, because this build includes x264 and x265. ClipSort runs it as a separate program, so ClipSort's own code can stay closed. You must pass on the licence and make its source available (`licences/FFmpeg.txt`).
+- [ExifTool](https://exiftool.org) by Phil Harvey: same terms as Perl (Artistic License or GPL)
+- MediaInfoLib (via pymediainfo): BSD 2-Clause
+- WebRTC VAD (via webrtcvad-wheels): MIT and BSD 3-Clause
+- pywebview (with PyObjC, Bottle, proxy_tools): BSD / MIT
+- Python: PSF License
+- [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) face detection model (`models/`): MIT
+- [ONNX Runtime](https://onnxruntime.ai): MIT (with its own third-party notices)
+- [NumPy](https://numpy.org): BSD 3-Clause
+- [SigLIP](https://huggingface.co/google/siglip-base-patch16-224) scene model by Google: Apache 2.0. **Not bundled**: downloaded only when the user presses *Download scene tagging model*, from a pinned version, checksum-verified (`licences/SigLIP.txt`)
+- [SentencePiece](https://github.com/google/sentencepiece): Apache 2.0
+- Instrument Sans and IBM Plex Mono: SIL Open Font License 1.1
+
+`THIRD-PARTY-LICENSES` lists them all. When you add or upgrade one, update its file in `licences/`, its entry in `licences/licences.json`, and `THIRD-PARTY-LICENSES`.

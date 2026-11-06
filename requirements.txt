@@ -1,0 +1,13 @@
+# Desktop window (uses the Mac's built-in WebKit, like Safari)
+pywebview>=5.0
+# Reads technical metadata from video/photo/audio files (bundles MediaInfo on macOS)
+pymediainfo>=6.1
+# A self-contained ffmpeg binary, used for thumbnails + reading audio for speech detection
+imageio-ffmpeg>=0.5
+# Google's WebRTC voice-activity detector (A-Roll vs B-Roll)
+webrtcvad-wheels>=2.0.14
+# Auto-tagging (optional): runs the small YuNet face detector in models/ on this Mac
+onnxruntime>=1.20
+numpy>=1.26
+# Scene tagging (optional): reads tag descriptions for the SigLIP model, which is downloaded on request
+sentencepiece>=0.2

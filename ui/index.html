@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipSort</title>
+<script>
+  /* Apply the saved appearance before the first paint, so there's no flash */
+  (function () {
+    var t = new URLSearchParams(location.search).get("theme") || "system";
+    document.documentElement.dataset.theme = ["light", "dark", "system"].indexOf(t) >= 0 ? t : "system";
+  })();
+</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <!-- ============ Sidebar ============ -->
+  <aside class="rail">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><rect x="3" y="7" width="26" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h26M9 7v5M15 7v5M21 7v5" stroke="currentColor" stroke-width="2"/><circle cx="24.5" cy="19" r="2.5" fill="var(--accent)"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">ClipSort</div>
+        <div class="brand-sub">Footage organiser</div>
+      </div>
+    </div>
+
+    <nav class="steps" id="steps">
+      <button class="step active" data-view="import"><span class="step-n">1</span><span><b>Import</b><small>Choose footage</small></span></button>
+      <button class="step" data-view="review" disabled><span class="step-n">2</span><span><b>Review</b><small id="step-review-sub">Check categories</small></span></button>
+      <button class="step" data-view="organise" disabled><span class="step-n">3</span><span><b>Organise</b><small>Build folders</small></span></button>
+    </nav>
+
+    <div class="rail-spacer"></div>
+    <div class="theme-row">
+      <span>Appearance</span>
+      <div class="theme-seg" id="theme-seg" role="radiogroup" aria-label="Appearance">
+        <button data-theme-set="light" title="Daylight" aria-label="Daylight"><svg class="i"><use href="#i-sun"/></svg></button>
+        <button data-theme-set="dark" title="Night" aria-label="Night"><svg class="i"><use href="#i-moon"/></svg></button>
+        <button data-theme-set="system" title="Match Mac (System)" aria-label="Match system"><svg class="i"><use href="#i-auto"/></svg></button>
+      </div>
+    </div>
+    <button class="rail-link" data-view="settings"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
+    <div class="rail-foot" id="rail-foot"></div>
+  </aside>
+
+  <!-- ============ Main ============ -->
+  <main class="main">
+
+    <!-- ---------- IMPORT ---------- -->
+    <section class="view active" id="view-import">
+      <div class="import-wrap">
+        <div class="hero" id="import-idle">
+          <div class="hero-icon"><svg class="i xl"><use href="#i-film"/></svg></div>
+          <h1>Sort a shoot in minutes</h1>
+          <p class="lead">Point ClipSort at a card, a dump folder or your SSD. It reads every clip and sorts it into A&#8209;Roll / B&#8209;Roll, vertical / horizontal, camera, resolution, frame rate, colour profile and shoot.</p>
+          <div class="hero-actions">
+            <button class="btn primary lg" id="btn-choose-source"><svg class="i"><use href="#i-folder"/></svg>Choose footage folder</button>
+          </div>
+          <div class="path-entry">
+            <input id="source-path" class="input mono" placeholder="…or paste a folder path, e.g. /Volumes/T7/Footage" spellcheck="false">
+            <button class="btn" id="btn-scan-path">Scan</button>
+          </div>
+          <div class="recents" id="recents"></div>
+          <ul class="promise">
+            <li><svg class="i"><use href="#i-shield"/></svg>Originals are never touched until you press Organise</li>
+            <li><svg class="i"><use href="#i-undo"/></svg>Every run can be undone</li>
+            <li><svg class="i"><use href="#i-wifi-off"/></svg>Speech detection runs fully offline</li>
+          </ul>
+        </div>
+
+        <div class="scanning hidden" id="import-scanning">
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg" id="scan-ring"/></svg>
+            <div class="ring-label"><b id="scan-pct">0%</b><small id="scan-count">0 / 0</small></div>
+          </div>
+          <p class="scan-step" id="scan-step"></p>
+          <h2 id="scan-phase">Finding media…</h2>
+          <p class="scan-eta"><span id="scan-eta"></span><span class="mono" id="scan-elapsed"></span></p>
+          <p class="muted mono small ellipsis" id="scan-current"></p>
+          <button class="btn ghost" id="btn-cancel-scan">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- REVIEW ---------- -->
+    <section class="view" id="view-review">
+      <header class="toolbar">
+        <div class="tb-left">
+          <h2 class="view-title">Review</h2>
+          <div class="summary" id="summary"></div>
+        </div>
+        <div class="tb-right">
+          <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="search" placeholder="Search clips" spellcheck="false"></div>
+          <div class="size-ctl" title="Thumbnail size"><svg class="i sm"><use href="#i-grid"/></svg><input type="range" id="zoom" min="150" max="320" value="210"></div>
+          <button class="btn primary" id="btn-to-organise">Continue<svg class="i"><use href="#i-arrow"/></svg></button>
+        </div>
+      </header>
+      <div class="review-body">
+        <aside class="facets" id="facets"></aside>
+        <div class="grid-scroll" id="grid-scroll">
+          <div id="grid"></div>
+        </div>
+        <aside class="inspector hidden" id="inspector"></aside>
+      </div>
+      <div class="selbar hidden" id="selbar">
+        <span id="sel-count">0 selected</span>
+        <div class="sel-actions">
+          <button class="btn sm" data-bulk="A-Roll"><kbd>A</kbd> A-Roll</button>
+          <button class="btn sm" data-bulk="B-Roll"><kbd>B</kbd> B-Roll</button>
+          <div class="menu-wrap">
+            <button class="btn sm" id="btn-bulk-profile">Colour profile<svg class="i sm"><use href="#i-chev"/></svg></button>
+            <div class="menu hidden" id="menu-profile"></div>
+          </div>
+          <div class="menu-wrap hidden" id="bulk-content-wrap">
+            <button class="btn sm" id="btn-bulk-content">Content<svg class="i sm"><use href="#i-chev"/></svg></button>
+            <div class="menu hidden" id="menu-content"></div>
+          </div>
+          <button class="btn sm" data-bulk="exclude"><kbd>X</kbd> Exclude</button>
+          <button class="btn sm" data-bulk="include">Include</button>
+          <button class="btn sm ghost" data-bulk="clear">Clear</button>
+        </div>
+      </div>
+
+      <!-- preview panel: double-click a card or press Space -->
+      <div class="viewer hidden" id="viewer" role="dialog" aria-label="Clip preview">
+        <div class="viewer-top">
+          <div class="viewer-title"><b id="vw-name"></b><span class="mono" id="vw-spec"></span></div>
+          <div class="viewer-marks" id="vw-marks">
+            <button data-mark="A-Roll"><kbd>A</kbd>A-Roll</button>
+            <button data-mark="B-Roll"><kbd>B</kbd>B-Roll</button>
+            <button data-mark="exclude"><kbd>X</kbd>Exclude</button>
+          </div>
+          <button class="btn sm ghost" id="vw-close" title="Close (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="viewer-stage">
+          <video id="vw-video" playsinline preload="auto"></video>
+          <div class="vw-wait hidden" id="vw-wait">
+            <div class="spinner" id="vw-spinner"></div>
+            <svg class="i xl vw-warn hidden" id="vw-warn"><use href="#i-warn"/></svg>
+            <b id="vw-wait-title">Making a 720p preview…</b>
+            <span class="mono" id="vw-wait-pct"></span>
+            <p id="vw-wait-why"></p>
+            <button class="btn sm hidden" id="vw-open-ext">Open in default app</button>
+          </div>
+        </div>
+        <div class="viewer-bar">
+          <button class="vw-play" id="vw-play" title="Play / pause (Space)"><svg class="i"><use href="#i-play"/></svg></button>
+          <span class="mono vw-tc" id="vw-tc">00:00:00:00</span>
+          <input type="range" id="vw-scrub" min="0" max="1000" step="1" value="0" aria-label="Playhead">
+          <span class="mono vw-tc muted" id="vw-dur"></span>
+          <span class="mono vw-rate" id="vw-rate"></span>
+          <div class="vw-src" id="vw-src" title="Which file is playing">
+            <button data-src="original">Original</button><button data-src="proxy">720p proxy</button>
+          </div>
+        </div>
+        <div class="viewer-keys">
+          <span><kbd>Space</kbd> play / pause</span><span><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> shuttle</span>
+          <span><kbd>←</kbd><kbd>→</kbd> frame</span><span><kbd>↑</kbd><kbd>↓</kbd> previous / next clip</span><span><kbd>Esc</kbd> close</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- ORGANISE ---------- -->
+    <section class="view" id="view-organise">
+      <header class="toolbar">
+        <div class="tb-left"><h2 class="view-title">Organise</h2><div class="summary" id="org-summary"></div></div>
+        <div class="tb-right"><button class="btn primary" id="btn-run"><svg class="i"><use href="#i-bolt"/></svg><span id="btn-run-label">Organise</span></button></div>
+      </header>
+      <div class="org-body">
+        <div class="org-config">
+          <div class="panel">
+            <div class="panel-h"><span>Destination</span></div>
+            <div class="dest-row">
+              <input id="dest-path" class="input mono" placeholder="Choose where the organised library goes" spellcheck="false">
+              <button class="btn" id="btn-choose-dest"><svg class="i"><use href="#i-folder"/></svg>Choose</button>
+            </div>
+            <p class="hint" id="dest-hint">Tip: pick a folder on the same drive (e.g. <span class="mono">T7/Library</span>) — moving is then instant.</p>
+          </div>
+
+          <div class="panel">
+            <div class="panel-h"><span>Folder structure</span><button class="link" id="btn-reset-levels">Reset</button></div>
+            <p class="hint">Drag to reorder. Each level becomes a folder.</p>
+            <div class="levels" id="levels"></div>
+            <div class="add-levels" id="add-levels"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-h"><span>What to do with files</span></div>
+            <div class="seg" id="seg-action">
+              <button data-action="copy" class="on"><b>Copy</b><small>Originals stay put. Safest.</small></button>
+              <button data-action="move"><b>Move</b><small>No extra space. Undoable.</small></button>
+            </div>
+            <div class="toggles">
+              <label class="tgl"><input type="checkbox" id="opt-skip_duplicates"><span class="sw"></span><span><b>Skip duplicates</b><small>Identical files found twice are copied once</small></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-separate_misfires"><span class="sw"></span><span><b>Set aside misfires</b><small>Clips under 2s go to <span class="mono">_Review</span></small></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-tag_filenames"><span class="sw"></span><span><b>Add specs to filenames</b><small>P1000101<span class="mono">_4K_24p_VLog</span>.MOV</small></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-verify"><span class="sw"></span><span><b>Verify copies</b><small>Checksum every file (slower, bulletproof)</small></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-export_csv"><span class="sw"></span><span><b>Export catalogue + DaVinci Resolve CSV</b><small>Keywords per clip, ready to import into the Media Pool</small></span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="org-preview panel">
+          <div class="panel-h"><span>Preview</span><span class="muted small" id="preview-stats"></span></div>
+          <div class="tree" id="tree"><div class="empty">Choose a destination to preview the folders.</div></div>
+          <div class="skipped" id="skipped"></div>
+        </div>
+      </div>
+
+      <!-- run overlay -->
+      <div class="overlay hidden" id="run-overlay">
+        <div class="run-card" id="run-progress">
+          <h2 id="run-title">Organising…</h2>
+          <div class="bar"><div class="bar-fg" id="run-bar"></div></div>
+          <div class="run-meta"><span id="run-files">0 / 0 files</span><span id="run-bytes"></span></div>
+          <p class="muted mono small ellipsis" id="run-current"></p>
+          <button class="btn ghost" id="btn-cancel-run">Stop after current file</button>
+        </div>
+        <div class="run-card hidden" id="run-done"></div>
+      </div>
+    </section>
+
+    <!-- ---------- SETTINGS ---------- -->
+    <section class="view" id="view-settings">
+      <header class="toolbar"><div class="tb-left"><h2 class="view-title">Settings</h2></div></header>
+      <div class="settings-body">
+        <div class="panel">
+          <div class="panel-h"><span>Shoots</span></div>
+          <div class="field">
+            <label for="gap">Start a new shoot after a gap of</label>
+            <div class="gap-row"><input type="range" id="gap" min="0.5" max="8" step="0.5"><span class="mono" id="gap-val"></span></div>
+          </div>
+          <label class="tgl"><input type="checkbox" id="opt-geocode"><span class="sw"></span><span><b>Neighbourhood names (online)</b><small>Shoots are always named offline from GPS (e.g. "Camden Town"). Turn this on to look up finer names like "South Bank" via OpenStreetMap — only coordinates are sent.</small></span></label>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span>Auto-tagging</span></div>
+          <label class="tgl"><input type="checkbox" id="opt-autotag"><span class="sw"></span><span><b>Suggest content tags</b><small>People tags (<i>Interview</i>, <i>Talking head</i>) come from the faces in a few frames, how steady the camera is and how much talking there is. Scene tags (<i>Landscape</i>, <i>Food</i>, <i>Water</i> …) come from what the shot looks like. Everything runs on this Mac and nothing is uploaded. It finds faces, never who someone is. Suggestions can be wrong, so they're always marked as suggested and you can change any of them.</small></span></label>
+          <p class="hint" id="autotag-status"></p>
+          <div class="scene-model" id="scene-model"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span>Metadata engine</span></div>
+          <p class="hint" id="exif-status"></p>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span>History</span></div>
+          <div id="history"><p class="hint">Runs in your destination folder will appear here.</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span>Keyboard shortcuts (Review)</span></div>
+          <div class="shortcuts">
+            <span><kbd>A</kbd> / <kbd>B</kbd></span><span>Mark selection as A-Roll / B-Roll</span>
+            <span><kbd>X</kbd></span><span>Exclude / include selection</span>
+            <span><kbd>←</kbd> <kbd>→</kbd></span><span>Move between clips</span>
+            <span><kbd>⌘</kbd> <kbd>A</kbd></span><span>Select all visible clips</span>
+            <span><kbd>⇧</kbd> / <kbd>⌘</kbd> click</span><span>Select a range / add to selection</span>
+            <span><kbd>Esc</kbd></span><span>Clear selection</span>
+            <span><kbd>Space</kbd> / double-click</span><span>Preview the clip</span>
+          </div>
+          <div class="shortcuts hidden" id="content-keys" style="margin-top:8px"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span>Keyboard shortcuts (Preview)</span></div>
+          <div class="shortcuts">
+            <span><kbd>Space</kbd></span><span>Play / pause</span>
+            <span><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></span><span>Shuttle back / stop / forward (press again to go faster)</span>
+            <span>hold <kbd>K</kbd> + <kbd>J</kbd> / <kbd>L</kbd></span><span>Step one frame</span>
+            <span><kbd>←</kbd> <kbd>→</kbd></span><span>Step one frame</span>
+            <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Previous / next clip</span>
+            <span><kbd>A</kbd> / <kbd>B</kbd> / <kbd>X</kbd></span><span>Mark A-Roll / B-Roll / exclude, without closing</span>
+            <span><kbd>Esc</kbd></span><span>Close the preview</span>
+          </div>
+        </div>
+        <div class="panel licences-panel">
+          <div class="panel-h"><span>Licences</span><button class="btn sm ghost" id="btn-licence-files">Show files</button></div>
+          <p class="hint">ClipSort includes these open-source tools and typefaces. Select one to read its licence.</p>
+          <div class="licences" id="licences"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-back hidden" id="modal"><div class="modal" id="modal-body"></div></div>
+<div class="toast hidden" id="toast"></div>
+
+<!-- ============ Icons ============ -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="10" r="2" fill="currentColor"/><path d="M4 18l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-vert" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-horiz" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="13" y="4" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4L5.3 5.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" transform="translate(0 -3)"/></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2.5 8.5a14 14 0 0 1 19 0M6 12a9 9 0 0 1 12 0M9.5 15.5a4 4 0 0 1 5 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/><path d="M3 3l18 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 10v4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 12s3.5-6.5 9-6.5S21 12 21 12s-3.5 6.5-9 6.5S3 12 3 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M21.5 12h-2.2M4.7 12H2.5M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6M18.7 18.7l-1.6-1.6M6.9 6.9L5.3 5.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5.5" width="4" height="13" rx="1" fill="currentColor"/><rect x="13.5" y="5.5" width="4" height="13" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-slow"viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 9v4l2.5 2M10 2.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+<script src="app.js"></script>
+</body>
+</html>
