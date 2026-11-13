@@ -5,7 +5,9 @@ const TOKEN = new URLSearchParams(location.search).get("t") || "";
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const icon = (id, cls = "") => `<svg class="i ${cls}"><use href="#i-${id}"/></svg>`;
+// Icons come from the sprite at the bottom of index.html. Two sizes only:
+// icon("folder", "sm") is 14px, for use next to text; icon("x") is 18px, for an icon on its own.
+const icon = (id, size = "") => `<svg class="i ${size}"><use href="#i-${id}"/></svg>`;
 
 async function api(name, args = {}) {
   const r = await fetch("/api/" + name, {
@@ -19,7 +21,7 @@ async function api(name, args = {}) {
 }
 
 const S = {
-  settings: {}, levelsMeta: {}, clips: [], sessions: [], byId: new Map(), sessById: new Map(),
+  settings: {}, levelsMeta: {}, nameTokens: {}, defaultTemplate: "", clips: [], sessions: [], byId: new Map(), sessById: new Map(),
   filters: {}, search: "", selected: new Set(), anchor: null, view: "import", hasExif: false, lastResult: null,
 };
 let PROFILE_GROUPS = { Log: ["V-Log"], HDR: ["HLG"], Standard: ["Rec.709"] };  // replaced from the engine at boot
@@ -43,6 +45,10 @@ $("#theme-seg").addEventListener("click", (e) => {
 applyTheme(document.documentElement.dataset.theme);
 
 /* ------------------------------------------------------------------ helpers */
+// Counts in the UI: plural(1, "file") = "1 file", plural(3, "file") = "3 files",
+// plural(2, "copy", "copies") = "2 copies". noun() is the word on its own, for when the number is styled separately.
+const noun = (n, word, many = word + "s") => (n === 1 ? word : many);
+const plural = (n, word, many) => `${n} ${noun(n, word, many)}`;
 const roll = (c) => c.roll_override || c.roll_auto || "B-Roll";
 const profile = (c) => c.profile_override || c.profile;
 
@@ -63,7 +69,7 @@ function contentFacetValue(c) {
 // One line explaining a suggestion, e.g. "Suggested (82%): 1 face, camera 91% steady, 64% speech"
 function signalsText(c) {
   const g = c.autotag?.signals; if (!g) return "";
-  const parts = [`${g.faces} face${g.faces === 1 ? "" : "s"}`,
+  const parts = [plural(g.faces, "face"),
     g.steadiness == null ? "steadiness unknown" : `camera ${Math.round(g.steadiness * 100)}% steady`,
     `${Math.round(g.speech_ratio * 100)}% speech`];
   return parts.join(", ");
@@ -80,15 +86,23 @@ const fmtBytes = (b) => { if (!b) return "0 MB"; const u = ["B", "KB", "MB", "GB
 const fmtTime = (iso) => iso ? iso.slice(11, 16) : "";
 const fileUrl = (name) => `/thumb/${name}?t=${encodeURIComponent(TOKEN)}`;  // thumbnails + filmstrips
 const thumbUrl = (c) => c.thumb ? fileUrl(c.thumb) : null;
-const typeIcon = (c) => ({ video: "film", photo: "image", audio: "mic" }[c.media_type] || "film");
+const typeIcon = (c) => ({ video: "clip", photo: "photo", audio: "audio" }[c.media_type] || "clip");
 const orientIcon = (o) => ({ Vertical: "vert", Horizontal: "horiz", Square: "square" }[o]);
 
 let toastTimer;
 // warn: a heads-up that needs reading, so it uses the warning colour and stays up longer
-function toast(msg, err = false, warn = false) {
+// action (optional): { label, run } adds a button, e.g. Undo. The toast then stays up longer too.
+function toast(msg, err = false, warn = false, action = null) {
   const t = $("#toast");
   t.textContent = msg; t.className = "toast" + (err ? " err" : "") + (warn ? " warn" : "");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), warn ? 9000 : 3200);
+  if (action) {
+    const b = document.createElement("button");
+    t.classList.add("has-action");
+    b.className = "btn sm"; b.textContent = action.label;
+    b.addEventListener("click", () => { t.classList.add("hidden"); action.run(); });
+    t.append(b);
+  }
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), warn || action ? 9000 : 3200);
 }
 
 function confirmModal(title, body, okLabel = "Confirm", danger = false) {
@@ -132,7 +146,7 @@ $$(".rail-link").forEach((b) => b.addEventListener("click", () => show(b.dataset
 function renderRecents() {
   const r = (S.settings.recent_sources || []).slice(0, 4);
   $("#recents").innerHTML = r.length ? `<div class="recents-h">Recent</div>` +
-    r.map((p) => `<button class="recent" data-path="${esc(p)}">${icon("folder")}<span>${esc(p)}</span></button>`).join("") : "";
+    r.map((p) => `<button class="recent" data-path="${esc(p)}">${icon("folder", "sm")}<span>${esc(p)}</span></button>`).join("") : "";
 }
 $("#recents").addEventListener("click", (e) => { const b = e.target.closest(".recent"); if (b) startScan(b.dataset.path); });
 $("#btn-choose-source").addEventListener("click", async () => { const p = await chooseFolder(); if (p) startScan(p); });
@@ -144,7 +158,9 @@ async function startScan(path) {
   try {
     const r = await api("scan", { source: path });
     if (!r.ok) return toast(r.message, true);
+    if (r.preset) await refreshAfterImportDefault();
     if (r.warning) toast(r.warning, false, true);
+    else if (r.preset) presetImportToast(r.preset);
     else if (r.scene_hint && !S.sceneHintShown) {
       S.sceneHintShown = true;  // once per session is enough
       toast("Scene tags (Landscape, Food, Water …) are skipped until you download the scene model in Settings › Auto-tagging. People tags still work.", false, true);
@@ -194,9 +210,11 @@ function pollScan() {
     $("#import-scanning").classList.add("hidden");
     $("#import-idle").classList.remove("hidden");
     if (p.state === "done") {
-      if (p.message) toast(p.message);
       await loadResults();
       if (S.clips.length) show("review");
+      // Acknowledge the work: what the scan found, in one line (unless the scan sent its own message)
+      if (p.message) toast(p.message);
+      else if (S.clips.length) toast(`Sorted ${plural(S.clips.length, "clip")} into ${plural(S.sessions.length, "shoot")}`);
     } else if (p.state === "error") toast(p.message || "Scan failed", true);
     else if (p.state === "cancelled") toast("Scan cancelled");
   };
@@ -211,7 +229,7 @@ async function loadResults(data) {
   S.sessById = new Map(S.sessions.map((s) => [s.id, s]));
   S.selected.clear(); S.filters = {};
   enableSteps(S.clips.length > 0);
-  $("#step-review-sub").textContent = S.clips.length ? `${S.clips.length} files` : "Check categories";
+  $("#step-review-sub").textContent = S.clips.length ? plural(S.clips.length, "file") : "Check categories";
   renderReview();
 }
 
@@ -268,15 +286,19 @@ $("#facets").addEventListener("click", (e) => {
   renderReview();
 });
 $("#search").addEventListener("input", (e) => { S.search = e.target.value.trim().toLowerCase(); renderReview(); });
+// "Clear filters and search" in the empty grid: back to every clip
+$("#grid").addEventListener("click", (e) => {
+  if (!e.target.closest("[data-clear-all]")) return;
+  S.filters = {}; S.search = ""; $("#search").value = "";
+  renderReview();
+});
 $("#zoom").addEventListener("input", (e) => document.documentElement.style.setProperty("--card-w", e.target.value + "px"));
 
 /* ------------------------------------------------------------------ review: grid */
 function renderSummary() {
-  const n = (fn) => S.clips.filter(fn).length;
   const pills = [
-    [S.clips.length, "files"], [S.sessions.length, S.sessions.length === 1 ? "shoot" : "shoots"],
-    [n((c) => roll(c) === "A-Roll"), "A-Roll"], [n((c) => roll(c) === "B-Roll"), "B-Roll"],
-    [n((c) => c.orientation === "Vertical" && c.media_type === "video"), "vertical"],
+    // A-Roll, B-Roll and vertical counts already sit next to each filter, so the toolbar keeps just the totals
+    [S.clips.length, noun(S.clips.length, "file")], [S.sessions.length, noun(S.sessions.length, "shoot")],
   ];
   $("#summary").innerHTML = pills.map(([v, l]) => `<span class="pill"><b>${v}</b> ${l}</span>`).join("");
 }
@@ -287,11 +309,12 @@ function cardHtml(c) {
   const spec = c.media_type === "video" ? [c.resolution, c.fps_label, profile(c)].filter((x) => x && x !== "Unknown").join(" · ")
     : c.media_type === "photo" ? [c.resolution, c.profile].filter(Boolean).join(" · ") : `${c.ext.toUpperCase()} audio`;
   const badges = [];
-  if (orientIcon(c.orientation)) badges.push(`<span class="badge">${icon(orientIcon(c.orientation))}${c.orientation === "Vertical" ? "9:16" : c.orientation === "Square" ? "1:1" : "16:9"}</span>`);
+  // Horizontal is the norm, so only vertical and square clips get an orientation chip
+  if (orientIcon(c.orientation) && c.orientation !== "Horizontal") badges.push(`<span class="badge">${icon(orientIcon(c.orientation), "sm")}${c.orientation === "Vertical" ? "9:16" : c.orientation === "Square" ? "1:1" : "16:9"}</span>`);
   badges.push(`<span class="sp"></span>`);
-  if ((c.fps || 0) >= 48) badges.push(`<span class="badge slow" title="High frame rate">${icon("slow")}Slow-mo</span>`);
-  if (c.misfire) badges.push(`<span class="badge warn" title="Shorter than 2 seconds">${icon("warn")}Misfire</span>`);
-  if (c.duplicate_of) badges.push(`<span class="badge dup" title="Identical file found elsewhere">${icon("copy")}Dup</span>`);
+  if ((c.fps || 0) >= 48) badges.push(`<span class="badge slow" title="High frame rate">${icon("slowmo", "sm")}Slow-mo</span>`);
+  if (c.misfire) badges.push(`<span class="badge warn" title="Shorter than 2 seconds">${icon("warn", "sm")}Misfire</span>`);
+  if (c.duplicate_of) badges.push(`<span class="badge dup" title="Identical file found elsewhere">${icon("dup", "sm")}Dup</span>`);
   const manual = c.roll_override ? '<span class="edited" title="Changed by you"></span>' : "";
   const rollCtl = c.media_type === "video"
     ? `<div class="ab" title="${c.roll_override ? "Set by you" : `Auto: ${Math.round((c.speech_ratio || 0) * 100)}% speech`}">${manual ? "" : ""}
@@ -309,7 +332,10 @@ function cardHtml(c) {
 
 function renderGrid() {
   const vis = visibleClips();
-  if (!vis.length) { $("#grid").innerHTML = `<div class="empty">No clips match these filters.</div>`; return; }
+  if (!vis.length) {
+    $("#grid").innerHTML = `<div class="empty"><p>No clips match these filters.</p><button class="btn sm" data-clear-all>Clear filters and search</button></div>`;
+    return;
+  }
   const groups = new Map();
   vis.forEach((c) => { if (!groups.has(c.session_id)) groups.set(c.session_id, []); groups.get(c.session_id).push(c); });
   $("#grid").innerHTML = S.sessions.filter((s) => groups.has(s.id)).map((s) => {
@@ -317,8 +343,8 @@ function renderGrid() {
     return `<section class="shoot" data-sid="${s.id}">
       <div class="shoot-h">
         <input class="shoot-name" value="${esc(s.name)}" size="${Math.max(10, s.name.length + 1)}" data-sid="${s.id}" title="Rename this shoot" spellcheck="false">
-        <span class="shoot-loc">${icon("pin", "sm")}<input value="${esc(s.location || "")}" placeholder="Add location" data-loc="${s.id}" spellcheck="false"></span>
-        <span class="shoot-meta">${fmtTime(s.start)}–${fmtTime(s.end)} · ${items.length}${items.length !== s.count ? ` of ${s.count}` : ""} files</span>
+        <span class="shoot-loc">${icon("location", "sm")}<input value="${esc(s.location || "")}" placeholder="Add location" data-loc="${s.id}" spellcheck="false"></span>
+        <span class="shoot-meta">${fmtTime(s.start)}–${fmtTime(s.end)} · ${items.length !== s.count ? `${items.length} of ${plural(s.count, "file")}` : plural(items.length, "file")}</span>
         <button class="link" data-selshoot="${s.id}">Select all</button>
       </div>
       <div class="cards">${items.map(cardHtml).join("")}</div></section>`;
@@ -340,14 +366,43 @@ function renderSelection() {
   $("#selbar").classList.toggle("hidden", n < 2);
   $("#bulk-content-wrap").classList.toggle("hidden", !autotagOn());
   $("#sel-count").textContent = `${n} selected`;
+  // The Continue button says when it will use the selection rather than every clip
+  $("#btn-to-organise-label").textContent = selectionForOrganise() ? `Continue with ${n} selected` : "Continue";
   $$(".card").forEach((el) => el.classList.toggle("sel", S.selected.has(el.dataset.id)));
   renderInspector();
 }
 
-$("#grid").addEventListener("click", async (e) => {
+// Continue only uses the selection when 2 or more clips are selected and some are left out.
+// (1 clip is usually just the one you last clicked, so it doesn't count as a choice.)
+function selectionForOrganise() {
+  return S.selected.size >= 2 && S.selected.size < S.clips.length;
+}
+
+// Every clip you can currently see becomes selected, and the ones that were selected aren't any more
+function invertSelection() {
+  const flipped = visibleClips().map((c) => c.id).filter((id) => !S.selected.has(id));
+  S.selected = new Set(flipped);
+  S.anchor = flipped[0] || null;
+  renderSelection();
+}
+
+// Clears the selection, which also closes the inspector
+function clearSelection() {
+  S.selected.clear();
+  renderSelection();
+}
+
+// Listens on the scroll area rather than #grid, so the space below the last shoot counts too
+$("#grid-scroll").addEventListener("click", async (e) => {
   const sel = e.target.closest("[data-selshoot]");
   if (sel) { visibleClips().filter((c) => c.session_id === sel.dataset.selshoot).forEach((c) => S.selected.add(c.id)); return renderSelection(); }
-  const card = e.target.closest(".card"); if (!card) return;
+  const card = e.target.closest(".card");
+  if (!card) {
+    // A plain click on empty space (not a shoot header, input or button) clears the selection
+    const onSomething = e.target.closest(".shoot-h, input, select, textarea, button");
+    if (!onSomething && !e.shiftKey && !e.metaKey && !e.ctrlKey) clearSelection();
+    return;
+  }
   const id = card.dataset.id;
   const rb = e.target.closest(".ab button");
   if (rb) {
@@ -433,7 +488,8 @@ $("#selbar").addEventListener("click", (e) => {
   if (a === "A-Roll" || a === "B-Roll") setRoll(ids, a);
   else if (a === "exclude") updateClips(ids, { excluded: true });
   else if (a === "include") updateClips(ids, { excluded: false });
-  else if (a === "clear") { S.selected.clear(); renderSelection(); }
+  else if (a === "invert") invertSelection();
+  else if (a === "clear") clearSelection();
 });
 function renderProfileMenu() {
   $("#menu-profile").innerHTML = Object.entries(PROFILE_GROUPS).map(([g, list]) =>
@@ -464,13 +520,25 @@ function inspectorContent(c) {
       <option value="" ${c.tag_override === "" ? "selected" : ""}>${NO_TAG}</option></select>
     ${analysed(c) ? `<div class="signals">${signalsText(c).split(", ").map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
     ${scenesText(c) ? `<div class="signals"><span>Looks like</span>${scenesText(c).split(" · ").map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
-    <div class="muted small" style="margin-top:6px">${c.tag_override != null ? "Set by you" : why}</div></div>`;
+    <div class="note">${c.tag_override != null ? "Set by you" : why}</div></div>`;
+}
+
+// Lets a long name wrap at its natural joins instead of mid-word: <wbr> marks a spot where the
+// line may break, after "_" / "-" / "/" and before the "." of an extension.
+const breakable = (s) => esc(s).replace(/([_\-/])/g, "$1<wbr>").replace(/\./g, "<wbr>.");
+
+// The inspector closes by sliding its width to zero (see .inspector.closed in styles.css), so the
+// grid takes the space back smoothly. Its old content stays in place while it slides out.
+function closeInspector() {
+  const ins = $("#inspector");
+  if (ins.contains(document.activeElement)) document.activeElement.blur();  // don't leave focus on something hidden
+  ins.classList.add("closed");
 }
 
 function renderInspector() {
   const ins = $("#inspector");
-  if (S.selected.size !== 1) { ins.classList.add("hidden"); return; }
-  const c = S.byId.get([...S.selected][0]); if (!c) return;
+  if (S.selected.size !== 1) return closeInspector();
+  const c = S.byId.get([...S.selected][0]); if (!c) return closeInspector();
   const s = S.sessById.get(c.session_id) || {};
   const t = thumbUrl(c), r = roll(c), sp = Math.round((c.speech_ratio || 0) * 100);
   const kv = [
@@ -479,10 +547,12 @@ function renderInspector() {
     ["Frame rate", c.fps ? `${c.fps_label} (${(+c.fps).toFixed(3).replace(/\.?0+$/, "")})` : null], ["Codec", [c.codec, c.bit_depth && c.bit_depth + "-bit", c.chroma].filter(Boolean).join(" · ")],
     ["Duration", c.duration ? fmtDur(c.duration) : null], ["Size", fmtBytes(c.size)],
   ].filter(([, v]) => v);
-  ins.innerHTML = `
-    <div class="ins-thumb">${t ? `<img src="${t}" alt="">` : `<span class="ph">${icon(typeIcon(c), "xl")}</span>`}</div>
-    <div class="ins-name">${esc(c.name)}</div><div class="ins-path">${esc(c.folder)}</div>
-    ${c.error ? `<p class="hint" style="color:var(--danger)">Couldn't fully read this file: ${esc(c.error)}</p>` : ""}
+  ins.innerHTML = `<div class="ins-body">
+    <div class="ins-top"><h4>Selected clip</h4>
+      <button class="btn ghost icon-only sm" id="ins-close" title="Close (Esc)" aria-label="Close the inspector and clear the selection">${icon("x", "sm")}</button></div>
+    <div class="ins-thumb">${t ? `<img src="${t}" alt="">` : `<span class="ph">${icon(typeIcon(c))}</span>`}</div>
+    <div class="ins-name" title="${esc(c.name)}">${breakable(c.name)}</div><div class="ins-path" title="${esc(c.folder)}">${breakable(c.folder)}</div>
+    ${c.error ? `<p class="hint is-err">Couldn't fully read this file: ${esc(c.error)}</p>` : ""}
     ${c.media_type === "video" ? `
     <div class="ins-sec"><h4>Roll</h4>
       <div class="seg-sm" id="ins-roll"><button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}">A-Roll</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}">B-Roll</button></div>
@@ -492,14 +562,15 @@ function renderInspector() {
       <select class="select" id="ins-profile"><option value="">Auto (${esc(c.profile)})</option>
         ${Object.entries(PROFILE_GROUPS).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((p) =>
           `<option value="${esc(p)}" ${c.profile_override === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</optgroup>`).join("")}</select>
-      <div class="muted small" style="margin-top:6px">${c.profile_override ? "Set by you" : esc(PROFILE_SOURCE[c.profile_source] || "")}</div></div>` : ""}
+      <div class="note">${c.profile_override ? "Set by you" : esc(PROFILE_SOURCE[c.profile_source] || "")}</div></div>` : ""}
     ${c.media_type === "video" && autotagOn() ? inspectorContent(c) : ""}
     <div class="ins-sec"><h4>Details</h4><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>
     <div class="ins-actions">
       <button class="btn sm" id="ins-reveal">${icon("folder", "sm")}Show in Finder</button>
-      <button class="btn sm" id="ins-exclude">${icon("eye-off", "sm")}${c.excluded ? "Include" : "Exclude"}</button>
-    </div>`;
-  ins.classList.remove("hidden");
+      <button class="btn sm" id="ins-exclude">${icon("exclude", "sm")}${c.excluded ? "Include" : "Exclude"}</button>
+    </div></div>`;
+  ins.classList.remove("closed");
+  $("#ins-close").addEventListener("click", clearSelection);
   $("#ins-roll")?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setRoll([c.id], b.dataset.roll); });
   $("#ins-profile")?.addEventListener("change", (e) => updateClips([c.id], { profile_override: e.target.value || null }));
   $("#ins-content")?.addEventListener("change", (e) => setContent([c.id], e.target.value === "auto" ? null : e.target.value));
@@ -511,16 +582,27 @@ function renderInspector() {
 document.addEventListener("keydown", (e) => {
   if (S.view !== "review") return;
   if (PV.id) return viewerKeyDown(e);  // the preview panel gets every key while it's open
+  const k = e.key.toLowerCase();
+  // Esc while typing in a text field (search, shoot name, location): the first Esc just leaves
+  // the field, and the next one clears the selection. Leaving a shoot field saves it, like Enter.
+  if (k === "escape" && e.target.matches("input, textarea")) { e.target.blur(); return; }
+  // Esc in a menu-style select (like the inspector's colour profile) clears the selection straight away
+  if (k === "escape" && e.target.matches("select")) return clearSelection();
   if (e.target.matches("input, select, textarea")) return;
   const ids = [...S.selected];
-  const k = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && k === "a") { e.preventDefault(); visibleClips().forEach((c) => S.selected.add(c.id)); return renderSelection(); }
+  if ((e.metaKey || e.ctrlKey) && k === "i") { e.preventDefault(); return invertSelection(); }
   if (e.metaKey || e.ctrlKey) return;
   if (k === " " && ids.length) { e.preventDefault(); return openPreview(S.anchor && S.selected.has(S.anchor) ? S.anchor : ids[0]); }
-  if (k === "escape") { S.selected.clear(); return renderSelection(); }
+  if (k === "escape") return clearSelection();
   if (k === "a" && ids.length) return setRoll(ids, "A-Roll");
   if (k === "b" && ids.length) return setRoll(ids, "B-Roll");
-  if (k === "x" && ids.length) return updateClips(ids, { excluded: !S.byId.get(ids[0]).excluded });
+  // X excludes the whole selection together. Only when every selected clip is already excluded
+  // does it include them all again, so a mixed selection never ends up half and half.
+  if (k === "x" && ids.length) {
+    const allExcluded = ids.every((id) => S.byId.get(id).excluded);
+    return updateClips(ids, { excluded: !allExcluded });
+  }
   // 1-9 pick a content tag (in CONTENT_TAGS order), 0 = no tag. Only while auto-tagging is on.
   if (autotagOn() && ids.length && /^[0-9]$/.test(k)) {
     const n = +k;
@@ -848,13 +930,54 @@ $("#grid").addEventListener("mouseout", (e) => {
   if (th && !th.contains(e.relatedTarget)) th.classList.remove("skimming");
 });
 
-$("#btn-to-organise").addEventListener("click", () => show("organise"));
+// Continue. With a selection, the clips you didn't select are marked Excluded (the same
+// non-destructive flag as the X key), so Organise only takes the selected ones. A toast offers Undo.
+$("#btn-to-organise").addEventListener("click", async () => {
+  if (!selectionForOrganise()) return show("organise");
+  const keep = new Set(S.selected);
+  // Only clips that are still included get excluded here, so Undo puts back exactly those
+  const leaveOut = S.clips.filter((c) => !keep.has(c.id) && !c.excluded).map((c) => c.id);
+  try { await updateClips(leaveOut, { excluded: true }); } catch (e) { return toast(e.message, true); }
+  // The exclusions now hold the choice, so the selection is cleared (Continue goes back to normal)
+  S.selected.clear(); renderSelection();
+  show("organise");
+  if (!leaveOut.length) return;
+  const n = leaveOut.length;
+  toast(`Excluded ${plural(n, "unselected clip")}`, false, false, {
+    label: "Undo",
+    run: async () => {
+      try { await updateClips(leaveOut, { excluded: false }); } catch (e) { return toast(e.message, true); }
+      S.selected = keep; renderSelection();
+      if (S.view === "organise") renderOrganise();
+      toast(`Included ${plural(n, "clip")} again`);
+    },
+  });
+});
 
 /* ------------------------------------------------------------------ organise */
-const DEFAULT_LEVELS = ["shoot", "roll", "orientation"];
-let previewTimer;
+// Client and Project come first but are skipped while their fields are empty (same list as server.py)
+const DEFAULT_LEVELS = ["client", "project", "shoot", "roll", "orientation"];
+const OPTIONS = ["skip_duplicates", "separate_misfires", "tag_filenames", "verify", "export_csv", "rename_files", "remember_destination"];
+const JOB_FIELDS = ["client", "project", "job_ref"];  // the job fields a preset can show or hide
+// Common file-name templates. "Camera name + specs" is the template version of the "Add specs to filenames" switch.
+const NAME_PRESETS = [
+  ["{client}_{project}_{date}_{original}", "Client, project, date, camera name"],
+  ["{date}_{client}_{project}_{seq}", "Date, client, project, number"],
+  ["{project}_{shoot}_{roll}_{seq}", "Project, shoot, A/B roll, number"],
+  ["{original}_{resolution}_{fps}_{profile}", "Camera name + specs"],
+  ["{original}", "Camera name only"],
+];
+// The job fields and naming choices sent with every preview, so typing updates it straight away
+const JOB_KEYS = ["client", "project", "job_ref", "root_folder", "rename_files", "name_template", "seq_scope"];
+const jobConfig = () => Object.fromEntries(JOB_KEYS.map((k) => [k, S.settings[k]]));
+let previewTimer, jobSaveTimer, templateCaret = null;
 
+const jobFieldShown = (k) => (S.settings.job_fields || JOB_FIELDS).includes(k);
 function exampleFor(level) {
+  if (level === "client" || level === "project") {
+    if (!jobFieldShown(level)) return "field hidden, so skipped";
+    return (S.settings[level] || "").trim() || "skipped while empty";
+  }
   const c = S.clips.find((x) => x.media_type === "video") || S.clips[0];
   if (!c) return "";
   const s = S.sessById.get(c.session_id) || {};
@@ -875,11 +998,42 @@ function renderOrganise() {
   $("#add-levels").innerHTML = Object.entries(S.levelsMeta).filter(([k]) => !lv.includes(k) && (k !== "content" || autotagOn()))
     .map(([k, l]) => `<button class="chip" data-add="${k}">+ ${esc(l)}</button>`).join("");
   $$("#seg-action button").forEach((b) => b.classList.toggle("on", b.dataset.action === (st.action || "copy")));
-  ["skip_duplicates", "separate_misfires", "tag_filenames", "verify", "export_csv"].forEach((k) => ($("#opt-" + k).checked = !!st[k]));
-  const n = S.clips.filter((c) => !c.excluded).length;
-  $("#org-summary").innerHTML = `<span class="pill"><b>${n}</b> files ready</span>`;
+  OPTIONS.forEach((k) => ($("#opt-" + k).checked = !!st[k]));
+  renderJob();
+  renderPresetBar();
+  renderOrgSummary();
   schedulePreview(0);
 }
+
+// "Organising 65 of 71 clips. 6 excluded, 0 duplicates" at the top of the screen.
+// Before there's a preview (no destination yet) it counts the clips itself, the same way
+// build_plan() does; once the preview arrives it uses the preview's numbers, which match the run.
+function renderOrgSummary(p = null) {
+  const total = S.clips.length;
+  let going, exc, dup, other = 0;
+  if (p) {
+    const count = (r) => p.skipped.filter((s) => s.reason === r).length;
+    going = p.count; exc = count("Excluded"); dup = count("Duplicate");
+    other = p.skipped.length - exc - dup;  // e.g. "Path too long", already shown under the preview
+  } else {
+    exc = S.clips.filter((c) => c.excluded).length;
+    dup = S.settings.skip_duplicates ? S.clips.filter((c) => !c.excluded && c.duplicate_of).length : 0;
+    going = total - exc - dup;
+  }
+  const parts = [`${exc} excluded`, plural(dup, "duplicate")];
+  if (other) parts.push(`${other} other`);
+  $("#org-summary").innerHTML = `<span class="org-sum">Organising <b>${going}</b> of <b>${total}</b> ${noun(total, "clip")}. ${parts.join(", ")}</span>`
+    + (exc ? `<button class="link" id="btn-review-excluded">Review excluded</button>` : "");
+}
+
+// Back to Review, showing only the excluded clips, so they're easy to check or include again
+$("#org-summary").addEventListener("click", (e) => {
+  if (!e.target.closest("#btn-review-excluded")) return;
+  S.filters = { flags: new Set(["Excluded"]) };
+  S.selected.clear();
+  show("review");
+  renderReview();
+});
 
 async function saveSettings(patch) {
   Object.assign(S.settings, patch);
@@ -888,12 +1042,104 @@ async function saveSettings(patch) {
 }
 function setLevels(lv) { saveSettings({ levels: lv }); }
 
+/* Job fields and file naming. Text fields update the preview as you type and are saved a moment
+   later, without redrawing the screen (that would move the cursor). */
+function renderJob() {
+  const st = S.settings;
+  // Which job fields this preset shows. A hidden field isn't used (the engine treats it as empty).
+  const shown = JOB_FIELDS.filter(jobFieldShown);
+  $$(".job-show [data-field]").forEach((b) => b.setAttribute("aria-pressed", String(shown.includes(b.dataset.field))));
+  $$("#job-grid [data-job]").forEach((f) => f.classList.toggle("hidden", !shown.includes(f.dataset.job)));
+  $("#job-grid").classList.toggle("hidden", !shown.length);
+  $("#job-hint").textContent = shown.length
+    ? "Used for the Client and Project folders and in file names. Leave empty to skip them."
+    : "This preset has no job fields. Turn on Client, Project or Reference above if this job needs them.";
+  const fill = (sel, v) => { const el = $(sel); if (document.activeElement !== el) el.value = v || ""; };
+  fill("#job-client", st.client); fill("#job-project", st.project); fill("#job-ref", st.job_ref);
+  fill("#root-folder", st.root_folder); fill("#name-template", st.name_template || S.defaultTemplate);
+  const opts = (list) => (list || []).map((v) => `<option value="${esc(v)}"></option>`).join("");
+  $("#recent-clients").innerHTML = opts(st.recent_clients);
+  $("#recent-projects").innerHTML = opts(st.recent_projects);
+  $("#name-tokens").innerHTML = Object.entries(S.nameTokens).map(([k, label]) =>
+    `<button class="chip token" data-token="${k}" title="Insert ${esc(label)}" aria-label="Insert ${esc(label)}">{${k}}</button>`).join("");
+  $("#name-preset").innerHTML = `<option value="">Templates</option>` +
+    NAME_PRESETS.map(([t, label]) => `<option value="${esc(t)}">${esc(label)}</option>`).join("");
+  const on = !!st.rename_files;
+  $("#naming").classList.toggle("hidden", !on);
+  $("#rename-sub").textContent = on ? "On: names are built from the template below" : "Off: files keep the camera's name";
+  // "Add specs to filenames" is the old way to change names; with a template it's the "Camera name + specs" preset
+  const spec = $("#opt-tag_filenames");
+  spec.disabled = on;
+  spec.closest(".tgl").querySelector("small").innerHTML = on
+    ? `Off while Rename files is on. Use the <i>Camera name + specs</i> template instead.`
+    : `P1000101<span class="mono">_4K_24p_VLog</span>.MOV`;
+  $$("#seg-seq button").forEach((b) => b.classList.toggle("on", b.dataset.scope === (st.seq_scope || "folder")));
+  renderNameWarnings();
+}
+
+function renderNameWarnings() {
+  const t = S.settings.name_template || "";
+  const used = [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+  const unknown = used.filter((k) => !(k in S.nameTokens));
+  const warns = [];
+  if (!used.includes("original"))
+    warns.push("The camera's original file name (for example P1000101) won't be in the new names. ClipSort keeps it in the catalogue CSV and the undo log instead.");
+  if (!used.includes("original") && !used.includes("seq"))
+    warns.push("Without {original} or {seq}, files can end up with the same name. ClipSort then adds -1, -2 … so nothing is overwritten.");
+  if (unknown.length) warns.push(`${unknown.map((k) => `{${k}}`).join(", ")} isn't a token, so it stays in the name as typed.`);
+  const w = $("#name-warn");
+  w.innerHTML = warns.map((x) => `<span>${icon("warn", "sm")} ${esc(x)}</span>`).join("");
+  w.classList.toggle("hidden", !warns.length || !S.settings.rename_files);
+  $("#seq-scope-wrap").classList.toggle("hidden", !used.includes("seq"));
+}
+
+function setJob(patch) {
+  Object.assign(S.settings, patch);
+  renderNameWarnings();
+  renderPresetBar();
+  $$("#levels .level").forEach((l) => { if (l.dataset.k in patch) l.querySelector(".ex").textContent = exampleFor(l.dataset.k); });
+  schedulePreview(150);
+  clearTimeout(jobSaveTimer);
+  jobSaveTimer = setTimeout(() => api("save_settings", { settings: patch }).catch((e) => toast(e.message, true)), 500);
+}
+[["#job-client", "client"], ["#job-project", "project"], ["#job-ref", "job_ref"], ["#root-folder", "root_folder"], ["#name-template", "name_template"]]
+  .forEach(([sel, key]) => $(sel).addEventListener("input", (e) => setJob({ [key]: e.target.value })));
+// Remember where the cursor was in the template, so a token chip inserts there
+["keyup", "click", "input", "select"].forEach((ev) =>
+  $("#name-template").addEventListener(ev, (e) => (templateCaret = e.target.selectionStart)));
+$("#name-tokens").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-token]"); if (!b) return;
+  const el = $("#name-template"), v = el.value, tok = `{${b.dataset.token}}`;
+  const at = Math.min(templateCaret ?? v.length, v.length);
+  // Add an underscore between tokens, unless there's already a separator there
+  const before = v.slice(0, at), after = v.slice(at);
+  const sep = before && !/[ _.\-]$/.test(before) ? "_" : "";
+  el.value = before + sep + tok + after;
+  templateCaret = at + sep.length + tok.length;
+  setJob({ name_template: el.value });
+});
+$("#name-preset").addEventListener("change", (e) => {
+  if (!e.target.value) return;
+  $("#name-template").value = e.target.value;
+  templateCaret = null;
+  setJob({ name_template: e.target.value });
+  e.target.value = "";
+});
+$("#seg-seq").addEventListener("click", (e) => { const b = e.target.closest("[data-scope]"); if (b) saveSettings({ seq_scope: b.dataset.scope }); });
+
 $("#levels").addEventListener("click", (e) => {
   const rm = e.target.closest("[data-rm]"); if (!rm) return;
   const lv = [...S.settings.levels]; lv.splice(+rm.dataset.rm, 1); setLevels(lv);
 });
 $("#add-levels").addEventListener("click", (e) => { const b = e.target.closest("[data-add]"); if (b) setLevels([...(S.settings.levels || []), b.dataset.add]); });
-$("#btn-reset-levels").addEventListener("click", () => setLevels([...DEFAULT_LEVELS]));
+// Reset puts back the folder levels of the preset in use
+$("#btn-reset-levels").addEventListener("click", () => setLevels([...(currentPreset()?.config.levels || DEFAULT_LEVELS)]));
+$(".job-show").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-field]"); if (!b) return;
+  const on = new Set(JOB_FIELDS.filter(jobFieldShown));
+  if (on.has(b.dataset.field)) on.delete(b.dataset.field); else on.add(b.dataset.field);
+  saveSettings({ job_fields: JOB_FIELDS.filter((k) => on.has(k)) });
+});
 let dragIdx = null;
 $("#levels").addEventListener("dragstart", (e) => { const l = e.target.closest(".level"); if (!l) return; dragIdx = +l.dataset.i; l.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
 $("#levels").addEventListener("dragend", () => $$(".level").forEach((l) => l.classList.remove("dragging", "over")));
@@ -903,7 +1149,7 @@ $("#levels").addEventListener("drop", (e) => {
   const lv = [...S.settings.levels]; const [m] = lv.splice(dragIdx, 1); lv.splice(+l.dataset.i, 0, m); dragIdx = null; setLevels(lv);
 });
 $("#seg-action").addEventListener("click", (e) => { const b = e.target.closest("[data-action]"); if (b) saveSettings({ action: b.dataset.action }); });
-["skip_duplicates", "separate_misfires", "tag_filenames", "verify", "export_csv"].forEach((k) =>
+OPTIONS.forEach((k) =>
   $("#opt-" + k).addEventListener("change", (e) => saveSettings({ [k]: e.target.checked })));
 $("#btn-choose-dest").addEventListener("click", async () => { const p = await chooseFolder(); if (p) saveSettings({ destination: p }); });
 $("#dest-path").addEventListener("change", (e) => saveSettings({ destination: e.target.value.trim() }));
@@ -915,7 +1161,7 @@ function treeRows(node, depth, rows) {
   const keys = Object.keys(node).filter((k) => k !== "__files__").sort((a, b) => (a.startsWith("_") - b.startsWith("_")) || a.localeCompare(b));
   for (const k of keys) {
     if (rows.length > 400) return;
-    rows.push(`<div class="trow" style="padding-left:${10 + depth * 18}px">${icon("folder")}<span class="tn">${esc(k)}</span><span class="tc">${total(node[k])}</span></div>`);
+    rows.push(`<div class="trow ${depth === 1 ? "top" : ""}" style="--depth:${depth}">${icon("folder", "sm")}<span class="tn">${esc(k)}</span><span class="tc">${total(node[k])}</span></div>`);
     treeRows(node[k], depth + 1, rows);
   }
 }
@@ -927,26 +1173,313 @@ async function renderPreview() {
     $("#preview-stats").textContent = ""; $("#skipped").innerHTML = ""; btn.disabled = true; return;
   }
   let p;
-  try { p = await api("preview", { config: {} }); } catch (e) { return toast(e.message, true); }
+  try { p = await api("preview", { config: jobConfig() }); } catch (e) { return toast(e.message, true); }
   if (!p.ok) { $("#tree").innerHTML = `<div class="empty">${esc(p.message)}</div>`; btn.disabled = true; return; }
-  const rows = [`<div class="trow root">${icon("folder")}<span class="tn">${esc(p.destination)}</span><span class="tc">${p.count}</span></div>`];
+  const rows = [`<div class="trow root">${icon("folder", "sm")}<span class="tn">${esc(p.destination)}</span><span class="tc">${p.count}</span></div>`];
   treeRows(p.tree, 1, rows);
   $("#tree").innerHTML = rows.join("");
-  $("#preview-stats").textContent = `${p.count} files · ${fmtBytes(p.total_bytes)}`;
-  const dup = p.skipped.filter((s) => s.reason === "Duplicate").length, exc = p.skipped.filter((s) => s.reason === "Excluded").length;
-  $("#skipped").innerHTML = dup || exc ? `Skipping ${[dup && `${dup} duplicate${dup > 1 ? "s" : ""}`, exc && `${exc} excluded`].filter(Boolean).join(" and ")}.` : "";
+  // The headline figure: how many files the library will hold, and their total size
+  $("#preview-stats").innerHTML = `<b>${esc(plural(p.count, "file"))}</b><span>${esc(fmtBytes(p.total_bytes))}</span>`;
+  renderOrgSummary(p);
+  const count = (r) => p.skipped.filter((s) => s.reason === r).length;
+  const dup = count("Duplicate"), exc = count("Excluded"), long = count("Path too long");
+  $("#skipped").innerHTML = dup || exc ? `Skipping ${[dup && plural(dup, "duplicate"), exc && `${exc} excluded`].filter(Boolean).join(" and ")}.` : "";
+  if (long) $("#skipped").innerHTML += ` <span class="is-warn">${icon("warn", "sm")} ${plural(long, "file")} would have a path too long for macOS. Shorten the destination or the template.</span>`;
+  renderNameExample(p);
   const verb = S.settings.action === "move" ? "Move" : "Copy";
-  $("#btn-run-label").textContent = `${verb} ${p.count} file${p.count === 1 ? "" : "s"}`;
+  $("#btn-run-label").textContent = `${verb} ${plural(p.count, "file")}`;
   btn.disabled = p.count === 0;
+}
+
+function renderNameExample(p) {
+  const box = $("#name-example");
+  const ex = p.examples.find((e) => /\.(mov|mp4|mxf|m4v|avi|mts)$/i.test(e.name)) || p.examples[0];
+  if (!ex || !S.settings.rename_files) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="ex-label">Example</div><div class="ex-name">${esc(ex.name)}</div>
+    <div class="ex-was">was ${esc(ex.original)} · in ${esc(ex.rel || "the destination")}</div>`;
+}
+
+/* ------------------------------------------------------------------ organise: presets */
+// A preset is a saved folder and naming setup (clipsort/presets.py). Built-in ones can be applied
+// and duplicated; your own can also be updated, renamed and deleted. Applying a preset changes the
+// controls and the preview, never starts a run, and always sets Copy.
+const currentPreset = () => S.presets?.presets.find((p) => p.id === S.presets.current) || null;
+const PRESET_LABELS = {
+  levels: "folder structure", job_fields: "job fields shown", root_folder: "top folder", rename_files: "Rename files",
+  name_template: "file-name template", seq_scope: "numbering", tag_filenames: "Add specs to filenames",
+  skip_duplicates: "Skip duplicates", separate_misfires: "Set aside misfires", verify: "Verify copies",
+  export_csv: "CSV export", remember_destination: "Remember with preset", destination: "destination",
+};
+// Which settings on screen differ from the preset in use. Same rule as presets.differences() in Python:
+// the destination only counts when the preset remembers one.
+function presetChanges() {
+  const p = currentPreset(); if (!p) return [];
+  return S.presets.keys.filter((k) => {
+    if (k === "destination" && !p.config.remember_destination) return false;
+    return JSON.stringify(S.settings[k] ?? null) !== JSON.stringify(p.config[k] ?? null);
+  });
+}
+
+function renderPresetBar() {
+  const p = currentPreset(); if (!p) return;
+  const changed = presetChanges();
+  $("#preset-name").textContent = p.name;
+  $("#btn-preset").title = p.about || p.name;
+  const mod = $("#preset-mod");
+  mod.classList.toggle("hidden", !changed.length);
+  mod.title = changed.length ? "Changed since it was saved: " + changed.map((k) => PRESET_LABELS[k] || k).join(", ") : "";
+  // Built-in presets can't be overwritten, so they only offer Save as new
+  $("#btn-preset-update").classList.toggle("hidden", !changed.length || p.builtin);
+  $("#btn-preset-save").classList.toggle("hidden", !changed.length);
+}
+
+function renderPresetMenu() {
+  const list = S.presets.presets, cur = S.presets.current, p = currentPreset();
+  const item = (x) => `<button role="menuitemradio" aria-checked="${x.id === cur}" data-preset-id="${esc(x.id)}" title="${esc(x.about || x.name)}">
+      <span class="pm-check">${x.id === cur ? icon("check", "sm") : ""}</span><span class="pm-name">${esc(x.name)}</span>
+      ${x.id === S.presets.default_id ? `<span class="pm-tag">New imports</span>` : ""}</button>`;
+  const mine = list.filter((x) => !x.builtin);
+  const isDefault = p && p.id === S.presets.default_id;
+  $("#menu-preset").innerHTML = `<div class="menu-h">Built in</div>${list.filter((x) => x.builtin).map(item).join("")}
+    <div class="menu-h">Yours</div>${mine.length ? mine.map(item).join("")
+      : `<p class="menu-note">No presets of your own yet. Change the folders or naming, then choose Save as new.</p>`}
+    <div class="menu-sep"></div>
+    <button role="menuitem" data-pact="save">Save as new…</button>
+    <button role="menuitem" data-pact="duplicate">Duplicate…</button>
+    ${p.builtin ? `<p class="menu-note">Built-in presets can't be renamed or deleted. Duplicate one to make it your own.</p>`
+      : `<button role="menuitem" data-pact="rename">Rename…</button><button role="menuitem" data-pact="delete" class="pm-danger">Delete…</button>`}
+    <button role="menuitemcheckbox" aria-checked="${isDefault}" data-pact="default"><span class="pm-check">${isDefault ? icon("check", "sm") : ""}</span>Use for new imports</button>
+    <div class="menu-sep"></div>
+    <button role="menuitem" data-pact="export">Export…</button>
+    <button role="menuitem" data-pact="import">Import a preset…</button>`;
+}
+
+const presetMenuItems = () => $$("#menu-preset button");
+function openPresetMenu() {
+  renderPresetMenu();
+  $("#menu-preset").classList.remove("hidden");
+  $("#btn-preset").setAttribute("aria-expanded", "true");
+  ($("#menu-preset [aria-checked='true'][data-preset-id]") || presetMenuItems()[0]).focus();
+}
+function closePresetMenu(focusButton = false) {
+  if ($("#menu-preset").classList.contains("hidden")) return;
+  $("#menu-preset").classList.add("hidden");
+  $("#btn-preset").setAttribute("aria-expanded", "false");
+  if (focusButton) $("#btn-preset").focus();
+}
+$("#btn-preset").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if ($("#menu-preset").classList.contains("hidden")) openPresetMenu(); else closePresetMenu();
+});
+$("#btn-preset").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown") { e.preventDefault(); openPresetMenu(); }
+});
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu-preset")) closePresetMenu(); });
+// Arrow keys move through the menu, Esc closes it and goes back to the button, Tab leaves it
+$("#menu-preset").addEventListener("keydown", (e) => {
+  const items = presetMenuItems(), i = items.indexOf(document.activeElement);
+  const go = (n) => { e.preventDefault(); items[(n + items.length) % items.length].focus(); };
+  if (e.key === "ArrowDown") go(i + 1);
+  else if (e.key === "ArrowUp") go(i - 1);
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(items.length - 1);
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePresetMenu(true); }
+  else if (e.key === "Tab") closePresetMenu();
+});
+$("#menu-preset").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  e.stopPropagation();
+  closePresetMenu(true);
+  if (b.dataset.presetId) choosePreset(b.dataset.presetId);
+  else presetAction(b.dataset.pact);
+});
+$("#btn-preset-update").addEventListener("click", () => presetAction("update"));
+$("#btn-preset-save").addEventListener("click", () => presetAction("save"));
+
+// Ask for a name in a small dialog. submit(name) returns an error message to show, or nothing when done.
+function promptModal(title, text, value, okLabel, submit) {
+  return new Promise((resolve) => {
+    $("#modal-body").innerHTML = `<h3>${esc(title)}</h3>${text ? `<p>${text}</p>` : ""}
+      <div class="field"><label for="modal-input">Name</label>
+        <input id="modal-input" class="input" maxlength="${S.presets.max_name}" spellcheck="false" autocomplete="off" placeholder="e.g. Wedding films"></div>
+      <p class="modal-err is-err hidden" id="modal-err" role="alert"></p>
+      <div class="modal-actions"><button class="btn ghost" data-r="0">Cancel</button><button class="btn primary" data-r="1">${esc(okLabel)}</button></div>`;
+    const input = $("#modal-input");
+    input.value = value || "";
+    $("#modal").classList.remove("hidden");
+    input.focus(); input.select();
+    const close = (ok) => { $("#modal").classList.add("hidden"); $("#modal-body").onkeydown = null; resolve(ok); };
+    const ok = async () => {
+      const problem = await submit(input.value);
+      if (!problem) return close(true);
+      $("#modal-err").textContent = problem;
+      $("#modal-err").classList.remove("hidden");
+      input.focus();
+    };
+    $("#modal-body").onclick = (e) => { const b = e.target.closest("[data-r]"); if (b) (b.dataset.r === "1" ? ok() : close(false)); };
+    $("#modal-body").onkeydown = (e) => {
+      if (e.key === "Enter") { e.preventDefault(); ok(); }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(false); }
+    };
+  });
+}
+
+// After any preset call: keep the new list and redraw the bar (and the controls, if settings changed)
+function presetsUpdated(r) {
+  if (r.presets) S.presets = r.presets;
+  if (r.settings) S.settings = r.settings;
+  renderOrganise();
+}
+
+async function choosePreset(id) {
+  const cur = currentPreset(), changed = presetChanges();
+  if (id === cur?.id && !changed.length) return;
+  const target = S.presets.presets.find((p) => p.id === id);
+  if (changed.length) {
+    // Switching replaces what's on screen, so unsaved changes are never dropped without asking
+    const ok = await confirmModal(`Switch to “${target.name}”?`,
+      `Your changes since choosing “${esc(cur.name)}” (${esc(changed.map((k) => PRESET_LABELS[k] || k).join(", "))}) aren't saved. `
+      + `Switching puts back the settings saved in “${esc(target.name)}”. To keep your changes, cancel and choose Save as new.`, "Switch");
+    if (!ok) return;
+  }
+  let r;
+  try { r = await api("apply_preset", { id }); } catch (e) { return toast(e.message, true); }
+  if (!r.ok) return toast(r.message, true);
+  presetsUpdated(r);
+}
+
+async function presetAction(act) {
+  const p = currentPreset(); if (!p) return;
+  const call = async (name, args) => {
+    try { return await api(name, args); } catch (e) { return { ok: false, message: e.message }; }
+  };
+  const restore = async (snapshot, msg) => {
+    const r = await call("restore_preset", { deleted: snapshot });
+    if (!r.ok) return toast(r.message, true);
+    presetsUpdated(r); toast(msg);
+  };
+  if (act === "save") {
+    await promptModal("Save as a new preset",
+      "Saves the folder structure, file naming and switches. Copy or Move, and the Client, Project and reference you typed, are never saved in a preset.",
+      "", "Save preset", async (name) => {
+        const r = await call("save_preset_as_new", { name });
+        if (!r.ok) return r.message;
+        presetsUpdated(r); toast(`Saved “${currentPreset().name}”`);
+      });
+  } else if (act === "update") {
+    const r = await call("update_preset", { id: p.id });
+    if (!r.ok) return toast(r.message, true);
+    presetsUpdated(r);
+    toast(`Updated “${p.name}” with these settings`, false, false,
+      { label: "Undo", run: () => restore({ preset: r.previous }, `“${p.name}” is back as it was`) });
+  } else if (act === "duplicate") {
+    const taken = new Set(S.presets.presets.map((x) => x.name.toLowerCase()));
+    let name = `${p.name} copy`, n = 2;
+    while (taken.has(name.toLowerCase())) name = `${p.name} copy ${n++}`;
+    await promptModal(`Duplicate “${p.name}”`, "The copy is yours to change, and becomes the preset in use.", name, "Duplicate", async (nm) => {
+      const r = await call("duplicate_preset", { id: p.id, name: nm });
+      if (!r.ok) return r.message;
+      presetsUpdated(r); toast(`Made “${currentPreset().name}”`);
+    });
+  } else if (act === "rename") {
+    await promptModal(`Rename “${p.name}”`, "", p.name, "Rename", async (name) => {
+      const r = await call("rename_preset", { id: p.id, name });
+      if (!r.ok) return r.message;
+      presetsUpdated(r);
+    });
+  } else if (act === "delete") {
+    const r = await call("delete_preset", { id: p.id });
+    if (!r.ok) return toast(r.message, true);
+    presetsUpdated(r);
+    toast(`Deleted “${p.name}”. Your footage and settings are unchanged.`, false, false,
+      { label: "Undo", run: () => restore(r.deleted, `“${p.name}” is back`) });
+  } else if (act === "default") {
+    const on = S.presets.default_id !== p.id;
+    const r = await call("set_default_preset", { id: on ? p.id : null });
+    if (!r.ok) return toast(r.message, true);
+    presetsUpdated(r);
+    toast(on ? `New imports will start with “${p.name}”` : "New imports keep whichever preset is in use");
+  } else if (act === "export") {
+    exportPreset(p);
+  } else if (act === "import") {
+    importPreset();
+  }
+}
+
+async function exportPreset(p) {
+  const bridge = window.pywebview?.api;
+  let r;
+  if (bridge?.choose_save_file) {
+    let path;
+    try { path = await bridge.choose_save_file(`${p.name}.clipsort-preset.json`); } catch (e) { path = null; }
+    if (!path) return;
+    try { r = await api("export_preset", { id: p.id, path }); } catch (e) { return toast(e.message, true); }
+    return r.ok ? toast(`Exported “${p.name}”`) : toast(r.message, true);
+  }
+  // Browser mode: hand the file to the browser as a download
+  try { r = await api("export_preset", { id: p.id }); } catch (e) { return toast(e.message, true); }
+  if (!r.ok) return toast(r.message, true);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([r.text], { type: "application/json" }));
+  a.download = r.filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function importPreset() {
+  const bridge = window.pywebview?.api;
+  let args;
+  if (bridge?.choose_open_file) {
+    let path;
+    try { path = await bridge.choose_open_file(); } catch (e) { path = null; }
+    if (!path) return;
+    args = { path };
+  } else {
+    // Browser mode: the browser's own file picker; the file is read here and checked by the engine
+    const file = await new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file"; input.accept = ".json,application/json";
+      input.addEventListener("change", () => resolve(input.files[0] || null));
+      input.click();
+    });
+    if (!file) return;
+    if (file.size > 64000) return toast("That file is too big to be a ClipSort preset.", true);
+    args = { text: await file.text() };
+  }
+  let r;
+  try { r = await api("import_preset", args); } catch (e) { return toast(e.message, true); }
+  if (!r.ok) return toast(r.message, true);
+  presetsUpdated(r);
+  const notes = r.notes.length ? " " + r.notes.join(" ") : "";
+  toast(`Imported “${r.name}”.${notes}`, false, !!r.notes.length, { label: "Use it", run: () => choosePreset(r.id) });
+}
+
+// A new scan with a "default for new imports" preset: the engine switches to it before scanning
+async function refreshAfterImportDefault() {
+  try { const st = await api("state"); presetsUpdated({ presets: st.presets, settings: st.settings }); } catch (e) { /* the next screen redraw catches up */ }
+}
+function presetImportToast(info) {
+  if (info.applied) toast(`Using your “${info.name}” preset for this import`);
+  else toast(`Kept your unsaved changes to “${info.current}”, so your default preset for new imports (“${info.name}”) wasn't applied.`, false, true);
 }
 
 $("#btn-run").addEventListener("click", async () => {
   if (S.settings.action === "move") {
-    const ok = await confirmModal("Move files?", "Your files will be moved into the new folder structure. You can undo this afterwards from the results screen or Settings › History.", "Move files");
+    // Ask the engine for a fresh count first, so the number in the question is the one that runs
+    let p;
+    try { p = await api("preview", { config: jobConfig() }); } catch (e) { return toast(e.message, true); }
+    if (!p.ok) return toast(p.message, true);
+    const files = plural(p.count, "file");
+    const left = p.skipped.length;
+    const ok = await confirmModal(`Move ${files}?`,
+      `<b>${files}</b> will be moved out of where they are now and into <span class="mono">${esc(p.destination)}</span>.`
+      + (left ? ` The other ${left} (excluded, duplicates and anything that can't be placed) stay where they are.` : "")
+      + " You can undo this afterwards from the results screen or Settings › History.", `Move ${files}`);
     if (!ok) return;
   }
   let r;
-  try { r = await api("organise", { config: {} }); } catch (e) { return toast(e.message, true); }
+  clearTimeout(jobSaveTimer);  // organise saves the job fields itself
+  try { r = await api("organise", { config: jobConfig() }); } catch (e) { return toast(e.message, true); }
   if (!r.ok) return toast(r.message, true);
   $("#run-overlay").classList.remove("hidden");
   $("#run-progress").classList.remove("hidden");
@@ -962,7 +1495,7 @@ function pollRun() {
     try { p = await api("organise_progress"); } catch (e) { return setTimeout(tick, 800); }
     const pct = p.bytes_total ? (p.bytes_done / p.bytes_total) * 100 : p.total ? (p.done / p.total) * 100 : 0;
     $("#run-bar").style.width = pct.toFixed(1) + "%";
-    $("#run-files").textContent = `${p.done} / ${p.total} files`;
+    $("#run-files").textContent = `${p.done} / ${plural(p.total, "file")}`;
     $("#run-bytes").textContent = `${fmtBytes(p.bytes_done)} of ${fmtBytes(p.bytes_total)}`;
     $("#run-current").textContent = p.current || "";
     if (p.state === "running") return setTimeout(tick, 300);
@@ -979,19 +1512,19 @@ function showDone(res) {
   $("#run-progress").classList.add("hidden");
   const d = $("#run-done");
   d.classList.remove("hidden");
-  d.innerHTML = `<div class="done-icon">${icon(res.errors.length ? "warn" : "check")}</div>
+  d.innerHTML = `<div class="done-icon ${res.errors.length ? "has-errors" : ""}">${icon(res.errors.length ? "warn" : "check")}</div>
     <h2>${res.cancelled ? "Stopped early" : res.errors.length ? "Done, with a few problems" : "Library organised"}</h2>
-    <p class="muted">${moved ? "Moved" : "Copied"} into <span class="mono">${esc(res.destination)}</span></p>
+    <p class="muted">${moved ? "Moved" : "Copied"} into <span class="mono">${esc(res.destination)}</span>${res.preset ? ` with the “${esc(res.preset.name)}” preset${res.preset.modified ? " (modified)" : ""}` : ""}</p>
     <div class="stats">
       <div class="stat"><b>${res.processed}</b><span>${moved ? "moved" : "copied"}</span></div>
       <div class="stat"><b>${skipped + res.already_there}</b><span>skipped${res.already_there ? ` (${res.already_there} already there)` : ""}</span></div>
-      <div class="stat"><b>${res.errors.length}</b><span>errors</span></div>
+      <div class="stat"><b>${res.errors.length}</b><span>${noun(res.errors.length, "error")}</span></div>
     </div>
     ${res.errors.length ? `<div class="errs">${res.errors.map((e) => `${esc(e.name)} — ${esc(e.error)}`).join("<br>")}</div>` : ""}
     <div class="done-actions">
-      <button class="btn primary" data-act="reveal">${icon("folder")}Show in Finder</button>
+      <button class="btn primary" data-act="reveal">${icon("folder", "sm")}Show in Finder</button>
       ${res.exports.resolve ? `<button class="btn" data-act="csv">Resolve CSV</button>` : ""}
-      ${res.processed ? `<button class="btn" data-act="undo">${icon("undo")}Undo</button>` : ""}
+      ${res.processed ? `<button class="btn" data-act="undo">${icon("undo", "sm")}Undo</button>` : ""}
       <button class="btn ghost" data-act="close">Close</button>
     </div>`;
   d.onclick = async (e) => {
@@ -1006,7 +1539,7 @@ function showDone(res) {
       const u = await api("undo", { manifest: res.manifest });
       $("#run-overlay").classList.add("hidden");
       if (moved) await loadResults();
-      toast(u.ok ? (moved ? `Restored ${u.restored} files` : `Removed ${u.removed} copies`) + (u.problems.length ? ` · ${u.problems.length} need attention` : "") : u.message, !u.ok);
+      toast(u.ok ? (moved ? `Restored ${plural(u.restored, "file")}` : `Removed ${plural(u.removed, "copy", "copies")}`) + (u.problems.length ? ` · ${u.problems.length} ${noun(u.problems.length, "needs", "need")} attention` : "") : u.message, !u.ok);
     }
   };
 }
@@ -1025,11 +1558,11 @@ async function renderSettings() {
   renderLicences();
   const ex = S.exif || {};
   $("#exif-status").innerHTML = ex.available
-    ? `<span style="color:var(--ok)">✓ ExifTool ${esc(ex.version || "")} ${ex.bundled ? "built in" : "(system copy)"}</span> — reads camera models, maker notes (where log profiles hide), GPS, photo orientation and offline place names. Nothing to install.`
-    : `<span style="color:var(--warn)">ExifTool couldn't start.</span> It needs the Perl that ships with macOS (<span class="mono">/usr/bin/perl</span>). ClipSort still works, with less detail.`;
+    ? `<span class="is-ok">${icon("check", "sm")} ExifTool ${esc(ex.version || "")} ${ex.bundled ? "built in" : "(system copy)"}</span> — reads camera models, maker notes (where log profiles hide), GPS, photo orientation and offline place names. Nothing to install.`
+    : `<span class="is-warn">ExifTool couldn't start.</span> It needs the Perl that ships with macOS (<span class="mono">/usr/bin/perl</span>). ClipSort still works, with less detail.`;
   try {
     const h = await api("history", {});
-    $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${r.count} files</span>
+    $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${plural(r.count, "file")}${r.preset ? ` · ${esc(r.preset)}${r.preset_modified ? " (modified)" : ""}` : ""}</span>
       ${r.undone ? `<span class="muted small">Undone</span>` : `<button class="btn sm" data-undo="${esc(r.manifest)}" data-action="${r.action}">${icon("undo", "sm")}Undo</button>`}</div>`).join("")
       : `<p class="hint">No runs yet in ${st.destination ? `<span class="mono">${esc(st.destination)}</span>` : "your destination"}.</p>`;
   } catch (e) { /* ignore */ }
@@ -1037,7 +1570,7 @@ async function renderSettings() {
 $("#gap").addEventListener("input", (e) => ($("#gap-val").textContent = `${e.target.value} h`));
 $("#gap").addEventListener("change", async (e) => {
   S.settings.gap_hours = +e.target.value;
-  if (S.clips.length) { const r = await api("regroup", { gap_hours: +e.target.value }); await loadResults(r); toast(`Regrouped into ${S.sessions.length} shoot${S.sessions.length === 1 ? "" : "s"}`); }
+  if (S.clips.length) { const r = await api("regroup", { gap_hours: +e.target.value }); await loadResults(r); toast(`Regrouped into ${plural(S.sessions.length, "shoot")}`); }
   else await api("save_settings", { settings: { gap_hours: +e.target.value } });
 });
 /* Settings › Auto-tagging › scene model download. The only network use, and only on a click. */
@@ -1057,7 +1590,7 @@ function renderSceneModel() {
   } else {
     const resume = m.done > 0;
     html = `<p class="hint">Scene tags (Landscape, Food, Water …) need a one-off download of the SigLIP model. This is the only time it uses the internet; after that, scene tagging runs on this Mac.</p>
-      ${m.message ? `<p class="hint" style="color:var(--${m.state === "error" ? "danger" : "text-2"})">${esc(m.message)}</p>` : ""}
+      ${m.message ? `<p class="hint ${m.state === "error" ? "is-err" : ""}">${esc(m.message)}</p>` : ""}
       <button class="btn sm" id="btn-scene-download">${resume ? `Carry on downloading (${mb(m.done)} of ${m.size_mb} MB done)` : `Download scene tagging model (about ${m.size_mb} MB)`}</button>`;
   }
   $("#scene-model").innerHTML = html;
@@ -1086,7 +1619,7 @@ $("#opt-autotag").addEventListener("change", async (e) => {
   if (!S.clips.length) return;
   renderReview();
   const missing = S.clips.filter((c) => c.media_type === "video" && !c.error && !analysed(c)).length;
-  if (autotagOn() && missing) toast(`Scan again to get content suggestions for ${missing} clip${missing === 1 ? "" : "s"}. Only the new analysis runs; everything else is cached.`, false, true);
+  if (autotagOn() && missing) toast(`Scan again to get content suggestions for ${plural(missing, "clip")}. Only the new analysis runs; everything else is cached.`, false, true);
 });
 $("#opt-geocode").addEventListener("change", (e) => api("save_settings", { settings: { geocode: e.target.checked } }).then((s) => (S.settings = s)));
 $("#history").addEventListener("click", async (e) => {
@@ -1094,7 +1627,7 @@ $("#history").addEventListener("click", async (e) => {
   const moved = b.dataset.action === "move";
   if (!(await confirmModal("Undo this run?", moved ? "Every file will be moved back to where it was." : "The copies will be deleted. Your originals are not affected.", "Undo", !moved))) return;
   const u = await api("undo", { manifest: b.dataset.undo });
-  toast(u.ok ? (moved ? `Restored ${u.restored} files` : `Removed ${u.removed} copies`) : u.message, !u.ok);
+  toast(u.ok ? (moved ? `Restored ${plural(u.restored, "file")}` : `Removed ${plural(u.removed, "copy", "copies")}`) : u.message, !u.ok);
   if (moved && S.clips.length) await loadResults();
   renderSettings();
 });
@@ -1137,6 +1670,9 @@ $("#btn-licence-files").addEventListener("click", () => api("reveal_licences"));
   try {
     const st = await api("state");
     S.settings = st.settings; S.levelsMeta = st.levels; S.exif = st.exiftool;
+    S.nameTokens = st.name_tokens; S.defaultTemplate = st.default_template;
+    S.presets = st.presets;
+    if (st.presets.notes.length) toast(st.presets.notes.join(" "), false, true);
     S.autotagAvailable = !!st.autotag_available;
     if (st.content_tags) CONTENT_TAGS = st.content_tags;
     if (st.people_tags) PEOPLE_TAGS = st.people_tags;

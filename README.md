@@ -19,18 +19,38 @@ A desktop app that sorts creator footage into a clean folder library. Point it a
 | **Misfires** | Clips under 2 seconds are set aside in `_Review/` |
 | **Content** (optional, off by default) | Settings › Auto-tagging. **People:** suggests **Interview** (two or more faces, steady camera, sustained speech) or **Talking head** (one face, sustained speech), using a tiny face *detector* (YuNet) that finds faces, never who someone is. **Scenes:** suggests **Landscape, City street, Food, Crowd, Product, Interior, Water, Vehicle** or **Nature** from what the shot looks like (Google's SigLIP model, a one-off 206 MB download from Settings, then fully offline). People tags win over scene tags. Everything runs on this Mac; tags are always shown as *suggested*; change any clip, or many at once, with the Content menu or keys `1`–`9`, `0`. |
 | **Duplicates** | The same file found twice (e.g. on two cards) is copied only once |
+| **Client / Project** (optional) | Typed in at the top of the Organise screen, with a list of recent ones to pick from. Each becomes a folder level you can drag like the others. Left empty, the level is simply skipped (never an "Unknown" folder). |
+| **Presets** | Saved folder and naming setups, picked at the top of the Organise screen. Four built in (*Default*, *Client project*, *City / reels B-roll*, *Travel / holiday*) plus your own. See *Presets* below. |
 
 **What else it does**
 
-- **Folder structure builder:** drag levels into any order (default `Shoot › A/B Roll › Orientation`) and see a live preview of the folders before anything is touched.
+- **Folder structure builder:** drag levels into any order (default `Client › Project › Shoot › A/B Roll › Orientation`, where Client and Project are skipped until you fill them in) and see a live preview of the folders before anything is touched. An optional top folder such as `{client} - {project}` wraps the whole job.
+- **File names (optional, off by default):** build names from a template of clickable tokens: `{client}`, `{project}`, `{job}`, `{date}`, `{shoot}`, `{roll}`, `{camera}`, `{resolution}`, `{fps}`, `{profile}`, `{original}` (the camera's name) and `{seq}` (a zero-padded number). A live example shows the result as you type.
+  - Numbers follow capture time, then the camera name. They restart in each folder or run across the whole job, and continue after the highest number already in the destination, so none is reused.
+  - Leave out `{original}` and ClipSort warns you; the camera's name is then kept in the catalogue CSV and the undo log.
+  - Anything typed into a field is made safe for macOS: slashes and colons become `-`, names never start with a dot, and long names are shortened to fit (the camera name and the number are never cut).
+  - Never overwrites: a name that's already taken (upper/lower case counts as the same) gets `-1`, `-2` …
+- **Presets:** the picker at the top of the Organise screen switches the folder levels, file naming, which job fields are shown and the switches in one go. The preview updates straight away; nothing is copied until you press the Copy/Move button.
+  - Built in, read-only (you can duplicate them): **Default** (Shoot › A/B Roll › Orientation), **Client project** (Client › Project › Shoot › A/B Roll › Orientation), **City / reels B-roll** (Month › Location › Orientation) and **Travel / holiday** (Location › Date › A/B Roll).
+  - Your own: **Save as new**, **Update preset**, **Rename**, **Duplicate** and **Delete** (with Undo). Names are unique, ignoring upper/lower case, and up to 60 characters.
+  - Change anything after choosing a preset and it says **Modified**, with *Update preset* and *Save as new*. Switching away from unsaved changes asks first.
+  - A preset never stores Copy or Move (applying one always sets Copy), the Client, Project or reference you typed, or the scan settings. The destination is only stored if you turn on *Remember with preset*.
+  - ClipSort reopens with the preset you used last. One preset can be marked **Use for new imports**; a new scan switches to it, unless you have unsaved changes.
+  - **Export** / **Import** a preset as a small `.json` file to back it up or share it with another Mac. Imported files are checked: unknown settings and folder levels are left out, with a note saying what changed.
+  - Every run records which preset it used, shown in Settings › History.
+  - Your presets live in `~/Library/Application Support/ClipSort/presets.json`. If that file is ever damaged, ClipSort starts with the built-in presets and keeps the damaged file as `presets.unreadable-<date>.json`.
+- **Choosing which clips to organise:** everything goes unless it's excluded (or a duplicate). Select clips in Review and the button reads **Continue with 65 selected**: pressing it marks the clips you didn't select as *Excluded*, with an **Undo** in the message that appears. To take everything, press `Esc` to clear the selection first. Excluding never deletes anything; the clips just stay where they are, and **Include** (or `X` again) brings them back.
+  - **Invert selection** (`⌘I`) swaps which of the visible clips are selected.
+  - `X` excludes the whole selection; if all of it is already excluded, it includes it again.
+  - The top of the Organise screen always says what will happen, e.g. *Organising 65 of 71 clips. 6 excluded, 0 duplicates*, with **Review excluded** to jump back to them.
 - **Copy or Move:**
   - Copy writes to a temporary `.partial` file and checks the size before it counts as done. You can also turn on full checksum verification.
-  - Move is instant on the same drive.
-- **Undo:** every run is logged in `<destination>/.clipsort/` and can be undone from the results screen or from Settings › History.
-- **Safe to re-run:** files that are already in place are skipped.
-- **DaVinci Resolve CSV:** keywords, scene (shoot), shot (A/B) and a description for every clip. In Resolve, use *File › Import Metadata To › Media Pool* and match by file name.
+  - Move is instant on the same drive. Before a move starts, ClipSort asks you to confirm, with the exact number of files.
+- **Undo:** every run is logged in `<destination>/.clipsort/` and can be undone from the results screen or from Settings › History. Renamed files get their original name and folder back.
+- **Safe to re-run:** files that are already in place are skipped, including renamed ones from an earlier run.
+- **DaVinci Resolve CSV:** keywords, scene (shoot), shot (A/B) and a description for every clip. With a Client or Project filled in, they're added as columns and keywords; with renaming on, an *Original filename* column is added. *File Name* is always the name on disk. In Resolve, use *File › Import Metadata To › Media Pool* and match by file name.
 - **Daylight / Night / Match Mac:** the appearance switch at the bottom of the sidebar. Match Mac follows your system setting live.
-- **Camera sidecars travel with their clips:** Sony `M01.XML`, DJI `.SRT` and so on, renamed to match if you add specs to filenames.
+- **Camera sidecars travel with their clips:** Sony `M01.XML`, DJI `.SRT` and so on, renamed to match the clip's new name.
 - **Catalogue CSV:** every technical detail for every clip, which you can open in Excel or Power BI.
 
 ---
@@ -57,6 +77,16 @@ To check a build works (ffmpeg, MediaInfo, ExifTool, speech detection, interface
 ```bash
 dist/ClipSort.app/Contents/MacOS/ClipSort --check
 ```
+
+### Logo and app icon
+
+Everything is drawn from one file, **`assets/logo.svg`** (an open clapperboard with a mint arm). After changing it, run:
+
+```bash
+.venv/bin/python scripts/make_icons.py
+```
+
+That redraws the app icon (`assets/icon.png`, which `build_mac.sh` turns into the `.icns`), the browser-tab icon (`ui/favicon.png`) and the sidebar logo in `ui/index.html`. Don't edit those by hand. `build_mac.sh` runs the script for you, and `python app.py` shows the same icon in the Dock.
 
 **Sharing it with other people:** an app you build yourself runs fine on your own Mac. Before strangers can open it without Gatekeeper warnings, it has to be signed with an Apple Developer ID ($99/year) and notarised. See "Shipping" below.
 
@@ -104,6 +134,7 @@ dist/ClipSort.app/Contents/MacOS/ClipSort --check
 | Tune A-Roll sensitivity | `A_ROLL_RATIO` / `A_ROLL_MIN_SECONDS` in `clipsort/speech.py` |
 | Change the misfire length | `MISFIRE_SECONDS` in `clipsort/scanner.py` |
 | Add a folder level / category | `LEVELS` + `level_value()` in `clipsort/organiser.py`, plus a facet in `ui/app.js` (`FACETS`) |
+| Change the built-in presets | `BUILTINS` in `clipsort/presets.py` (what a preset stores is `BASE`) |
 | Add or tweak a log profile | `PATTERNS`, `GROUPS` and `BRAND_LOG` in `clipsort/logprofiles.py` |
 | Change the Daylight / Night palettes | the two `:root[data-theme=…]` blocks at the top of `ui/styles.css` |
 | Tune people tags | the constants at the top of `clipsort/autotag.py`, rules in `suggest_tag()` |

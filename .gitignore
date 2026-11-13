@@ -20,3 +20,10 @@ scene_model/
 
 # macOS
 .DS_Store
+
+# impeccable design skills (installed with `npx impeccable install`; reinstall rather than commit)
+.agent/
+.gemini/
+.claude/skills/impeccable/
+.claude/agents/impeccable-*
+.claude/settings.local.json

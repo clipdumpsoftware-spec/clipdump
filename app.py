@@ -32,6 +32,55 @@ def window_background(theme: str) -> str:
     return dark
 
 
+def running_from_source_on_mac() -> bool:
+    """True for `python app.py` on a Mac. False inside the built ClipSort.app (its Info.plist and
+    .icns already give it the right name and icon) and on other platforms."""
+    return sys.platform == "darwin" and not getattr(sys, "frozen", False)
+
+
+def set_mac_app_name():
+    """Make the menu bar say "ClipSort" instead of "Python" when running from source.
+    pywebview builds the app menu from the CFBundleName in this (in-memory) bundle info,
+    so this must run before webview.start()."""
+    if not running_from_source_on_mac():
+        return
+    try:
+        from Foundation import NSBundle  # PyObjC: already installed with pywebview
+        info = NSBundle.mainBundle().infoDictionary()
+        info["CFBundleName"] = APP_NAME
+    except Exception as e:  # cosmetic only: never stop the app over it
+        print(f"Couldn't set the app name: {e}")
+
+
+def set_mac_dock_icon():
+    """Show assets/icon.png in the Dock when running from source (otherwise it's Python's rocket).
+    webview.start() runs this on a background thread once the app exists; AppKit must only be
+    touched on the main thread, so callAfter hands the actual work over to it."""
+    if not running_from_source_on_mac():
+        return
+    try:
+        from pathlib import Path
+
+        from AppKit import NSApplication, NSImage
+        from PyObjCTools.AppHelper import callAfter
+
+        icon_path = Path(__file__).resolve().parent / "assets" / "icon.png"
+        if not icon_path.is_file():
+            return
+
+        def apply():
+            try:
+                image = NSImage.alloc().initWithContentsOfFile_(str(icon_path))
+                if image is not None:
+                    NSApplication.sharedApplication().setApplicationIconImage_(image)
+            except Exception as e:
+                print(f"Couldn't set the Dock icon: {e}")
+
+        callAfter(apply)
+    except Exception as e:  # cosmetic only: never stop the app over it
+        print(f"Couldn't set the Dock icon: {e}")
+
+
 class Bridge:
     """Functions the web page can call directly inside the native window (OS dialogs)."""
 
@@ -45,6 +94,26 @@ class Bridge:
         if kind is None:
             kind = webview.FOLDER_DIALOG
         result = self.window.create_file_dialog(kind)
+        if result:
+            return result[0] if isinstance(result, (list, tuple)) else result
+        return None
+
+    def choose_save_file(self, filename: str = "preset.json"):
+        """A Save dialog for exporting a preset. Returns the chosen path, or None."""
+        import webview
+
+        kind = getattr(getattr(webview, "FileDialog", None), "SAVE", None) or webview.SAVE_DIALOG
+        result = self.window.create_file_dialog(kind, save_filename=filename, file_types=("Preset files (*.json)",))
+        if result:
+            return result[0] if isinstance(result, (list, tuple)) else result
+        return None
+
+    def choose_open_file(self):
+        """An Open dialog for importing a preset (.json files only). Returns the path, or None."""
+        import webview
+
+        kind = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
+        result = self.window.create_file_dialog(kind, allow_multiple=False, file_types=("Preset files (*.json)",))
         if result:
             return result[0] if isinstance(result, (list, tuple)) else result
         return None
@@ -156,7 +225,8 @@ def main():
         text_select=False,
     )
     bridge.window = window
-    webview.start()
+    set_mac_app_name()
+    webview.start(set_mac_dock_icon)  # runs set_mac_dock_icon once the native app exists
     httpd.shutdown()
     sys.exit(0)
 

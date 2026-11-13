@@ -10,6 +10,7 @@ import re
 import shutil
 import threading
 import time
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -20,6 +21,8 @@ RUNS_DIR = ".clipsort"
 
 # Every category a folder level can be built from.
 LEVELS = {
+    "client": "Client",    # typed in on the Organise screen; skipped when left empty
+    "project": "Project",  # typed in on the Organise screen; skipped when left empty
     "shoot": "Shoot",
     "date": "Date",
     "month": "Month",
@@ -33,18 +36,79 @@ LEVELS = {
     "type": "Media type",
     "content": "Content",  # auto-tagging only (Interview, Talking head, …)
 }
+JOB_LEVELS = ("client", "project")  # levels that come from the job fields, not from the clip
 
 UNTAGGED = "Untagged"  # folder for clips with no content tag, when "Content" is a folder level
 
+# ---------------------------------------------------------------------- file-name templates
+# Tokens the user can click into the file-name template, in the order the chips are shown.
+NAME_TOKENS = {
+    "client": "Client",
+    "project": "Project",
+    "job": "Job ref",
+    "date": "Date",
+    "shoot": "Shoot",
+    "roll": "A/B roll",
+    "camera": "Camera",
+    "resolution": "Resolution",
+    "fps": "Frame rate",
+    "profile": "Profile",
+    "original": "Original name",
+    "seq": "Number",
+}
+JOB_TOKENS = ("client", "project", "job")  # the same for every clip in a run
+DEFAULT_TEMPLATE = "{client}_{project}_{date}_{original}"
+SEQ_DIGITS = 4            # {seq} is zero-padded: 0001, 0002 …
+MAX_NAME_BYTES = 180      # a file name, extension included. macOS allows 255; this leaves room for "-12" and ".partial"
+MAX_PATH_BYTES = 1000     # macOS stops opening paths at 1024 bytes
+TOKEN_LIMITS = (60, 40, 24, 12)  # if a name is too long, each token is cut to these lengths in turn
+
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
+_EDGES = re.compile(r"^[\s.]+|[\s.]+$")    # dots and spaces at either end (a leading dot hides a file)
+_TOKEN = re.compile(r"\{(\w+)\}")
+_EMPTY = "\x00"                           # stands in for a token that has no value
 
 
-def safe_name(s: str) -> str:
-    s = _UNSAFE.sub("-", str(s)).strip().strip(".")
-    return s[:80] or "Untitled"
+def _trim_bytes(s: str, limit: int) -> str:
+    """Cut a string to at most `limit` bytes of UTF-8 without splitting a character."""
+    return s.encode("utf-8")[:limit].decode("utf-8", "ignore")
 
 
-def level_value(level: str, clip: dict, session: dict | None) -> str | None:
+def safe_name(s: str, limit: int = 80) -> str:
+    """Turn any text into something safe to use as one folder or file name.
+
+    Slashes, colons and other characters macOS (or other systems) won't accept become "-",
+    dots and spaces are removed from both ends, and the result is kept short.
+    """
+    s = _UNSAFE.sub("-", str(s))
+    s = _EDGES.sub("", s)
+    s = _trim_bytes(s[:limit], 240)  # 240 bytes: emoji and accents take several bytes each
+    s = _EDGES.sub("", s)            # cutting it short can leave a space or dot at the end
+    return s or "Untitled"
+
+
+def name_key(path) -> str:
+    """How macOS compares names: "Clip.MOV" and "clip.mov" are the same file, and so are the two
+    ways of writing an accented letter. Used to spot collisions before they happen."""
+    return unicodedata.normalize("NFC", str(path)).casefold()
+
+
+def job_values(config: dict) -> dict:
+    """The Client, Project and Job reference typed on the Organise screen, made safe for names.
+    An empty field gives "" so its folder level or token is simply left out."""
+    raw = {"client": config.get("client"), "project": config.get("project"), "job": config.get("job_ref")}
+    return {k: (safe_name(v) if str(v or "").strip() else "") for k, v in raw.items()}
+
+
+def original_name(clip: dict) -> str:
+    """The camera's own file name. After a renaming move the clip's current name is the new one,
+    so the original is kept separately."""
+    return clip.get("original_name") or clip["name"]
+
+
+def level_value(level: str, clip: dict, session: dict | None, job: dict | None = None) -> str | None:
+    if level in JOB_LEVELS:
+        return (job or {}).get(level) or None  # empty field: no folder at this level
     eff = effective(clip)
     mt = clip.get("media_type")
     if level == "shoot":
@@ -74,7 +138,10 @@ def level_value(level: str, clip: dict, session: dict | None) -> str | None:
     return None
 
 
+
 def tagged_filename(clip: dict) -> str:
+    """The "Add specs to filenames" switch: P1000101.MOV becomes P1000101_4K_24p_VLog.MOV.
+    Only used while "Rename files" is off; with it on, the template decides the name."""
     stem, ext = os.path.splitext(clip["name"])
     eff = effective(clip)
     if clip.get("media_type") != "video":
@@ -84,8 +151,135 @@ def tagged_filename(clip: dict) -> str:
     return f"{stem}_{'_'.join(tags)}{ext}" if tags else clip["name"]
 
 
+def fill_template(template: str, values: dict) -> str:
+    """Swap each {token} for its value.
+
+    A token with no value (say {client} when Client is empty) is dropped together with the
+    separator in front of it, so "{client}_{original}" gives "P1000101", not "_P1000101".
+    Tokens not in `values` are left exactly as typed.
+    """
+    def swap(m):
+        name = m.group(1)
+        if name not in values:
+            return m.group(0)
+        return values[name] or _EMPTY
+
+    out = _TOKEN.sub(swap, template)
+    out = re.sub(r"^(?:\x00[ _.\-]*)+", "", out)  # empty tokens at the very start
+    out = re.sub(r"[ _.\-]*\x00", "", out)        # empty tokens elsewhere, with the separator before them
+    return out
+
+
+def clip_tokens(clip: dict, session: dict | None, job: dict, seq: int | None) -> dict:
+    """Every template token's raw value for one clip (made safe later, in render_name)."""
+    eff = effective(clip)
+    video = clip.get("media_type") == "video"
+    created = clip.get("created") or ""
+    return {
+        "client": job.get("client", ""),
+        "project": job.get("project", ""),
+        "job": job.get("job", ""),
+        "date": created[:10],
+        "shoot": session["name"] if session else created[:10],
+        "roll": eff["roll"],
+        "camera": clip.get("camera") or "",
+        "resolution": clip.get("resolution") if video else "",
+        "fps": clip.get("fps_label") if video else "",
+        "profile": eff["profile"] if video else "",
+        "original": os.path.splitext(original_name(clip))[0],
+        "seq": f"{seq:0{SEQ_DIGITS}d}" if seq is not None else "",
+    }
+
+
+def render_name(template: str, tokens: dict, ext: str, folder: Path) -> str | None:
+    """The new file name for one clip, from the template. None if it can't fit within macOS's
+    path limit even when shortened (the clip is then skipped and the preview says why).
+
+    Each token goes through safe_name(), so a "/" typed into Client can't create a folder.
+    If the name is too long, the tokens are shortened step by step; the original name and the
+    sequence number are never cut, so files stay identifiable and numbers stay unique.
+    """
+    room = min(MAX_NAME_BYTES, MAX_PATH_BYTES - len(str(folder).encode("utf-8")) - 1) - len(ext.encode("utf-8"))
+    if room < 24:
+        return None
+    stem = ""
+    for limit in TOKEN_LIMITS:
+        values = {}
+        for k, v in tokens.items():
+            v = "" if v in (None, "Unknown") else str(v)
+            keep_whole = k in ("original", "seq")
+            values[k] = safe_name(v, limit=200 if keep_whole else limit) if v.strip() else ""
+        stem = safe_name(fill_template(template, values), limit=1000) if template.strip() else ""
+        if stem == "Untitled" or not stem:
+            stem = values.get("original") or "Untitled"  # nothing left of the template: keep the camera's name
+        if len(stem.encode("utf-8")) <= room:
+            break
+    stem = _EDGES.sub("", _trim_bytes(stem, room)) or "Untitled"
+    return stem + ext
+
+
+def seq_pattern(template: str, job: dict) -> re.Pattern | None:
+    """A pattern that recognises file names this template made before, and captures their number.
+
+    Used to find numbers already in the destination so a new run never reuses one. Client,
+    Project and Job ref are the same for every clip in a run, so they're matched exactly
+    (another project's files don't count). Every other token matches any text, and, just like
+    fill_template(), it may be missing together with the separator in front of it.
+    """
+    if "{seq}" not in template:
+        return None
+    shape = fill_template(template, {k: job.get(k, "") for k in JOB_TOKENS})
+    pieces = [p for p in re.split(r"(\{\w+\})", shape) if p]
+    is_sep = lambda p: re.fullmatch(r"[ _.\-]+", p) is not None
+    out: list[str] = []
+    i, seen_seq = 0, False
+    while i < len(pieces):
+        piece = pieces[i]
+        name = piece[1:-1] if _TOKEN.fullmatch(piece) and piece[1:-1] in NAME_TOKENS else None
+        if name == "seq" and not seen_seq:
+            out.append(r"(\d+)")
+            seen_seq = True
+        elif name:
+            if out and i > 0 and is_sep(pieces[i - 1]):
+                out[-1] = "(?:" + out[-1] + ".+?)?"       # "_{camera}" may be missing entirely
+            elif not out and i + 1 < len(pieces) and is_sep(pieces[i + 1]):
+                out.append("(?:.+?" + re.escape(pieces[i + 1]) + ")?")  # "{camera}_" at the start
+                i += 1
+            else:
+                out.append(".*?")
+        else:
+            out.append(re.escape(_UNSAFE.sub("-", piece)))
+        i += 1
+    return re.compile("^" + "".join(out) + r"(?:-\d+)?$", re.IGNORECASE)
+
+
+def used_numbers(pattern: re.Pattern | None, names) -> int:
+    """The highest sequence number found among existing file names (0 if none)."""
+    best = 0
+    if pattern is None:
+        return best
+    for n in names:
+        m = pattern.match(os.path.splitext(n)[0])
+        if m:
+            best = max(best, int(m.group(1)))
+    return best
+
+
 def build_plan(clips: list[dict], sessions: list[dict], config: dict) -> dict:
-    """Work out where every clip will go. Pure function: touches nothing on disk."""
+    """Work out where every clip will go. Pure function: writes nothing to disk.
+
+    Inputs from `config` (all optional apart from destination):
+      levels, autotag, skip_duplicates, separate_misfires, tag_filenames: as before
+      client, project, job_ref:  the job fields on the Organise screen ("" = not used)
+      root_folder:     a pattern such as "{client} - {project}" for one folder at the top
+      rename_files:    True to name files from name_template instead of keeping the camera's name
+      name_template:   e.g. "{client}_{project}_{date}_{seq}"
+      seq_scope:       "folder" (numbers restart in each folder) or "job" (one run of numbers)
+      existing_files:  paths already in the destination, relative to it (the server lists them),
+                       so numbers and names already there are never reused
+      previous:        {original path: organised path} from earlier runs that are still in place,
+                       so re-running the same job doesn't copy a clip a second time
+    """
     dest = Path(config["destination"]).expanduser()
     levels = [lv for lv in config.get("levels", ["shoot", "roll", "orientation"]) if lv in LEVELS]
     if not config.get("autotag"):  # the Content level only exists while auto-tagging is on
@@ -93,10 +287,20 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict) -> dict:
     skip_dupes = config.get("skip_duplicates", True)
     review_misfires = config.get("separate_misfires", True)
     tag_names = config.get("tag_filenames", False)
+    job = job_values(config)
+    template = str(config.get("name_template") or "").strip()
+    rename = bool(config.get("rename_files")) and bool(template)
+    per_folder = config.get("seq_scope", "folder") != "job"
     smap = {s["id"]: s for s in sessions}
 
-    items, skipped = [], []
-    used: set[str] = set()
+    root = ""
+    if str(config.get("root_folder") or "").strip():
+        filled = fill_template(str(config["root_folder"]), job)
+        root = safe_name(filled) if filled.strip(" _.-") else ""
+    base = dest / root if root else dest
+
+    # 1. Which clips go, and into which folder
+    planned, skipped = [], []
     for c in clips:
         if c.get("excluded"):
             skipped.append({"id": c["id"], "name": c["name"], "reason": "Excluded"})
@@ -110,21 +314,72 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict) -> dict:
             parts = ["_Review", "Misfires (under 2s)"]
         else:
             for lv in levels:
-                v = level_value(lv, c, session)
+                v = level_value(lv, c, session, job)
                 if v:
                     parts.append(safe_name(v))
-        fname = tagged_filename(c) if tag_names else c["name"]
-        target = dest.joinpath(*parts, fname)
+        planned.append((c, session, parts))
+
+    # 2. Sequence numbers (only when renaming with {seq}): ordered by capture time, then the
+    #    original name, and continuing after the highest number already in the destination.
+    existing = [Path(p) for p in config.get("existing_files") or []] if rename else []
+    previous = {k: Path(v) for k, v in (config.get("previous") or {}).items()} if rename else {}
+    seq_for: dict[str, int] = {}
+    kept: dict[str, Path] = {}  # clips already organised to this same folder by an earlier run
+    if rename:
+        for c, _s, parts in planned:
+            old = previous.get(c["path"])
+            if old and name_key(old.parent) == name_key(base.joinpath(*parts)):
+                kept[c["id"]] = old
+    if rename and "{seq}" in template:
+        pattern = seq_pattern(template, job)
+        root_parts = [root] if root else []
+        names_by_folder: dict[str, list[str]] = {}
+        for p in existing:
+            names_by_folder.setdefault(name_key("/".join(p.parts[:-1])), []).append(p.name)
+        counters: dict[str, int] = {}
+        order = sorted((x for x in planned if x[0]["id"] not in kept),
+                       key=lambda x: (x[0].get("created") or "", original_name(x[0]).casefold()))
+        for c, _s, parts in order:
+            scope = name_key("/".join(root_parts + parts)) if per_folder else "job"
+            if scope not in counters:
+                names = names_by_folder.get(scope, []) if per_folder else [p.name for p in existing]
+                counters[scope] = used_numbers(pattern, names)
+            counters[scope] += 1
+            seq_for[c["id"]] = counters[scope]
+
+    # 3. File names, keeping every name unique (macOS ignores upper/lower case)
+    items = []
+    used: set[str] = {name_key(dest / p) for p in existing}
+    for c, session, parts in planned:
+        folder = base.joinpath(*parts)
+        already = c["id"] in kept
+        if already:
+            fname = kept[c["id"]].name
+        elif rename:
+            tokens = clip_tokens(c, session, job, seq_for.get(c["id"]))
+            ext = os.path.splitext(original_name(c))[1]  # keep the camera's extension, e.g. .MOV
+            fname = render_name(template, tokens, ext, folder)
+            if fname is None:
+                skipped.append({"id": c["id"], "name": c["name"], "reason": "Path too long"})
+                continue
+        else:
+            fname = tagged_filename(c) if tag_names else c["name"]
+        target = folder / fname
         # Avoid name collisions within this plan (e.g. two cards both with P1000001.MOV)
         stem, ext = os.path.splitext(fname)
         n = 1
-        while str(target).lower() in used:
-            target = dest.joinpath(*parts, f"{stem}-{n}{ext}")
+        while not already and name_key(target) in used:
+            target = folder / f"{stem}-{n}{ext}"
             n += 1
-        used.add(str(target).lower())
+        used.add(name_key(target))
+        if len(str(target).encode("utf-8")) > MAX_PATH_BYTES:
+            skipped.append({"id": c["id"], "name": c["name"], "reason": "Path too long"})
+            continue
         sidecars = [str(p) for p in sidecar_files(Path(c["path"]))] if c.get("media_type") == "video" else []
+        rel_parts = ([root] if root else []) + parts
         items.append({"id": c["id"], "src": c["path"], "dst": str(target), "size": c.get("size", 0),
-                      "rel": "/".join(parts), "sidecars": sidecars})
+                      "rel": "/".join(rel_parts), "sidecars": sidecars,
+                      "original_name": original_name(c), "renamed": rename, "already": already})
 
     # Folder tree summary for the preview
     tree: dict = {}
@@ -141,6 +396,9 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict) -> dict:
         "tree": tree,
         "total_bytes": sum(i["size"] for i in items),
         "levels": levels,
+        "job": job,
+        "renamed": rename,
+        "naming": {"template": template, "seq_scope": "folder" if per_folder else "job", "root_folder": root} if rename or root else None,
     }
 
 
@@ -194,8 +452,17 @@ class Organiser:
         runs = dest / RUNS_DIR
         runs.mkdir(exist_ok=True)
         manifest_path = runs / f"run-{run_id}.json"
+        n = 2
+        while manifest_path.exists():  # two runs in the same second must not share (and wipe) an undo log
+            manifest_path = runs / f"run-{run_id}-{n}.json"
+            n += 1
+        run_id = manifest_path.stem[4:]
         manifest = {"run_id": run_id, "action": action, "created": datetime.now().isoformat(timespec="seconds"),
                     "destination": str(dest), "entries": [], "undone": False}
+        if config.get("preset"):  # which preset was used, for Settings › History. Undo never reads it.
+            manifest["preset"] = config["preset"]
+        if plan.get("naming"):  # how files were named, so the run can be understood later
+            manifest["naming"] = plan["naming"] | {"job": plan.get("job")}
 
         def save_manifest():
             tmp = manifest_path.with_suffix(".tmp")
@@ -214,8 +481,12 @@ class Organiser:
                 if not src.exists():
                     raise FileNotFoundError("source file is missing")
                 if dst.exists():
-                    if dst.stat().st_size == src.stat().st_size and action == "copy":
-                        already += 1  # re-running the same sort is harmless
+                    # Same name and size: this clip was already copied here, so re-running the same
+                    # sort is harmless. A renamed file only counts if the plan found it in an earlier
+                    # run's undo log; otherwise a different clip could share the name, so it gets "-1".
+                    same_clip = it.get("already") or not it.get("renamed")
+                    if same_clip and dst.stat().st_size == src.stat().st_size and action == "copy":
+                        already += 1
                         bytes_done += it["size"]
                         self._set(done=i, bytes_done=bytes_done)
                         continue
@@ -229,7 +500,10 @@ class Organiser:
                     self._move(src, dst, verify)
                 else:
                     self._copy(src, dst, verify)
-                manifest["entries"].append({"src": str(src), "dst": str(dst), "action": action, "size": it["size"]})
+                # The undo log keeps the full original path, so undo restores both the folder and the
+                # name; original_name is there too so a renamed file can be traced by eye.
+                manifest["entries"].append({"src": str(src), "dst": str(dst), "action": action, "size": it["size"],
+                                            "original_name": src.name})
                 # Camera sidecars (Sony XML, DJI SRT…) travel with their clip, renamed to match.
                 for sc in it.get("sidecars", []):
                     scp = Path(sc)
@@ -239,7 +513,7 @@ class Organiser:
                     try:
                         (self._move if action == "move" else self._copy)(scp, sdst, verify)
                         manifest["entries"].append({"src": str(scp), "dst": str(sdst), "action": action,
-                                                    "size": 0, "sidecar": True})
+                                                    "size": 0, "sidecar": True, "original_name": scp.name})
                     except OSError:
                         pass
             except Exception as e:
@@ -270,6 +544,7 @@ class Organiser:
             "manifest": str(manifest_path),
             "exports": exports,
             "cancelled": self._cancel,
+            "preset": config.get("preset"),
         }
         self._set(state="done", current="", result=result)
 
@@ -349,6 +624,7 @@ def write_exports(dest: Path, clips: list[dict], sessions: list[dict], moved: di
                   autotag_on: bool = False) -> dict:
     smap = {s["id"]: s for s in sessions}
     planned = {i["src"]: i["dst"] for i in plan["items"]}
+    job = plan.get("job") or {}
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
     cat_path = dest / f"ClipSort Catalogue {stamp}.csv"
     resolve_path = dest / f"ClipSort Resolve Metadata {stamp}.csv"
@@ -362,6 +638,7 @@ def write_exports(dest: Path, clips: list[dict], sessions: list[dict], moved: di
             continue
         s = smap.get(c.get("session_id"), {})
         eff = effective(c)
+        job_cols = job_columns(c, plan)
         rows.append({
             "File": Path(final).name, "Folder": str(Path(final).parent), "Original path": c["path"],
             "Shoot": s.get("name", ""), "Location": s.get("location") or "", "Captured": c["created"].replace("T", " "),
@@ -373,6 +650,7 @@ def write_exports(dest: Path, clips: list[dict], sessions: list[dict], moved: di
             "Duration (s)": c.get("duration") or "", "Speech %": round((c.get("speech") or {}).get("speech_ratio", 0) * 100),
             "GPS": f"{c['gps'][0]}, {c['gps'][1]}" if c.get("gps") else "", "Size (MB)": round(c.get("size", 0) / 1e6, 1),
         })
+        rows[-1].update(job_cols)  # Client / Project / Original filename, only when used
         if autotag_on:  # extra columns only when auto-tagging is switched on
             rows[-1].update(content_columns(c))
         if c.get("media_type") == "video":
@@ -381,6 +659,8 @@ def write_exports(dest: Path, clips: list[dict], sessions: list[dict], moved: di
                 keywords.append("Slow-mo")
             if s.get("location") and not re.match(r"^-?\d+(\.\d+)?,", s["location"]):
                 keywords.append(s["location"].split(",")[0])
+            # Client and Project help find a job's clips in a shared Resolve library
+            keywords += [(job.get(k) or "").replace(",", " ") for k in ("client", "project")]  # a comma would split it in two
             if autotag_on and eff["content"]:
                 # A suggestion is labelled as one, so it never looks certain inside Resolve.
                 keywords.append(eff["content"] if c.get("tag_override") else f"Suggested: {eff['content']}")
@@ -392,7 +672,7 @@ def write_exports(dest: Path, clips: list[dict], sessions: list[dict], moved: di
                 "Shot": eff["roll"],
                 "Description": f"{c.get('orientation') or ''} {c.get('resolution') or ''} {c.get('fps_label') or ''} {eff['profile'] or ''}".strip(),
                 "Comments": s.get("location") or "",
-            })
+            } | job_cols)
 
     out = {}
     if rows:
@@ -408,6 +688,20 @@ def write_exports(dest: Path, clips: list[dict], sessions: list[dict], moved: di
             w.writerows(rrows)
         out["resolve"] = str(resolve_path)
     return out
+
+
+def job_columns(clip: dict, plan: dict) -> dict:
+    """Client, Project and Job reference columns when any of them was filled in, and the camera's
+    original file name whenever files were renamed (it's no longer in the name itself).
+    With the fields empty and renaming off, the CSVs are exactly as they were before."""
+    job = plan.get("job") or {}
+    cols = {}
+    if any(job.values()):
+        cols.update({"Client": job.get("client", ""), "Project": job.get("project", ""),
+                     "Job reference": job.get("job", "")})
+    if plan.get("renamed"):
+        cols["Original filename"] = original_name(clip)
+    return cols
 
 
 def content_columns(clip: dict) -> dict:
