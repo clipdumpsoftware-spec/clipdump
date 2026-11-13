@@ -189,13 +189,14 @@ async function chooseFolder() {
 
 /* ------------------------------------------------------------------ navigation */
 function show(view) {
-  if (PV.id && view !== "review") closePreview();
+  if (view !== "review") playerStop();  // nothing keeps playing once you leave Review
   S.view = view;
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
   $$(".step").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   $$(".rail-link").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   if (view === "organise") renderOrganise();
   if (view === "settings") renderSettings();
+  if (view === "review") maybeShowPreviewHint();
 }
 function enableSteps(on) {
   $$('.step[data-view="review"], .step[data-view="organise"]').forEach((b) => (b.disabled = !on));
@@ -285,7 +286,7 @@ function pollScan() {
 
 async function loadResults(data) {
   const r = data || (await api("results"));
-  if (PV.id) closePreview();
+  playerUnload();
   S.clips = r.clips; S.sessions = r.sessions;
   S.byId = new Map(S.clips.map((c) => [c.id, c]));
   S.sessById = new Map(S.sessions.map((s) => [s.id, s]));
@@ -385,6 +386,7 @@ function cardHtml(c) {
   return `<div class="card ${S.selected.has(c.id) ? "sel" : ""} ${c.excluded ? "excluded" : ""}" data-id="${c.id}">
     <div class="thumb">${t ? `<img loading="lazy" src="${t}" alt="">` : `<span class="ph">${icon(typeIcon(c))}</span>`}
       ${c.strip ? `<div class="skim"></div><div class="skim-line"></div>` : ""}
+      ${playable(c) ? `<span class="play-badge" title="Play in the inspector (Space)">${icon("play", "sm")}</span>` : ""}
       <div class="badges">${badges.join("")}</div>${c.duration ? `<span class="dur">${fmtDur(c.duration)}</span>` : ""}
       ${autotagOn() && contentTag(c) ? `<span class="ctag ${tagIsSuggested(c) ? "" : "set"}" title="${esc(tagTitle(c))}">${esc(contentTag(c))}</span>` : ""}</div>
     <div class="card-b"><div class="card-name" title="${esc(c.name)}">${manual}${esc(c.name)}</div>
@@ -585,6 +587,8 @@ $("#grid-scroll").addEventListener("click", async (e) => {
     return;
   }
   const id = card.dataset.id;
+  // The play badge on a card: select just that clip and play it in the inspector
+  if (e.target.closest(".play-badge")) { S.selected = new Set([id]); S.anchor = id; renderSelection(); return togglePlay(); }
   const rb = e.target.closest(".ab button");
   if (rb) {
     const ids = S.selected.has(id) && S.selected.size > 1 ? [...S.selected] : [id];
@@ -602,7 +606,7 @@ $("#grid-scroll").addEventListener("click", async (e) => {
 });
 $("#grid").addEventListener("dblclick", (e) => {
   const card = e.target.closest(".card");
-  if (card && !e.target.closest(".ab, input")) openPreview(card.dataset.id);
+  if (card && !e.target.closest(".ab, input, .play-badge")) openBig(card.dataset.id);
 });
 
 $("#grid").addEventListener("change", async (e) => {
@@ -823,6 +827,7 @@ function closeInspector() {
   const ins = $("#inspector");
   if (ins.contains(document.activeElement)) document.activeElement.blur();  // don't leave focus on something hidden
   ins.classList.add("closed");
+  if (PL.id) playerUnload();  // closing the inspector stops playback
 }
 
 function renderInspector() {
@@ -830,17 +835,27 @@ function renderInspector() {
   if (S.selected.size !== 1) return closeInspector();
   const c = S.byId.get([...S.selected][0]); if (!c) return closeInspector();
   const s = S.sessById.get(c.session_id) || {};
-  const t = thumbUrl(c), r = roll(c), sp = Math.round((c.speech_ratio || 0) * 100);
+  const r = roll(c), sp = Math.round((c.speech_ratio || 0) * 100);
   const kv = [
     ["Captured", c.created?.replace("T", " ")], ["Shoot", s.name], ["Location", s.location ? s.location + (c.gps ? "" : s.gps ? " (from shoot)" : "") : "—"],
     ["Camera", c.camera], ["Resolution", c.width ? `${c.resolution} · ${c.width}×${c.height}` : c.resolution],
     ["Frame rate", c.fps ? `${c.fps_label} (${(+c.fps).toFixed(3).replace(/\.?0+$/, "")})` : null], ["Codec", [c.codec, c.bit_depth && c.bit_depth + "-bit", c.chroma].filter(Boolean).join(" · ")],
     ["Duration", c.duration ? fmtDur(c.duration) : null], ["Size", fmtBytes(c.size)],
   ].filter(([, v]) => v);
-  ins.innerHTML = `<div class="ins-body">
-    <div class="ins-top"><h4>Selected clip</h4>
-      <button class="btn ghost icon-only sm" id="ins-close" title="Close (Esc)" aria-label="Close the inspector and clear the selection">${icon("x", "sm")}</button></div>
-    <div class="ins-thumb">${t ? `<img src="${t}" alt="">` : `<span class="ph">${icon(typeIcon(c))}</span>`}</div>
+  // The player at the top is only rebuilt when a different clip is selected, so changing the roll
+  // or profile of the clip that's playing doesn't interrupt it. Everything under it is redrawn.
+  if (ins.dataset.id !== c.id || PL.id !== c.id) {
+    ins.innerHTML = `<div class="ins-body">
+      <div class="ins-top"><h4>Selected clip</h4>
+        <button class="btn ghost icon-only sm" id="ins-close" title="Close (Esc)" aria-label="Close the inspector and clear the selection">${icon("x", "sm")}</button></div>
+      ${inspectorPlayerHtml(c)}
+      <div id="ins-info"></div></div>`;
+    ins.dataset.id = c.id;
+    $("#ins-close").addEventListener("click", clearSelection);
+    bindInspectorPlayer();
+    playerLoad(c.id);
+  }
+  $("#ins-info").innerHTML = `
     <div class="ins-name" title="${esc(c.name)}">${breakable(c.name)}</div><div class="ins-path" title="${esc(c.folder)}">${breakable(c.folder)}</div>
     ${c.error ? `<p class="hint is-err">Couldn't fully read this file: ${esc(c.error)}</p>` : ""}
     ${c.media_type === "video" ? `
@@ -857,10 +872,12 @@ function renderInspector() {
     <div class="ins-sec"><h4>Details</h4><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>
     <div class="ins-actions">
       <button class="btn sm" id="ins-reveal">${icon("folder", "sm")}Show in Finder</button>
+      <button class="btn sm" id="ins-open">${icon("open", "sm")}Open in default app</button>
       <button class="btn sm" id="ins-exclude">${icon("exclude", "sm")}${c.excluded ? "Include" : "Exclude"}</button>
-    </div></div>`;
+    </div>`;
   ins.classList.remove("closed");
-  $("#ins-close").addEventListener("click", clearSelection);
+  renderPlayerInfo();
+  $("#ins-open").addEventListener("click", () => openExternally(c.id));
   $("#ins-roll")?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setRoll([c.id], b.dataset.roll); });
   $("#ins-profile")?.addEventListener("change", (e) => updateClips([c.id], { profile_override: e.target.value || null }));
   $("#ins-content")?.addEventListener("change", (e) => setContent([c.id], e.target.value === "auto" ? null : e.target.value));
@@ -871,7 +888,7 @@ function renderInspector() {
 /* keyboard */
 document.addEventListener("keydown", (e) => {
   if (S.view !== "review" || topLayer()) return;  // a dialog or the run overlay is open: leave its keys alone
-  if (PV.id) return viewerKeyDown(e);  // the preview panel gets every key while it's open
+  if (PL.big) return viewerKeyDown(e);  // the larger preview gets every key while it's open
   const k = e.key.toLowerCase();
   // While a selection-bar menu is open: Esc closes it, Up / Down move through it, other keys are left alone
   if (SELMENU.menu) {
@@ -892,7 +909,14 @@ document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && k === "i") { e.preventDefault(); return invertSelection(); }
   if ((e.metaKey || e.ctrlKey) && k === "z" && !e.shiftKey) { if (undoFromKeyboard()) e.preventDefault(); return; }
   if (e.metaKey || e.ctrlKey) return;
-  if (k === " " && ids.length) { e.preventDefault(); return openPreview(S.anchor && S.selected.has(S.anchor) ? S.anchor : ids[0]); }
+  // Space plays or pauses the selected clip in the inspector; Enter opens the larger preview
+  if (k === " ") {
+    e.preventDefault();  // never scroll the grid
+    if (ids.length === 1) return togglePlay();
+    if (ids.length > 1) toast("Select one clip to play it.");
+    return;
+  }
+  if (k === "enter" && ids.length === 1) { e.preventDefault(); return openBig(ids[0]); }
   if (k === "escape") return clearSelection();
   if (k === "a" && ids.length) return setRoll(ids, "A-Roll");
   if (k === "b" && ids.length) return setRoll(ids, "B-Roll");
@@ -908,6 +932,8 @@ document.addEventListener("keydown", (e) => {
     if (n === 0) return setContent(ids, "");
     if (n <= CONTENT_TAGS.length) return setContent(ids, CONTENT_TAGS[n - 1]);
   }
+  // J K L shuttle, , and . step a frame, M mutes: for the clip in the inspector
+  if (ids.length === 1 && playerKey(e, k)) return;
   if (k === "arrowright" || k === "arrowleft") {
     e.preventDefault();
     const order = visibleClips().map((c) => c.id);
@@ -917,28 +943,45 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-/* ------------------------------------------------------------------ preview panel */
-// Plays the original file when this Mac can decode it. Otherwise it plays a 720p proxy that the
-// engine makes with ffmpeg (cached in Application Support, so each clip is only converted once).
-const PV = {
-  id: null,           // clip being previewed (null means the panel is closed)
+/* ------------------------------------------------------------------ player */
+// One player for the whole app, so only one clip can ever play at a time. It shows the clip
+// selected in Review: small in the inspector, or large in the preview overlay (double-click a card).
+// The same <video> element (inside #pl-stage) simply moves between the two places.
+//
+// It plays the original file when this Mac can decode it. Otherwise it plays a 720p preview copy
+// (a "proxy") that the engine makes with ffmpeg, kept in ClipSort's own folder in Application
+// Support, never next to the footage. Clips are fetched by id only: GET /media/<id>?t=<token>.
+const PL = {
+  id: null,           // clip loaded in the player (null = nothing selected)
+  big: false,         // the large preview overlay is open
+  started: false,     // a file has been loaded for this clip (the poster shows until then)
   fps: 25,
   source: null,       // "original" or "proxy"
   needsProxy: false,  // the engine says this format can't play directly
+  making: null,       // id of the clip whose proxy we're waiting for, so leaving it can cancel it
   rate: 0,            // shuttle speed: 0 off, 1/2/4/8 forwards, -1/-2/-4/-8 backwards
   kHeld: false,       // K held down: J / L step a single frame
   ticket: 0,          // bumped whenever playback restarts, so stale async work can tell it's stale
   reverseTimer: null,
   watchdog: null,
+  stallTimer: null,
   scrubbing: false,
   looping: false,
 };
-const video = $("#vw-video");
+const video = $("#pl-video");
+const stage = $("#pl-stage");
+// The stage's own parts. Looked up inside the stage, because it's briefly out of the page while
+// the inspector is rebuilt for a new clip.
+const inStage = (sel) => stage.querySelector(sel);
 const STRIP_FRAMES = 20;           // must match STRIP_FRAMES in clipsort/preview.py
 const NO_FRAME_TIMEOUT_MS = 6000;  // no picture after this long = this Mac can't decode it
+const STALL_CHECK_MS = 4000;       // stuck "loading" this long while playing = check the file is still there
 const SHUTTLE_SPEEDS = [1, 2, 4, 8];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mediaUrl = (id, proxy) => `/media/${id}?t=${encodeURIComponent(TOKEN)}${proxy ? "&proxy=1" : ""}`;
+// Log footage looks flat and grey. The player shows it as it is (no colour transform), and says so.
+const isLog = (c) => c.media_type === "video" && (PROFILE_GROUPS.Log || []).includes(profile(c));
+const playable = (c) => c && (c.media_type === "video" || c.media_type === "audio");
 
 function timecode(seconds, fps) {
   const perSec = Math.round(fps);
@@ -948,67 +991,138 @@ function timecode(seconds, fps) {
   return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}:${two(frame % perSec)}`;
 }
 
-async function openPreview(id) {
-  const c = S.byId.get(id);
-  if (!c) return;
-  if (c.media_type === "photo") return api("open_file", { path: c.path });  // photos open in Preview
-  stopPlayback();
-  const ticket = PV.ticket;
-  PV.id = id; PV.fps = c.fps || 25; PV.needsProxy = false;
-  S.selected = new Set([id]); S.anchor = id; renderSelection();
-  $(`.card[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
-
-  $("#vw-name").textContent = c.name;
-  $("#vw-spec").textContent = [c.resolution, c.fps_label, profile(c), [c.codec, c.bit_depth && c.bit_depth + "-bit", c.chroma].filter(Boolean).join(" "), c.camera]
-    .filter((x) => x && x !== "Unknown").join(" · ");
-  $("#vw-dur").textContent = c.duration ? timecode(c.duration, PV.fps) : "";
-  renderMarks();
-  $("#viewer").classList.remove("hidden");
-  if (!PV.looping) { PV.looping = true; requestAnimationFrame(tickViewer); }
-
-  let info;
-  try { info = await api("preview_info", { id }); } catch (e) { return showWait("error", e.message); }
-  if (ticket !== PV.ticket) return;  // the user moved on while we were asking
-  if (!info.ok) return showWait("error", info.message);
-  PV.needsProxy = info.needs_proxy;
-  if (info.proxy.state === "ready") return playSource("proxy");  // made earlier because the original struggled
-  if (info.needs_proxy) return useProxy("This format can't be played directly, so ClipSort is making a small preview copy. It's kept for next time.");
-  playSource("original");
+// Volume and mute are remembered in settings, so the next clip (and the next launch) sounds the same.
+function applyVolume() {
+  video.volume = Math.min(1, Math.max(0, S.settings.player_volume ?? 1));
+  video.muted = !!S.settings.player_muted;
+}
+let volumeSaveTimer;
+function setVolume(volume, muted) {
+  S.settings.player_volume = volume; S.settings.player_muted = muted;
+  applyVolume();
+  clearTimeout(volumeSaveTimer);
+  volumeSaveTimer = setTimeout(() => api("save_settings", { settings: { player_volume: volume, player_muted: muted } }).catch(() => {}), 400);
+}
+function toggleMute() {
+  const muted = !!S.settings.player_muted || (S.settings.player_volume ?? 1) === 0;
+  setVolume(muted && !(S.settings.player_volume > 0) ? 1 : S.settings.player_volume ?? 1, !muted);
 }
 
-function closePreview() {
+// The stage (picture, video and messages) always lives in the inspector. For the larger preview it
+// isn't moved: it's pinned over the overlay's picture area instead (.pl-stage.big). Moving a <video>
+// to another place in the page makes WebKit lose its position with some clips (HEVC 4:2:2 10-bit
+// went back to 0:00 in testing), and that's the S1IIE's format.
+function mountStage() {
+  const slot = $("#ins-stage");
+  if (slot && stage.parentElement !== slot) slot.append(stage);  // only ever before a clip is loaded
+  stage.classList.toggle("big", PL.big);
+  if (PL.big) placeBigStage();
+  else for (const k of ["top", "left", "width", "height"]) stage.style[k] = "";
+}
+function placeBigStage() {
+  if (!PL.big) return;
+  const r = $("#vw-stage").getBoundingClientRect();
+  Object.assign(stage.style, { top: `${r.top}px`, left: `${r.left}px`, width: `${r.width}px`, height: `${r.height}px` });
+}
+new ResizeObserver(placeBigStage).observe($("#vw-stage"));
+
+// A new clip in the player: whatever was playing stops, and its poster (the thumbnail) shows.
+function playerLoad(id) {
   stopPlayback();
-  PV.id = null;
-  $("#viewer").classList.add("hidden");
+  cancelMaking();
+  const c = S.byId.get(id);
+  PL.id = id; PL.started = false; PL.source = null; PL.needsProxy = false; PL.fps = c.fps || 25;
+  stage.dataset.kind = c.media_type;
+  const poster = inStage("#pl-poster");
+  const t = thumbUrl(c);
+  poster.onerror = null;
+  if (PL.big && c.media_type === "photo") {
+    // The full photo; if this browser can't draw it (some RAW files), fall back to the thumbnail
+    poster.onerror = () => { poster.onerror = null; if (t) poster.src = t; else poster.removeAttribute("src"); };
+    poster.src = mediaUrl(id);
+  } else if (t) poster.src = t;
+  else poster.removeAttribute("src");
+  inStage("#pl-ph").innerHTML = t ? "" : icon(typeIcon(c));
+  mountStage();
+  renderPlayerInfo();
+  updatePlayerUI();
+  if (!PL.looping) { PL.looping = true; requestAnimationFrame(tickPlayer); }
+}
+
+// Leaving Review (or starting a new scan): stop, and close the overlay. The clip stays loaded.
+function playerStop() {
+  if (PL.big) closeBig(false);
+  stopPlayback();
+  cancelMaking();
+  PL.started = false;
+}
+// Nothing (or several clips) selected: stop, and forget the clip.
+function playerUnload() {
+  playerStop();
+  PL.id = null;
+  $("#inspector").dataset.id = "";  // the next selection builds the inspector afresh
+}
+
+// The parts of the player that depend on the clip's details (they can change while it plays)
+function renderPlayerInfo() {
+  const c = S.byId.get(PL.id); if (!c) return;
+  $$(".pl-lognote").forEach((el) => el.classList.toggle("hidden", !isLog(c)));
+  if (PL.big) renderBigInfo(c);
+}
+
+async function playerStart(autoplay = true, at = 0) {
+  const id = PL.id, c = S.byId.get(id);
+  if (!playable(c)) return;
+  stopPlayback();
+  const ticket = PL.ticket;
+  PL.started = true;
+  let info;
+  try { info = await api("preview_info", { id }); } catch (e) { return showError("Can't play this clip", e.message); }
+  if (ticket !== PL.ticket) return;  // the user moved on while we were asking
+  if (!info.ok) return showError("Can't play this clip", info.message);
+  PL.needsProxy = info.needs_proxy;
+  if (info.proxy.state === "ready") return playSource("proxy", at, autoplay);  // made earlier, plays even with the drive unplugged
+  if (info.problem) return showProblem(info.problem);
+  if (info.needs_proxy) return useProxy("This format can't play directly, so ClipSort is making a small preview copy. It's kept for next time.", at);
+  playSource("original", at, autoplay);
 }
 
 function stopPlayback() {
-  PV.ticket++;
-  clearTimeout(PV.watchdog);
+  PL.ticket++;
+  clearTimeout(PL.watchdog); clearTimeout(PL.stallTimer);
   stopShuttle();
   video.pause();
-  video.removeAttribute("src");
-  video.load();  // lets go of the file and the open HTTP request
+  if (video.getAttribute("src")) {
+    video.removeAttribute("src");
+    video.load();  // lets go of the file and the open HTTP request
+  }
   hideWait();
 }
 
-function playSource(source, startAt = 0) {
-  const ticket = PV.ticket, id = PV.id;
-  PV.source = source;
+// Stops making a proxy for a clip we've left (or when Cancel is pressed). The half-made copy is deleted.
+function cancelMaking() {
+  if (PL.making) api("cancel_proxy", { id: PL.making }).catch(() => {});
+  PL.making = null;
+}
+
+function playSource(source, startAt = 0, autoplay = true) {
+  const ticket = PL.ticket, id = PL.id;
+  PL.source = source;
   renderSourceToggle();
   hideWait();
+  applyVolume();
   video.src = mediaUrl(id, source === "proxy");
   if (startAt) video.addEventListener("loadedmetadata", () => { video.currentTime = startAt; }, { once: true });
-  video.play().catch(() => {});
+  if (autoplay) video.play().catch(() => {});
 
   // Watchdog: if the original never shows a single frame, this Mac can't decode it -> use a proxy.
-  if (source !== "original" || S.byId.get(id).media_type !== "video") return;
+  if (source !== "original" || S.byId.get(id).media_type !== "video" || !autoplay) return;
   let frames = 0;
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => frames++);
   else video.addEventListener("loadeddata", () => frames++, { once: true });
-  clearTimeout(PV.watchdog);
-  PV.watchdog = setTimeout(() => {
-    if (ticket === PV.ticket && frames === 0 && !video.paused) {
+  clearTimeout(PL.watchdog);
+  PL.watchdog = setTimeout(() => {
+    if (ticket === PL.ticket && frames === 0 && !video.paused) {
       useProxy("This clip didn't play directly on this Mac, so ClipSort is making a small preview copy. It's kept for next time.");
     }
   }, NO_FRAME_TIMEOUT_MS);
@@ -1025,7 +1139,7 @@ function watchSmoothness(ticket) {
   video.addEventListener("playing", () => { if (start === null) start = { t: video.currentTime, wall: performance.now() }; }, { once: true });
   for (const ev of ["seeking", "pause", "ratechange"]) video.addEventListener(ev, () => { touched = true; }, { once: true });
   setTimeout(() => {
-    if (ticket !== PV.ticket || touched || start === null) return;  // user seeked/paused/shuttled: no fair test
+    if (ticket !== PL.ticket || touched || start === null) return;  // user seeked/paused/shuttled: no fair test
     const ratio = (video.currentTime - start.t) / ((performance.now() - start.wall) / 1000);
     if (ratio < MIN_REALTIME) {
       useProxy("This clip is too heavy to play smoothly on this Mac, so ClipSort is making a 720p preview copy. It's kept for next time.");
@@ -1033,82 +1147,135 @@ function watchSmoothness(ticket) {
   }, SMOOTH_CHECK_MS);
 }
 
-video.addEventListener("error", () => {
-  if (!PV.id || !video.getAttribute("src")) return;
-  if (PV.source === "original") useProxy("This clip can't be played directly on this Mac, so ClipSort is making a small preview copy. It's kept for next time.");
-  else showWait("error", "The preview copy wouldn't play either.");
-});
+// The file went away or can't be read: say why in plain English, rather than spinning forever.
+async function explainFailure(fallback) {
+  const ticket = PL.ticket;
+  let info = null;
+  try { info = await api("preview_info", { id: PL.id }); } catch (e) { /* the message below will do */ }
+  if (ticket !== PL.ticket) return true;
+  if (info && !info.ok) { showError("Can't play this clip", info.message); return true; }
+  if (info?.problem) { stopPlayback(); showProblem(info.problem); return true; }
+  if (fallback) fallback();
+  return false;
+}
 
-async function useProxy(why) {
-  const at = video.currentTime || 0;
+video.addEventListener("error", () => {
+  if (!PL.id || !video.getAttribute("src")) return;
+  const original = PL.source === "original" && S.byId.get(PL.id)?.media_type === "video";
+  explainFailure(() => {
+    if (original) useProxy("This clip can't play directly on this Mac, so ClipSort is making a small preview copy. It's kept for next time.");
+    else showError("Can't play this clip", S.byId.get(PL.id)?.media_type === "audio"
+      ? "This audio format can't play inside ClipSort. Open it in its default app instead." : "The preview copy wouldn't play either.");
+  });
+});
+// Stuck waiting for data while playing (e.g. the T7 was unplugged mid-clip): check the file.
+const watchStall = () => {
+  clearTimeout(PL.stallTimer);
+  const ticket = PL.ticket;
+  PL.stallTimer = setTimeout(() => { if (ticket === PL.ticket && !video.paused && video.readyState < 3) explainFailure(); }, STALL_CHECK_MS);
+};
+video.addEventListener("waiting", watchStall);
+video.addEventListener("stalled", watchStall);
+video.addEventListener("playing", () => clearTimeout(PL.stallTimer));
+
+async function useProxy(why, at = video.currentTime || 0) {
   stopPlayback();
-  const ticket = PV.ticket, id = PV.id;
-  PV.source = "proxy";
+  const ticket = PL.ticket, id = PL.id;
+  PL.source = "proxy"; PL.started = true;
   renderSourceToggle();
-  showWait("making", why);
+  showMaking(why, 0);
   let st;
   try {
     st = await api("make_proxy", { id });
-    while (st.state === "making" && ticket === PV.ticket) {
-      $("#vw-wait-pct").textContent = Math.round(st.progress * 100) + "%";
+    PL.making = st.state === "making" ? id : null;
+    while (st.state === "making" && ticket === PL.ticket) {
+      showMaking(why, st.progress);
       await sleep(400);
       st = await api("proxy_status", { id });
     }
   } catch (e) { st = { state: "error", message: e.message }; }
-  if (ticket !== PV.ticket) return;  // closed, or switched clip / source; the proxy keeps cooking for later
+  if (ticket !== PL.ticket) return;  // cancelled, or another clip was chosen (that cancels it too)
+  PL.making = null;
   if (st.state === "ready") playSource("proxy", at);
-  else showWait("error", st.message || "ClipSort couldn't make a preview copy of this clip.", st.detail);
+  else if (st.reason) showProblem(st);
+  else showError("Can't preview this clip", st.message || "ClipSort couldn't make a preview copy of this clip.", st.detail);
 }
 
-function showWait(kind, text, detail = "") {
-  const making = kind === "making";
-  $("#vw-wait").classList.remove("hidden");
-  $("#vw-spinner").classList.toggle("hidden", !making);
-  $("#vw-warn").classList.toggle("hidden", making);
-  $("#vw-wait-title").textContent = making ? "Making a 720p preview…" : "Can't preview this clip";
-  $("#vw-wait-pct").textContent = making ? "0%" : "";
-  $("#vw-wait-why").textContent = text || "";
-  $("#vw-wait-why").title = detail || "";  // the technical reason, on hover
-  $("#vw-open-ext").classList.toggle("hidden", making);
+/* What the stage shows instead of the picture: "Preparing preview…" with progress, or a problem. */
+function showMaking(why, progress) {
+  const pct = Math.round((progress || 0) * 100);
+  stage.classList.add("waiting");
+  inStage("#pl-wait").className = "pl-wait making";
+  inStage("#pl-wait-title").textContent = "Preparing preview…";
+  inStage("#pl-wait-pct").textContent = `${pct}%`;
+  inStage("#pl-wait-bar").style.width = `${pct}%`;
+  inStage("#pl-wait-why").textContent = why || "";
+  inStage("#pl-wait-why").title = "";
 }
-function hideWait() { $("#vw-wait").classList.add("hidden"); }
-
-function renderMarks() {
-  const c = S.byId.get(PV.id);
-  if (!c) return;
-  $$("#vw-marks button").forEach((b) => {
-    const m = b.dataset.mark;
-    b.classList.toggle("on", m === "exclude" ? !!c.excluded : roll(c) === m);
-    b.disabled = m !== "exclude" && c.media_type !== "video";
-  });
+function showProblem(problem) {
+  const titles = { offline: "Drive not connected", missing: "File not found", unreadable: "Can't read this file" };
+  showError(titles[problem.reason] || "Can't play this clip", problem.message, "", problem.reason);
+}
+function showError(title, text, detail = "", reason = "") {
+  stage.classList.add("waiting");
+  // The file isn't there: offer Try again (e.g. after plugging the drive back in) rather than opening it elsewhere
+  inStage("#pl-wait").className = "pl-wait error" + (reason === "offline" || reason === "missing" ? " retry" : "");
+  inStage("#pl-wait-title").textContent = title;
+  inStage("#pl-wait-why").textContent = text || "";
+  inStage("#pl-wait-why").title = detail || "";  // the technical reason, on hover
+}
+function hideWait() {
+  stage.classList.remove("waiting");
+  inStage("#pl-wait").className = "pl-wait hidden";
 }
 
-function renderSourceToggle() {
-  $$("#vw-src button").forEach((b) => {
-    b.classList.toggle("on", b.dataset.src === PV.source);
-    if (b.dataset.src === "original") b.disabled = PV.needsProxy;
-  });
-  $("#vw-src").classList.toggle("hidden", S.byId.get(PV.id)?.media_type !== "video");
+inStage("#pl-cancel").addEventListener("click", () => {
+  cancelMaking();
+  stopPlayback();
+  PL.started = false;  // back to the poster; pressing play starts again
+  updatePlayerUI();
+});
+inStage("#pl-retry").addEventListener("click", () => playerStart());
+inStage("#pl-open").addEventListener("click", () => openExternally(PL.id));
+// Clicking the picture plays or pauses (the big play badge does the same before the first play)
+stage.addEventListener("click", (e) => {
+  if (e.target.closest("#pl-wait")) return;
+  togglePlay();
+});
+stage.addEventListener("dblclick", (e) => {
+  if (e.target.closest("#pl-wait") || PL.big) return;
+  openBig(PL.id);
+});
+
+function openExternally(id) {
+  const c = S.byId.get(id); if (!c) return;
+  api("open_file", { path: c.path }).then((ok) => { if (!ok) toast("That file isn't where it was when you scanned.", true); }).catch((e) => toast(e.message, true));
 }
 
 /* playback controls */
 function togglePlay() {
+  const c = S.byId.get(PL.id);
+  if (!playable(c)) return;
+  if (!PL.started) return playerStart(true);
+  if (stage.classList.contains("waiting")) return;  // preparing a preview, or showing a problem
   stopShuttle();
   if (video.paused) video.play().catch(() => {}); else video.pause();
 }
 
 function stopShuttle() {
-  PV.rate = 0;
-  clearInterval(PV.reverseTimer);
+  PL.rate = 0;
+  clearInterval(PL.reverseTimer);
   video.playbackRate = 1;
 }
 
 // J / L: each press in the same direction doubles the speed (1x, 2x, 4x, 8x).
 function shuttle(dir) {
-  const sameWay = Math.sign(PV.rate) === dir;
-  const speed = sameWay ? SHUTTLE_SPEEDS[Math.min(SHUTTLE_SPEEDS.indexOf(Math.abs(PV.rate)) + 1, SHUTTLE_SPEEDS.length - 1)] : 1;
-  clearInterval(PV.reverseTimer);
-  PV.rate = speed * dir;
+  if (!playable(S.byId.get(PL.id))) return;
+  if (!PL.started) { if (dir > 0) playerStart(true); return; }
+  const sameWay = Math.sign(PL.rate) === dir;
+  const speed = sameWay ? SHUTTLE_SPEEDS[Math.min(SHUTTLE_SPEEDS.indexOf(Math.abs(PL.rate)) + 1, SHUTTLE_SPEEDS.length - 1)] : 1;
+  clearInterval(PL.reverseTimer);
+  PL.rate = speed * dir;
   if (dir > 0) {
     video.playbackRate = speed;
     video.play().catch(() => {});
@@ -1117,7 +1284,7 @@ function shuttle(dir) {
     // that has really passed, so the speed holds even when 4K seeks are slow.
     video.pause();
     let last = performance.now();
-    PV.reverseTimer = setInterval(() => {
+    PL.reverseTimer = setInterval(() => {
       if (video.seeking) return;  // wait for the last jump to land
       const now = performance.now();
       const t = video.currentTime - ((now - last) / 1000) * speed;
@@ -1128,72 +1295,208 @@ function shuttle(dir) {
   }
 }
 
+// , and . step one frame back or forward (and pause). Before the first play, the first press loads the clip.
 function stepFrame(dir) {
+  if (!playable(S.byId.get(PL.id))) return;
+  if (!PL.started) return playerStart(false);
   stopShuttle();
   video.pause();
-  const frame = Math.floor(video.currentTime * PV.fps + 1e-3) + dir;
-  const last = Math.floor((video.duration || 0) * PV.fps) - 1;
+  const frame = Math.floor(video.currentTime * PL.fps + 1e-3) + dir;
+  const last = Math.floor((video.duration || 0) * PL.fps) - 1;
   // Aim for the middle of the frame so rounding can't land on its neighbour
-  video.currentTime = (Math.max(0, Math.min(frame, last)) + 0.5) / PV.fps;
+  video.currentTime = (Math.max(0, Math.min(frame, last)) + 0.5) / PL.fps;
 }
 
+// Seeks from a scrub bar (0-1000)
+function scrubTo(value) {
+  const dur = video.duration || S.byId.get(PL.id)?.duration || 0;
+  if (!PL.started) return playerStart(false, (value / 1000) * dur);  // first touch loads the clip there
+  PL.scrubbing = true;
+  stopShuttle();
+  video.currentTime = (value / 1000) * dur;
+}
+
+// Keeps the times, scrub bars, play buttons and mute buttons in step with the video: every frame
+// while the player is on screen (smooth playhead), and on the video's own events as well.
+function tickPlayer() {
+  if (!PL.id) { PL.looping = false; return; }
+  updatePlayerUI();
+  requestAnimationFrame(tickPlayer);
+}
+for (const ev of ["timeupdate", "play", "pause", "seeked", "loadeddata", "volumechange", "emptied"]) video.addEventListener(ev, () => updatePlayerUI());
+function updatePlayerUI() {
+  if (!PL.id) return;
+  const c = S.byId.get(PL.id);
+  const dur = video.duration || c?.duration || 0;
+  const now = PL.started ? video.currentTime : 0;
+  const playing = PL.started && (!video.paused || PL.rate < 0);
+  stage.classList.toggle("started", PL.started);
+  stage.classList.toggle("has-frame", PL.started && video.readyState >= 2 && c?.media_type === "video");
+  const value = dur ? Math.round((now / dur) * 1000) : 0;
+  if (!PL.scrubbing) $$(".pl-scrub").forEach((r) => { if (+r.value !== value) r.value = value; });
+  $$(".pl-play use").forEach((u) => { const h = playing ? "#i-pause" : "#i-play"; if (u.getAttribute("href") !== h) u.setAttribute("href", h); });
+  $$(".pl-play").forEach((b) => b.setAttribute("aria-label", playing ? "Pause" : "Play"));
+  const muted = !!S.settings.player_muted || (S.settings.player_volume ?? 1) === 0;
+  $$(".pl-mute use").forEach((u) => { const h = muted ? "#i-mute" : "#i-sound"; if (u.getAttribute("href") !== h) u.setAttribute("href", h); });
+  $$(".pl-mute").forEach((b) => { b.setAttribute("aria-pressed", String(muted)); b.title = muted ? "Sound off. Turn it on (M)" : "Sound on. Mute (M)"; });
+  const ipTime = $("#ip-time");
+  if (ipTime) ipTime.textContent = `${fmtClock(now)} / ${fmtClock(dur)}`;
+  if (PL.big) {
+    $("#vw-tc").textContent = timecode(now, PL.fps);
+    $("#vw-rate").textContent = PL.rate && PL.rate !== 1 ? `${PL.rate < 0 ? "−" : ""}${Math.abs(PL.rate)}×` : "";
+    const vol = $("#vw-volume"); if (document.activeElement !== vol) vol.value = Math.round((S.settings.player_muted ? 0 : S.settings.player_volume ?? 1) * 100);
+  }
+}
+// 0:07 or 12:34 (or 1:02:03 for very long clips), for the inspector's "current / total"
+function fmtClock(s) {
+  s = Math.max(0, Math.floor(s || 0));
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, two = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
+}
+
+document.addEventListener("keyup", (e) => { if (e.key.toLowerCase() === "k") PL.kHeld = false; });
+
+/* the inspector's player */
+// The HTML for the player at the top of the inspector. Photos only get the picture.
+function inspectorPlayerHtml(c) {
+  const controls = playable(c) ? `
+    <input type="range" class="pl-scrub" id="ip-scrub" min="0" max="1000" step="1" value="0" aria-label="Playhead">
+    <div class="pl-row">
+      <button class="pl-btn pl-play" id="ip-play" title="Play / pause (Space)" aria-label="Play">${icon("play")}</button>
+      <span class="mono pl-time" id="ip-time">0:00 / ${fmtClock(c.duration)}</span>
+      <span class="sp"></span>
+      <button class="pl-btn pl-mute" id="ip-mute" aria-pressed="false">${icon("sound")}</button>
+      <button class="pl-btn" id="ip-big" title="Larger preview (Enter, or double-click the card)" aria-label="Larger preview">${icon("expand")}</button>
+    </div>` : `
+    <div class="pl-row"><span class="sp"></span>
+      <button class="pl-btn" id="ip-big" title="Larger preview (Enter, or double-click the card)" aria-label="Larger preview">${icon("expand")}</button></div>`;
+  return `<div class="ins-player"><div class="ins-stage" id="ins-stage"></div>${controls}
+    <p class="note pl-lognote hidden">Preview shows the original log image</p></div>`;
+}
+function bindInspectorPlayer() {
+  $("#ip-play")?.addEventListener("click", togglePlay);
+  $("#ip-mute")?.addEventListener("click", toggleMute);
+  $("#ip-big").addEventListener("click", () => openBig(PL.id));
+  $("#ip-scrub")?.addEventListener("input", (e) => scrubTo(e.target.value));
+  $("#ip-scrub")?.addEventListener("change", () => { PL.scrubbing = false; });
+}
+
+/* the larger preview (Quick Look style) */
+// Double-click a card, press Enter, or use the button under the inspector's player. Esc or Space closes it.
+function openBig(id) {
+  const c = S.byId.get(id); if (!c) return;
+  if (PL.id !== id || S.selected.size !== 1 || !S.selected.has(id)) {  // make it the selected clip first
+    S.selected = new Set([id]); S.anchor = id; renderSelection();
+  }
+  const wasPlaying = PL.started && !video.paused;
+  PL.big = true;
+  $("#viewer").classList.remove("hidden");
+  $("#viewer").dataset.kind = c.media_type;
+  if (c.media_type === "photo") playerLoad(id);  // reloads the stage with the full photo
+  mountStage();
+  renderBigInfo(c);
+  $(`.card[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
+  // Like Quick Look, it plays straight away
+  if (playable(c) && !PL.started) playerStart(true);
+  else if (playable(c) && !wasPlaying && !stage.classList.contains("waiting")) video.play().catch(() => {});
+}
+
+function closeBig(pause = true) {
+  if (!PL.big) return;
+  PL.big = false;
+  if (pause) { stopShuttle(); video.pause(); }
+  $("#viewer").classList.add("hidden");
+  const c = S.byId.get(PL.id);
+  if (c?.media_type === "photo") playerLoad(PL.id);  // back to the thumbnail
+  mountStage();
+}
+
+function renderBigInfo(c) {
+  $("#vw-name").textContent = c.name;
+  $("#vw-name").title = c.name;
+  $("#vw-spec").textContent = [c.resolution, c.fps_label, c.media_type === "video" ? profile(c) : null,
+    [c.codec, c.bit_depth && c.bit_depth + "-bit", c.chroma].filter(Boolean).join(" "), c.camera]
+    .filter((x) => x && x !== "Unknown").join(" · ");
+  $("#vw-dur").textContent = c.duration ? timecode(c.duration, PL.fps) : "";
+  $("#vw-marks").classList.toggle("hidden", false);
+  $$("#vw-marks button").forEach((b) => {
+    const m = b.dataset.mark;
+    b.classList.toggle("on", m === "exclude" ? !!c.excluded : c.media_type === "video" && roll(c) === m);
+    b.setAttribute("aria-pressed", String(b.classList.contains("on")));
+    b.disabled = m !== "exclude" && c.media_type !== "video";
+  });
+  renderSourceToggle();
+}
+
+function renderSourceToggle() {
+  const c = S.byId.get(PL.id);
+  $$("#vw-src button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.src === PL.source);
+    if (b.dataset.src === "original") b.disabled = PL.needsProxy;
+  });
+  $("#vw-src").classList.toggle("hidden", c?.media_type !== "video");
+}
+
+// ← → (and ↑ ↓) in the overlay: the previous or next clip you can see, which plays straight away
 function nextClip(dir) {
-  const order = visibleClips().filter((c) => c.media_type !== "photo").map((c) => c.id);
-  const next = order[order.indexOf(PV.id) + dir];
-  if (next) openPreview(next);
+  const order = visibleClips().map((c) => c.id);
+  const next = order[order.indexOf(PL.id) + dir];
+  if (!next) return;
+  S.selected = new Set([next]); S.anchor = next; renderSelection();  // loads it into the player
+  $(`.card[data-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
+  if (playable(S.byId.get(next))) playerStart(true);
 }
 
 async function markClip(key) {
-  const c = S.byId.get(PV.id);
+  const c = S.byId.get(PL.id);
   if (key === "x") await updateClips([c.id], { excluded: !c.excluded });
   else if (c.media_type === "video") await setRoll([c.id], key === "a" ? "A-Roll" : "B-Roll");
-  renderMarks();
+  renderBigInfo(S.byId.get(PL.id));
+}
+
+// Keys shared by the inspector and the overlay. Returns true when the key was used.
+function playerKey(e, k) {
+  if (k === "k") { e.preventDefault(); PL.kHeld = true; stopShuttle(); video.pause(); return true; }
+  if (k === "j" || k === "l") { e.preventDefault(); const dir = k === "l" ? 1 : -1; PL.kHeld && PL.started ? stepFrame(dir) : shuttle(dir); return true; }
+  if (k === "," || k === ".") { e.preventDefault(); stepFrame(k === "." ? 1 : -1); return true; }
+  if (k === "m") { e.preventDefault(); toggleMute(); return true; }
+  return false;
 }
 
 function viewerKeyDown(e) {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  const take = () => e.preventDefault();
-  if (k === "escape") { take(); return closePreview(); }
-  if (k === " ") { take(); return togglePlay(); }
-  if (k === "k") { take(); PV.kHeld = true; stopShuttle(); return video.pause(); }
-  if (k === "j" || k === "l") { take(); const dir = k === "l" ? 1 : -1; return PV.kHeld ? stepFrame(dir) : shuttle(dir); }
-  if (k === "arrowleft" || k === "arrowright") { take(); return stepFrame(k === "arrowright" ? 1 : -1); }
-  if (k === "arrowup" || k === "arrowdown") { take(); return nextClip(k === "arrowdown" ? 1 : -1); }
-  if (k === "a" || k === "b" || k === "x") { take(); if (!e.repeat) markClip(k); }
-}
-document.addEventListener("keyup", (e) => { if (e.key.toLowerCase() === "k") PV.kHeld = false; });
-
-// Keeps the timecode, playhead and play button in step with the video while the panel is open.
-function tickViewer() {
-  if (!PV.id) { PV.looping = false; return; }
-  const dur = video.duration || S.byId.get(PV.id)?.duration || 0;
-  $("#vw-tc").textContent = timecode(video.currentTime, PV.fps);
-  if (!PV.scrubbing && dur) $("#vw-scrub").value = Math.round((video.currentTime / dur) * 1000);
-  const playing = !video.paused || PV.rate < 0;
-  const use = $("#vw-play use");
-  if (use.getAttribute("href") !== (playing ? "#i-pause" : "#i-play")) use.setAttribute("href", playing ? "#i-pause" : "#i-play");
-  $("#vw-rate").textContent = PV.rate && PV.rate !== 1 ? `${PV.rate < 0 ? "−" : ""}${Math.abs(PV.rate)}×` : "";
-  requestAnimationFrame(tickViewer);
+  if (e.target.matches("input[type=range]") && k.startsWith("arrow")) return;  // the volume slider uses its arrows
+  if (k === "escape" || k === " ") { e.preventDefault(); return closeBig(); }
+  if (playerKey(e, k)) return;
+  if (k === "arrowleft" || k === "arrowup") { e.preventDefault(); return nextClip(-1); }
+  if (k === "arrowright" || k === "arrowdown") { e.preventDefault(); return nextClip(1); }
+  if (k === "a" || k === "b" || k === "x") { e.preventDefault(); if (!e.repeat) markClip(k); }
 }
 
 $("#vw-play").addEventListener("click", togglePlay);
-$("#vw-close").addEventListener("click", closePreview);
-$("#vw-open-ext").addEventListener("click", () => api("open_file", { path: S.byId.get(PV.id).path }));
-$("#vw-marks").addEventListener("click", (e) => { const b = e.target.closest("[data-mark]"); if (b) markClip({ "A-Roll": "a", "B-Roll": "b", exclude: "x" }[b.dataset.mark]); });
+$("#vw-mute").addEventListener("click", toggleMute);
+$("#vw-volume").addEventListener("input", (e) => setVolume(e.target.value / 100, +e.target.value === 0));
+$("#vw-close").addEventListener("click", () => closeBig());
+$("#vw-finder").addEventListener("click", () => api("reveal", { path: S.byId.get(PL.id).path }));
+$("#vw-open").addEventListener("click", () => openExternally(PL.id));
+$("#vw-marks").addEventListener("click", (e) => { const b = e.target.closest("[data-mark]"); if (b && !b.disabled) markClip({ "A-Roll": "a", "B-Roll": "b", exclude: "x" }[b.dataset.mark]); });
 $("#vw-src").addEventListener("click", (e) => {
   const b = e.target.closest("[data-src]");
-  if (!b || b.disabled || b.dataset.src === PV.source) return;
+  if (!b || b.disabled || b.dataset.src === PL.source) return;
   if (b.dataset.src === "proxy") useProxy("Making a smaller copy that's quicker to scrub. It's kept for next time.");
-  else playSource("original", video.currentTime);
+  else { const at = video.currentTime; stopPlayback(); playSource("original", at); }
 });
-$("#vw-scrub").addEventListener("input", (e) => {
-  PV.scrubbing = true;
-  stopShuttle();
-  const dur = video.duration || S.byId.get(PV.id)?.duration || 0;
-  video.currentTime = (e.target.value / 1000) * dur;
-});
-$("#vw-scrub").addEventListener("change", () => { PV.scrubbing = false; });
+$("#vw-scrub").addEventListener("input", (e) => scrubTo(e.target.value));
+$("#vw-scrub").addEventListener("change", () => { PL.scrubbing = false; });
+
+/* A one-time tip the first time Review shows clips that can play */
+function maybeShowPreviewHint() {
+  if (S.settings.preview_hint_seen || !S.clips.some(playable)) return;
+  S.settings.preview_hint_seen = true;
+  api("save_settings", { settings: { preview_hint_seen: true } }).catch(() => {});
+  toast("Hover to scrub · Space to play", false, false, { label: "Got it", run: () => {} });
+}
 
 /* ------------------------------------------------------------------ hover-skimming */
 // Each video card has a filmstrip of 20 frames. Moving the mouse across the thumbnail shows the
@@ -1896,6 +2199,7 @@ async function renderSettings() {
   $("#autotag-status").textContent = S.autotagAvailable ? ""
     : "Auto-tagging isn't available in this copy of ClipSort: the face detector is missing.";
   renderLicences();
+  renderPreviewCache();
   const ex = S.exif || {};
   $("#exif-status").innerHTML = ex.available
     ? `<span class="is-ok">${icon("check", "sm")} ExifTool ${esc(ex.version || "")} ${ex.bundled ? "built in" : "(system copy)"}</span> — reads camera models, maker notes (where log profiles hide), GPS, photo orientation and offline place names. Nothing to install.`
@@ -1907,6 +2211,21 @@ async function renderSettings() {
       : `<p class="hint">No runs yet in ${st.destination ? `<span class="mono">${esc(st.destination)}</span>` : "your destination"}.</p>`;
   } catch (e) { /* ignore */ }
 }
+/* Settings › Previews: the 720p preview copies made for clips that can't play directly */
+async function renderPreviewCache() {
+  let u;
+  try { u = await api("preview_cache"); } catch (e) { return; }
+  $("#preview-cache").innerHTML = u.count
+    ? `Using <b class="mono">${esc(fmtBytes(u.bytes))}</b> for ${esc(plural(u.count, "preview copy", "preview copies"))}. The limit is ${esc(fmtBytes(u.limit))}; above it, the copies used longest ago are removed.`
+    : "No preview copies yet.";
+  $("#btn-clear-previews").disabled = !u.count;
+}
+$("#btn-clear-previews").addEventListener("click", async () => {
+  let before, after;
+  try { before = await api("preview_cache"); after = await api("clear_previews"); } catch (e) { return toast(e.message, true); }
+  toast(`Cleared ${fmtBytes(before.bytes - after.bytes)} of preview copies. They're made again when needed.`);
+  renderPreviewCache();
+});
 $("#gap").addEventListener("input", (e) => ($("#gap-val").textContent = `${e.target.value} h`));
 $("#gap").addEventListener("change", async (e) => {
   S.settings.gap_hours = +e.target.value;

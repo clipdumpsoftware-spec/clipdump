@@ -29,9 +29,9 @@ from . import autotag, scenes
 
 SETTINGS_FILE = app_support_dir() / "settings.json"
 DEFAULT_SETTINGS = {
-    # Client and Project come first, but they're skipped while their fields are empty, so
-    # anyone who never fills them in gets the same folders as before.
-    "levels": ["client", "project", "shoot", "roll", "orientation"],
+    # A fresh install starts on the "General shoot" preset (presets.DEFAULT_ID), so these levels
+    # match it. Pick the "Client project" preset to put Client › Project folders on top.
+    "levels": ["shoot", "roll", "orientation"],
     "action": "copy",
     "verify": False,
     "skip_duplicates": True,
@@ -57,6 +57,10 @@ DEFAULT_SETTINGS = {
     # Organise presets (presets.py). The presets themselves live in presets.json.
     "job_fields": ["client", "project", "job_ref"],  # which job fields the Organise screen shows
     "remember_destination": False,   # on: saving a preset also saves the destination
+    # The built-in player (Review inspector and the larger preview)
+    "player_volume": 1.0,            # 0-1. Sound is on by default: hearing a clip is how you tell A-Roll from B-Roll
+    "player_muted": False,
+    "preview_hint_seen": False,      # the one-time "Hover to scrub · Space to play" tip has been shown
 }
 RECENT_LIMIT = 8  # how many recent Clients and Projects to offer
 
@@ -147,7 +151,7 @@ class Api:
 
     def _current_preset(self) -> dict:
         """The preset last applied or saved. The first time (or if it was deleted), the first
-        preset that matches the current settings exactly, else Default."""
+        preset that matches the current settings exactly, else General shoot."""
         found = self._find_preset(self.presets.get("last_used") or "")
         if found:
             return found
@@ -566,29 +570,49 @@ class Api:
         return out
 
     # ---------------------------------------------------------------- previewer
+    # The player in the Review inspector and the larger preview. Clips are always asked for by their
+    # id from the current scan, never by a path, so the page can't make the server read any other file.
     def preview_info(self, id: str):
-        """What the preview panel should play: the original, or a proxy (ready or to be made)."""
+        """What the player should do with a clip: play the original, use a proxy (ready or to be
+        made), or explain why it can't (the drive is unplugged, the file moved, ...)."""
         c = self.scanner.clip(id)
         if not c:
-            return {"ok": False, "message": "That clip isn't in the current scan."}
-        return {"ok": True, "needs_proxy": preview.needs_proxy(c), "proxy": preview.proxy_status(id)}
+            return {"ok": False, "reason": "unknown", "message": "That clip isn't in the current scan. Scan the folder again."}
+        proxy = preview.proxy_status(id)
+        # A proxy made earlier still plays when the original's drive is unplugged
+        problem = None if proxy["state"] == "ready" else preview.file_problem(c["path"])
+        return {"ok": True, "needs_proxy": preview.needs_proxy(c), "proxy": proxy, "problem": problem}
 
     def make_proxy(self, id: str):
         c = self.scanner.clip(id)
         if not c:
             return {"state": "error", "progress": 0, "message": "That clip isn't in the current scan."}
+        problem = preview.file_problem(c["path"])
+        if problem:
+            return {"state": "error", "progress": 0, "message": problem["message"], "reason": problem["reason"]}
         return preview.start_proxy(id, c["path"], c.get("duration"))
 
     def proxy_status(self, id: str):
         return preview.proxy_status(id)
+
+    def cancel_proxy(self, id: str):
+        return preview.cancel_proxy(id)
+
+    def preview_cache(self):
+        return preview.cache_usage()
+
+    def clear_previews(self):
+        return preview.clear_cache()
 
     def _media_file(self, clip_id: str, proxy: bool) -> Path | None:
         """The file behind GET /media/<clip_id>. Only clips from the current scan can be served."""
         c = self.scanner.clip(clip_id)
         if not c:
             return None
-        f = preview.proxy_file(clip_id) if proxy else Path(c["path"])
-        return f if f.is_file() else None
+        if proxy:
+            preview.touch_proxy(clip_id)  # just used: the cache limit keeps it longest
+            return preview.proxy_file(clip_id)
+        return Path(c["path"])
 
     # ---------------------------------------------------------------- OS helpers
     def reveal(self, path: str):
@@ -684,7 +708,10 @@ def make_server(api: Api, port: int = 0):
             to read the header, then seek around. We answer with 206 Partial Content and send
             the file in 1 MB chunks, so a 1 GB clip never sits in memory.
             """
-            size = f.stat().st_size
+            try:
+                size = f.stat().st_size
+            except OSError:  # gone, or its drive was just unplugged: the page asks preview_info why
+                return self._send(404, b'{"error":"file not available"}')
             start, end, status = 0, size - 1, 200
             m = re.match(r"bytes=(\d*)-(\d*)$", (self.headers.get("Range") or "").strip())
             if m and (m.group(1) or m.group(2)):
@@ -701,8 +728,13 @@ def make_server(api: Api, port: int = 0):
                     self.end_headers()
                     return
                 status = 206
-            ctype = {".mov": "video/quicktime", ".mp4": "video/mp4", ".m4v": "video/mp4"}.get(
+            ctype = {".mov": "video/quicktime", ".mp4": "video/mp4", ".m4v": "video/mp4", ".heic": "image/heic",
+                     ".m4a": "audio/mp4", ".wav": "audio/wav"}.get(
                 f.suffix.lower()) or mimetypes.guess_type(str(f))[0] or "application/octet-stream"
+            try:
+                fh = open(f, "rb")
+            except OSError:  # no permission, or the drive went away between stat() and open()
+                return self._send(404, b'{"error":"file not readable"}')
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             self.send_header("Accept-Ranges", "bytes")
@@ -711,11 +743,9 @@ def make_server(api: Api, port: int = 0):
                 self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
-            if self.command == "HEAD":
-                return
-            remaining = end - start + 1
+            remaining = end - start + 1 if self.command != "HEAD" else 0
             try:
-                with open(f, "rb") as fh:
+                with fh:
                     fh.seek(start)
                     while remaining > 0:
                         chunk = fh.read(min(1024 * 1024, remaining))
@@ -725,19 +755,31 @@ def make_server(api: Api, port: int = 0):
                         remaining -= len(chunk)
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the player cancelled this request to seek elsewhere: completely normal
+            except OSError:
+                # The drive was unplugged mid-read (EIO / ENXIO). Drop the connection; the player
+                # notices it has stalled and asks preview_info for a plain-English reason.
+                self.close_connection = True
 
         def _media_request(self, u):
+            """GET /media/<clip id>?t=<token>[&proxy=1]. The <video> element can't send the token
+            header, so it comes in the query, like thumbnails. Only a clip id from the current scan
+            is accepted: the file path is looked up here, never taken from the request."""
             if parse_qs(u.query).get("t", [""])[0] != token:
-                return self._send(403, b"{}")
+                return self._send(403, b'{"error":"forbidden"}')
+            clip_id = u.path[len("/media/"):]
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", clip_id):
+                return self._send(404, b'{"error":"unknown clip"}')
             want_proxy = parse_qs(u.query).get("proxy", [""])[0] == "1"
-            f = api._media_file(os.path.basename(u.path), want_proxy)
+            f = api._media_file(clip_id, want_proxy)
             if not f:
-                return self._send(404, b"{}")
+                return self._send(404, b'{"error":"unknown clip"}')
             return self._send_media(f)
 
         def do_HEAD(self):
             u = urlparse(self.path)
-            if self._host_ok() and u.path.startswith("/media/"):
+            if not self._host_ok():
+                return self._send(403, b"{}")
+            if u.path.startswith("/media/"):
                 return self._media_request(u)
             self.send_response(405)
             self.end_headers()

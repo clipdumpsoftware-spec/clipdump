@@ -643,9 +643,6 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .ins-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-2); }
 .ins-top h4 { margin: 0; }
 .btn.icon-only.sm { width: var(--h-sm); }
-.ins-thumb { position: relative; border-radius: var(--r-2); overflow: hidden; background: var(--thumb-bg); aspect-ratio: 16/10;
-  display: grid; place-items: center; margin-bottom: var(--s-3); }
-.ins-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 /* Long names wrap at the <wbr> marks app.js adds after "_" and "/" (and before the extension's dot).
    overflow-wrap: anywhere is only the fallback for a single piece too long for the line. */
 .ins-name { font-weight: var(--w-bold); overflow-wrap: anywhere; }
@@ -1012,6 +1009,9 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   .size-ctl { display: none; }
   .app { grid-template-columns: var(--rail-w-narrow) 1fr; }
   .theme-seg button { width: var(--h-sm); }
+  /* Larger preview: Show in Finder and Open become icon buttons (their tooltips keep the words) */
+  .viewer-files span { display: none; }
+  .viewer-title .mono { display: none; }
 }
 
 /* scrollbars */
@@ -1025,41 +1025,103 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .thumb .skim-line { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--skim-line); display: none; pointer-events: none; }   /* optical: a 2px playhead */
 .thumb.skimming .skim, .thumb.skimming .skim-line { display: block; }
 .thumb.skimming .dur { display: none; }
+/* Play badge, bottom-left, on hover: says the clip can play (click it to play in the inspector).
+   It takes the content tag's corner while the pointer is over the card. */
+.play-badge {
+  position: absolute; left: var(--s-2); bottom: var(--s-2); width: var(--h-xs); height: var(--h-xs);
+  display: none; place-items: center; border-radius: var(--r-1); background: var(--overlay); color: var(--on-overlay); cursor: pointer;
+}
+.card:hover .play-badge { display: grid; }
+.card:hover .ctag { display: none; }
 
-/* ---------- preview panel ---------- */
+/* ---------- the player (inspector + larger preview) ---------- */
+/* The stage: poster (the thumbnail), the video and any message stacked on top of each other.
+   The same element moves between the inspector and the larger preview. Messages sit in the flow,
+   so a long one makes the stage taller instead of being cut off. */
+.pl-stage {
+  position: relative; display: grid; place-items: center; aspect-ratio: 16/10;
+  background: var(--stage); border-radius: var(--r-2); cursor: pointer;
+}
+.pl-poster, .pl-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; border-radius: inherit; }
+.pl-poster:not([src]) { display: none; }
+.pl-ph { color: var(--on-stage-muted); display: grid; }
+.pl-ph:empty { display: none; }
+/* Before the first play, and for audio, the poster shows; the video takes over once it has a frame */
+.pl-stage video { opacity: 0; }
+.pl-stage.has-frame video { opacity: 1; }
+.pl-stage.has-frame .pl-poster { opacity: 0; }
+.pl-stage[data-kind="photo"] { cursor: default; }
+.pl-stage[data-kind="photo"] video { display: none; }
+/* The play badge in the middle, until the clip has been started */
+.pl-bigplay {
+  position: relative; width: var(--h-lg); height: var(--h-lg); display: grid; place-items: center;
+  border-radius: var(--r-1); background: var(--overlay); color: var(--on-overlay); pointer-events: none;
+  transition: background-color var(--dur-1) var(--ease);
+}
+.pl-stage:hover .pl-bigplay { background: var(--scrim); }
+.pl-stage.started .pl-bigplay, .pl-stage.waiting .pl-bigplay, .pl-stage[data-kind="photo"] .pl-bigplay { display: none; }
+
+/* "Preparing preview…" with progress and Cancel, or a problem in plain English */
+.pl-wait {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2);
+  align-self: stretch; justify-self: stretch; padding: var(--s-4); border-radius: inherit;
+  background: var(--stage); color: var(--on-stage); text-align: center; cursor: default;
+}
+.pl-wait b { font-weight: var(--w-bold); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.pl-wait p { color: var(--on-stage-muted); font-size: var(--t-xs); line-height: var(--lh-xs); margin: 0; max-width: 52ch; }
+.pl-warn { color: var(--warn); }
+.pl-progress { display: flex; align-items: center; gap: var(--s-2); width: 100%; max-width: calc(var(--range-w) * 3); }
+.pl-progress .meter { flex: 1; margin: 0; background: var(--stage-line); }
+.pl-progress .mono { color: var(--on-stage-muted); font-size: var(--t-xs); min-width: 4ch; text-align: right; }
+.pl-wait-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
+/* The stage is dark in both themes, so its buttons use the stage colours */
+.pl-wait .btn { background: transparent; border-color: var(--stage-line); color: var(--on-stage); }
+.pl-wait .btn:hover { background: var(--stage-line); }
+.pl-wait.making .pl-warn, .pl-wait.making #pl-retry, .pl-wait.making #pl-open { display: none; }
+.pl-wait.error .pl-progress, .pl-wait.error #pl-cancel, .pl-wait.error #pl-retry { display: none; }
+.pl-wait.error.retry #pl-retry { display: inline-flex; }
+.pl-wait.error.retry #pl-open { display: none; }
+
+/* Controls under the inspector's stage: scrub bar, then play · time · mute · larger */
+.ins-player { margin-bottom: var(--s-3); }
+.ins-player .pl-scrub { display: block; width: 100%; margin: var(--s-2) 0 0; }
+.pl-row { display: flex; align-items: center; gap: var(--s-1); margin-top: var(--s-1); }
+.pl-row .sp { flex: 1; }
+.pl-btn {
+  width: var(--h-sm); height: var(--h-sm); display: grid; place-items: center; flex: none; padding: 0;
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--text-2); cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.pl-btn:hover { background: var(--hover); color: var(--text); }
+.pl-time { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--text-2); margin-left: var(--s-1); }
+.ins-player .pl-lognote { margin-top: var(--s-1); font-size: var(--t-xs); line-height: var(--lh-xs); }
+
+/* ---------- the larger preview ---------- */
 #view-review { position: relative; }
 .viewer { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg); }
 .viewer-top { display: flex; align-items: center; gap: var(--s-4); height: var(--bar-h); flex: none; padding: 0 var(--s-5); border-bottom: var(--bw) solid var(--line); }
 .viewer-title { display: flex; align-items: baseline; gap: var(--s-3); min-width: 0; flex: 1; }
-.viewer-title b { font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); white-space: nowrap; }
+.viewer-title b { font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .viewer-title .mono { color: var(--muted); font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.viewer-marks { display: flex; gap: var(--s-2); }
+.viewer-marks, .viewer-files { display: flex; gap: var(--s-2); flex: none; }
+.viewer-files { gap: 0; }
 .viewer-marks button {
   display: inline-flex; align-items: center; gap: var(--s-2); height: var(--h-md); padding: 0 var(--s-3) 0 var(--s-2); border-radius: var(--r-1);
   border: var(--bw) solid var(--line-2); background: var(--panel); color: var(--text-2); font: var(--w-medium) var(--t-sm)/var(--lh-sm) var(--font); cursor: pointer;
   transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 .viewer-marks button:hover { border-color: var(--hover-line); color: var(--text); }
+.viewer-marks button:disabled { opacity: var(--o-disabled); cursor: default; }
 .viewer-marks button.on[data-mark="A-Roll"] { background: var(--a-soft); border-color: var(--a-roll); color: var(--a-roll); }
 .viewer-marks button.on[data-mark="B-Roll"] { background: var(--b-soft); border-color: var(--b-roll); color: var(--b-roll); }
 .viewer-marks button.on[data-mark="exclude"] { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.viewer[data-kind="photo"] .viewer-bar, .viewer[data-kind="photo"] .viewer-keys > span:not(:last-child) { display: none; }
 
-.viewer-stage { flex: 1; min-height: 0; position: relative; background: var(--stage); display: grid; place-items: center; }
-.viewer-stage video { width: 100%; height: 100%; object-fit: contain; display: block; background: var(--stage); }
-.vw-wait {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2);
-  background: var(--stage); color: var(--on-stage); text-align: center; padding: var(--s-5);
-}
-.vw-wait b { font-weight: var(--w-bold); }
-.vw-wait .mono { color: var(--on-stage-muted); font-size: var(--t-sm); }
-.vw-wait p { color: var(--on-stage-muted); font-size: var(--t-sm); line-height: var(--lh-sm); margin: 0; max-width: 52ch; }
-.vw-wait .btn { margin-top: var(--s-2); }
-.spinner {
-  width: var(--h-md); height: var(--h-md); border-radius: var(--r-round); border: 2px solid var(--stage-line); border-top-color: var(--accent);   /* optical: 2px reads as a ring at 32px */
-  animation: spin var(--dur-spin) linear infinite;
-}
-.vw-warn { color: var(--warn); }
-@keyframes spin { to { transform: rotate(360deg); } }
+.viewer-stage { flex: 1; min-height: 0; position: relative; background: var(--stage); }
+/* The player's stage, pinned over .viewer-stage while the larger preview is open (app.js sets its
+   top, left, width and height from .viewer-stage). It stays in the inspector in the page. */
+.pl-stage.big { position: fixed; z-index: 31; aspect-ratio: auto; border-radius: var(--r-0); }
+.pl-stage.big .pl-wait p { font-size: var(--t-sm); line-height: var(--lh-sm); }
 
 .viewer-bar { display: flex; align-items: center; gap: var(--s-3); min-height: var(--bar-h); padding: 0 var(--s-5); border-top: var(--bw) solid var(--line); background: var(--bg-2); }
 .vw-play {
@@ -1070,11 +1132,14 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .vw-tc { font-size: var(--t-sm); flex: none; }
 #vw-scrub { flex: 1; width: auto; min-width: calc(var(--s-7) * 2.5); }
 .vw-rate { font-size: var(--t-sm); color: var(--link); min-width: 4ch; text-align: right; flex: none; }
+.vw-sound { display: flex; align-items: center; gap: var(--s-1); flex: none; }
+#vw-volume { width: var(--range-w); }
 .vw-src button { font: var(--w-medium) var(--t-xs)/1 var(--font); height: calc(var(--h-sm) - 2 * var(--bw)); padding: 0 var(--s-2); }
 .vw-src button.on { background: var(--accent-soft); color: var(--text); }   /* mint text on a mint tint is under 4.5:1, so the tint alone shows the choice */
 .vw-src button:disabled { opacity: var(--o-disabled); cursor: default; }
 .viewer-keys { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-5) var(--s-3); background: var(--bg-2); color: var(--muted); font-size: var(--t-xs); line-height: var(--lh-xs); }
 .viewer-keys kbd { margin-right: var(--s-1); }
+.viewer-keys .pl-lognote { color: var(--text-2); margin-right: auto; }
 
 /* Status text colours, used by app.js instead of inline styles.
    Last in the file so they win over .hint and .muted. */

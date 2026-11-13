@@ -153,8 +153,10 @@
         <aside class="inspector closed" id="inspector"></aside>
       </div>
 
-      <!-- preview panel: double-click a card or press Space -->
-      <div class="viewer hidden" id="viewer" role="dialog" aria-label="Clip preview">
+      <!-- The larger preview (Quick Look style): double-click a card, press Enter, or use the button
+           under the inspector's player. Esc or Space closes it. It uses the same player as the
+           inspector: #pl-stage is pinned over #vw-stage while it's open. -->
+      <div class="viewer hidden" id="viewer" role="dialog" aria-label="Larger preview">
         <div class="viewer-top">
           <div class="viewer-title"><b id="vw-name"></b><span class="mono" id="vw-spec"></span></div>
           <div class="viewer-marks" id="vw-marks">
@@ -162,32 +164,52 @@
             <button data-mark="B-Roll"><kbd>B</kbd>B-Roll</button>
             <button data-mark="exclude"><kbd>X</kbd>Exclude</button>
           </div>
-          <button class="btn ghost icon-only" id="vw-close" title="Close (Esc)" aria-label="Close preview"><svg class="i"><use href="#i-x"/></svg></button>
+          <div class="viewer-files">
+            <button class="btn sm ghost" id="vw-finder" title="Show in Finder"><svg class="i sm"><use href="#i-folder"/></svg><span>Show in Finder</span></button>
+            <button class="btn sm ghost" id="vw-open" title="Open in default app"><svg class="i sm"><use href="#i-open"/></svg><span>Open in default app</span></button>
+          </div>
+          <button class="btn ghost icon-only" id="vw-close" title="Close (Esc or Space)" aria-label="Close the larger preview"><svg class="i"><use href="#i-x"/></svg></button>
         </div>
-        <div class="viewer-stage">
-          <video id="vw-video" playsinline preload="auto"></video>
-          <div class="vw-wait hidden" id="vw-wait">
-            <div class="spinner" id="vw-spinner"></div>
-            <svg class="i vw-warn hidden" id="vw-warn"><use href="#i-warn"/></svg>
-            <b id="vw-wait-title">Making a 720p preview…</b>
-            <span class="mono" id="vw-wait-pct"></span>
-            <p id="vw-wait-why"></p>
-            <button class="btn sm hidden" id="vw-open-ext">Open in default app</button>
+        <div class="viewer-stage" id="vw-stage">
+          <!-- The player's stage. It moves into the inspector (#ins-stage) when the first clip is
+               selected, and stays there: while this preview is open it's pinned over this area.
+               One <video> means one clip plays at a time. -->
+          <div class="pl-stage" id="pl-stage">
+            <img class="pl-poster" id="pl-poster" alt="">
+            <span class="pl-ph" id="pl-ph"></span>
+            <video id="pl-video" playsinline preload="auto"></video>
+            <span class="pl-bigplay" aria-hidden="true"><svg class="i"><use href="#i-play"/></svg></span>
+            <div class="pl-wait hidden" id="pl-wait" role="status">
+              <svg class="i pl-warn"><use href="#i-warn"/></svg>
+              <b id="pl-wait-title"></b>
+              <div class="pl-progress"><div class="meter"><div class="meter-fg plain" id="pl-wait-bar"></div></div><span class="mono" id="pl-wait-pct">0%</span></div>
+              <p id="pl-wait-why"></p>
+              <div class="pl-wait-actions">
+                <button class="btn sm" id="pl-cancel">Cancel</button>
+                <button class="btn sm" id="pl-retry">Try again</button>
+                <button class="btn sm" id="pl-open"><svg class="i sm"><use href="#i-open"/></svg>Open in default app</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="viewer-bar">
-          <button class="vw-play" id="vw-play" title="Play / pause (Space)" aria-label="Play or pause"><svg class="i"><use href="#i-play"/></svg></button>
+          <button class="vw-play pl-play" id="vw-play" title="Play / pause (L to play, K to pause)" aria-label="Play"><svg class="i"><use href="#i-play"/></svg></button>
           <span class="mono vw-tc" id="vw-tc">00:00:00:00</span>
-          <input type="range" id="vw-scrub" min="0" max="1000" step="1" value="0" aria-label="Playhead">
+          <input type="range" class="pl-scrub" id="vw-scrub" min="0" max="1000" step="1" value="0" aria-label="Playhead">
           <span class="mono vw-tc muted" id="vw-dur"></span>
           <span class="mono vw-rate" id="vw-rate"></span>
+          <div class="vw-sound">
+            <button class="pl-btn pl-mute" id="vw-mute" aria-pressed="false"><svg class="i"><use href="#i-sound"/></svg></button>
+            <input type="range" id="vw-volume" min="0" max="100" step="1" value="100" aria-label="Volume">
+          </div>
           <div class="vw-src" id="vw-src" title="Which file is playing">
             <button data-src="original">Original</button><button data-src="proxy">720p proxy</button>
           </div>
         </div>
         <div class="viewer-keys">
-          <span><kbd>Space</kbd> play / pause</span><span><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> shuttle</span>
-          <span><kbd>←</kbd><kbd>→</kbd> frame</span><span><kbd>↑</kbd><kbd>↓</kbd> previous / next clip</span><span><kbd>Esc</kbd> close</span>
+          <span class="pl-lognote hidden">Preview shows the original log image</span>
+          <span><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> back / pause / play</span><span><kbd>,</kbd><kbd>.</kbd> frame</span>
+          <span><kbd>←</kbd><kbd>→</kbd> previous / next clip</span><span><kbd>M</kbd> mute</span><span><kbd>Esc</kbd> or <kbd>Space</kbd> close</span>
         </div>
       </div>
     </section>
@@ -200,7 +222,7 @@
           <div class="preset-bar" id="preset-bar">
             <div class="menu-wrap">
               <button class="btn preset-btn" id="btn-preset" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-preset">
-                <span class="preset-label">Preset</span><span class="preset-name" id="preset-name">Default</span><svg class="i sm"><use href="#i-chev"/></svg>
+                <span class="preset-label">Preset</span><span class="preset-name" id="preset-name">General shoot</span><svg class="i sm"><use href="#i-chev"/></svg>
               </button>
               <div class="menu down preset-menu hidden" id="menu-preset" role="menu" aria-label="Presets"></div>
             </div>
@@ -344,23 +366,35 @@
             <span><kbd>⌘</kbd> <kbd>A</kbd></span><span>Select all visible clips</span>
             <span><kbd>⌘</kbd> <kbd>I</kbd></span><span>Invert selection (within the visible clips)</span>
             <span><kbd>⇧</kbd> / <kbd>⌘</kbd> click</span><span>Select a range / add to selection</span>
-            <span><kbd>Esc</kbd></span><span>Clear selection</span>
+            <span><kbd>Esc</kbd></span><span>Clear selection (stops playback)</span>
             <span><kbd>⌘</kbd> <kbd>Z</kbd></span><span>Undo the last change to several clips (while its message is showing)</span>
-            <span><kbd>Space</kbd> / double-click</span><span>Preview the clip</span>
           </div>
           <div class="shortcuts hidden" id="content-keys"></div>
         </div>
         <div class="panel">
-          <div class="panel-h"><span>Keyboard shortcuts (Preview)</span></div>
+          <div class="panel-h"><span>Keyboard shortcuts (player)</span></div>
           <div class="shortcuts">
-            <span><kbd>Space</kbd></span><span>Play / pause</span>
-            <span><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></span><span>Shuttle back / stop / forward (press again to go faster)</span>
+            <span><kbd>Space</kbd></span><span>Play / pause the selected clip in the inspector</span>
+            <span><kbd>,</kbd> <kbd>.</kbd></span><span>Step one frame back / forward</span>
+            <span><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></span><span>Play backwards / pause / play forwards (press J or L again to go faster), as in DaVinci Resolve</span>
             <span>hold <kbd>K</kbd> + <kbd>J</kbd> / <kbd>L</kbd></span><span>Step one frame</span>
-            <span><kbd>←</kbd> <kbd>→</kbd></span><span>Step one frame</span>
-            <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Previous / next clip</span>
-            <span><kbd>A</kbd> / <kbd>B</kbd> / <kbd>X</kbd></span><span>Mark A-Roll / B-Roll / exclude, without closing</span>
-            <span><kbd>Esc</kbd></span><span>Close the preview</span>
+            <span><kbd>M</kbd></span><span>Sound on / off (remembered)</span>
+            <span><kbd>Enter</kbd> / double-click</span><span>Open the larger preview</span>
           </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span>Keyboard shortcuts (larger preview)</span></div>
+          <div class="shortcuts">
+            <span><kbd>Esc</kbd> / <kbd>Space</kbd></span><span>Close it</span>
+            <span><kbd>←</kbd> <kbd>→</kbd></span><span>Previous / next clip</span>
+            <span><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd>, <kbd>,</kbd> <kbd>.</kbd>, <kbd>M</kbd></span><span>As in the inspector</span>
+            <span><kbd>A</kbd> / <kbd>B</kbd> / <kbd>X</kbd></span><span>Mark A-Roll / B-Roll / exclude, without closing</span>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span>Previews</span><button class="btn sm" id="btn-clear-previews" disabled>Clear previews</button></div>
+          <p class="hint">Some clips can't play directly in ClipSort (MXF or AVCHD files, or footage too heavy to play smoothly). The first time you play one, ClipSort makes a small 720p preview copy. Copies are kept in ClipSort's own folder, never next to your footage. Making one only reads your original.</p>
+          <p class="hint" id="preview-cache"></p>
         </div>
         <div class="panel licences-panel">
           <div class="panel-h"><span>Licences</span><button class="btn sm ghost" id="btn-licence-files">Show files</button></div>
@@ -424,6 +458,10 @@
     <symbol id="i-auto" viewBox="0 0 20 20"><path d="M2.75 3.75h14.5v10h-14.5z M10 13.75v3.5 M7 17.25h6 M2.75 13.75l14.5-10"/></symbol>  <!-- A Mac display, split light/dark -->
     <symbol id="i-play" viewBox="0 0 20 20"><path d="M6.25 4.25l9.25 5.75-9.25 5.75z"/></symbol>  <!-- Play -->
     <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4.75v10.5 M13 4.75v10.5"/></symbol>  <!-- Pause -->
+    <symbol id="i-sound" viewBox="0 0 20 20"><path d="M3.25 7.75h3l4.5-3.5v11.5l-4.5-3.5h-3z M13.25 7.25a3.75 3.75 0 0 1 0 5.5 M14.75 5.25a6.5 6.5 0 0 1 0 9.5"/></symbol>  <!-- Speaker: sound on -->
+    <symbol id="i-mute" viewBox="0 0 20 20"><path d="M3.25 7.75h3l4.5-3.5v11.5l-4.5-3.5h-3z M13.25 7.75l4 4.5 M17.25 7.75l-4 4.5"/></symbol>  <!-- Speaker struck out: muted -->
+    <symbol id="i-expand" viewBox="0 0 20 20"><path d="M11.75 3.25h5v5 M16.75 3.25l-5.5 5.5 M8.25 16.75h-5v-5 M3.25 16.75l5.5-5.5"/></symbol>  <!-- Corners pulled out: larger preview -->
+    <symbol id="i-open" viewBox="0 0 20 20"><path d="M8.75 4.25h-4.5v11.5h11.5v-4.5 M11.75 3.25h5v5 M16.75 3.25l-7 7"/></symbol>  <!-- Out of the box: open in another app -->
     <symbol id="i-slowmo" viewBox="0 0 20 20"><path d="M3.25 14.25a6.75 6.75 0 0 1 13.5 0 M10 14.25l-2.75-4.25 M10 5.25v1.5 M2.75 17.25h14.5"/></symbol>  <!-- Speed dial set low: slow motion -->
   </defs>
 </svg>

@@ -124,8 +124,9 @@ def main() -> int:
 
     print("\nFirst start")
     st = api.list_presets()
-    check("four built-in presets, none of your own",
-          [p["name"] for p in st["presets"]] == ["Default", "Client project", "City / reels B-roll", "Travel / holiday"])
+    check("two built-in presets, none of your own",
+          [p["name"] for p in st["presets"]] == ["General shoot", "Client project"])
+    check("a fresh install starts on General shoot", st["current"] == "builtin-default")
     check("no presets.json until something is saved", not store_file.exists())
     check("the current settings match a built-in, so nothing shows as modified", st["modified"] == [], st["modified"])
 
@@ -142,8 +143,6 @@ def main() -> int:
     expected = {
         "builtin-default": tree_of(["shoot", "roll", "orientation"]),
         "builtin-client": tree_of(["shoot", "roll", "orientation"]),   # Client and Project skipped while empty
-        "builtin-reels": tree_of(["month", "location", "orientation"]),
-        "builtin-travel": tree_of(["location", "date", "roll"]),
     }
     for builtin in presets.builtin_presets():
         api.settings["action"] = "move"  # Move chosen before switching: the preset must put Copy back
@@ -162,9 +161,10 @@ def main() -> int:
     check("Client › Project › Shoot › A/B Roll › Orientation",
           all(p[:2] == ("Acme", "Launch") and len(p) == 5 for p in got), got)
     check("the job field values don't count as a change to the preset", api.list_presets()["modified"] == [])
-    api.apply_preset("builtin-reels")
+    api.apply_preset("builtin-default")
+    api.save_settings({"levels": ["client", "shoot"], "job_fields": []})  # job fields hidden
     got = leaves(preview(api, dest)["tree"])
-    check("City / reels hides the job fields, so no Acme folder", all("Acme" not in p for p in got), got)
+    check("hiding the job fields means no Acme folder", all("Acme" not in p for p in got), got)
     check("…but the typed Client is kept for later", api.settings["client"] == "Acme")
     api.save_settings({"rename_files": True, "name_template": "{client}_{original}"})
     names = {e["name"] for e in preview(api, dest)["examples"]}
@@ -195,7 +195,7 @@ def main() -> int:
     check("the preset doesn't store Copy/Move or job values",
           not {"action", "client", "project", "job_ref", "gap_hours", "geocode"} & set(saved["presets"][0]["config"]))
     check("no temporary files left behind", [f.name for f in store_file.parent.glob(".presets-*")] == [])
-    for bad, why in (("camera SORT", "already"), ("default", "already"), ("   ", "name"), ("x" * 61, "60")):
+    for bad, why in (("camera SORT", "already"), ("general SHOOT", "already"), ("   ", "name"), ("x" * 61, "60")):
         r = api.save_preset_as_new(bad)
         check(f"refused {bad[:20]!r}: {r.get('message')}", not r["ok"] and why in r["message"], r)
 
@@ -210,25 +210,25 @@ def main() -> int:
     check("Undo puts the old levels back", u["ok"] and by_name(api, "Camera sort")["config"]["levels"] == ["camera", "roll"])
 
     print("\nRename")
-    r = api.rename_preset(cam["id"], "Travel / HOLIDAY")
+    r = api.rename_preset(cam["id"], "General SHOOT")
     check("can't take a built-in name (any case)", not r["ok"] and "already" in r["message"], r)
     r = api.rename_preset(cam["id"], "Cameras")
     check("renamed", r["ok"] and by_name(api, "Cameras")["id"] == cam["id"])
-    r = api.rename_preset("builtin-reels", "Mine")
+    r = api.rename_preset("builtin-client", "Mine")
     check("built-in presets can't be renamed", not r["ok"])
 
     print("\nDuplicate")
-    api.apply_preset("builtin-travel")
+    api.apply_preset("builtin-client")
     api.save_settings({"verify": True})  # an unsaved change, to check it survives
-    r = api.duplicate_preset("builtin-travel")
-    dup = by_name(api, "Travel / holiday copy")
-    check("a built-in can be duplicated: “Travel / holiday copy”", r["ok"] and dup["id"] == r["id"])
+    r = api.duplicate_preset("builtin-client")
+    dup = by_name(api, "Client project copy")
+    check("a built-in can be duplicated: “Client project copy”", r["ok"] and dup["id"] == r["id"])
     check("the copy is in use, the screen didn't change, and the unsaved change shows on the copy",
           api.list_presets()["current"] == dup["id"] and api.settings["verify"] is True
           and api.list_presets()["modified"] == ["verify"])
-    r = api.duplicate_preset("builtin-travel")
-    check("a second copy gets “copy 2”", r["ok"] and by_name(api, "Travel / holiday copy 2"))
-    r = api.duplicate_preset("builtin-travel", "Cameras")
+    r = api.duplicate_preset("builtin-client")
+    check("a second copy gets “copy 2”", r["ok"] and by_name(api, "Client project copy 2"))
+    r = api.duplicate_preset("builtin-client", "Cameras")
     check("a duplicate can't take a used name", not r["ok"] and "already" in r["message"])
 
     print("\nDelete (and its Undo)")
@@ -236,7 +236,7 @@ def main() -> int:
     api.apply_preset(dup["id"])
     api.set_default_preset(dup["id"])
     r = api.delete_preset(dup["id"])
-    check("deleted", r["ok"] and "Travel / holiday copy" not in [p["name"] for p in api.list_presets()["presets"]])
+    check("deleted", r["ok"] and "Client project copy" not in [p["name"] for p in api.list_presets()["presets"]])
     check("it was in use and the import default: both cleared",
           api.presets["last_used"] is None and api.presets["default_id"] is None)
     check("source footage untouched", len(list(src.glob("*.mov"))) == 5)
@@ -250,7 +250,7 @@ def main() -> int:
     print("\nRemembering the destination")
     dest_a, dest_b = TMP / "drive-a", TMP / "drive-b"
     dest_a.mkdir(); dest_b.mkdir()
-    api.apply_preset("builtin-reels")
+    api.apply_preset("builtin-default")
     api.save_settings({"destination": str(dest_a), "remember_destination": True})
     holiday = api.save_preset_as_new("Holiday drive")["id"]
     check("saved with its destination", by_name(api, "Holiday drive")["config"]["destination"] == str(dest_a))
@@ -273,7 +273,7 @@ def main() -> int:
     current = api.list_presets()["current"]
     api2 = Api()
     check("the last-used preset is selected again", api2.list_presets()["current"] == current == holiday)
-    check("its settings are still there", api2.settings["levels"] == ["month", "location", "orientation"]
+    check("its settings are still there", api2.settings["levels"] == ["shoot", "roll", "orientation"]
           and api2.settings["destination"] == str(dest_a))
     check("ClipSort starts in Copy even though Move was chosen last time", api2.settings["action"] == "copy")
     check("your presets are all there", [p["name"] for p in api2.list_presets()["presets"]]
@@ -342,15 +342,14 @@ def main() -> int:
     api3 = Api()
     st = api3.list_presets()
     kept = sorted(store_file.parent.glob("presets.unreadable-*.json"))
-    check("ClipSort starts with the built-in presets", [p["name"] for p in st["presets"]][:4] == ["Default", "Client project", "City / reels B-roll", "Travel / holiday"]
-          and len(st["presets"]) == 4)
+    check("ClipSort starts with the built-in presets", [p["name"] for p in st["presets"]] == ["General shoot", "Client project"])
     check("the broken file was kept, not deleted", len(kept) == 1 and "half writ" in kept[0].read_text())
     check("a plain-English note explains what happened", st["notes"] and "couldn't be read" in st["notes"][0], st["notes"])
     check("the note is only shown once", api3.list_presets()["notes"] == [])
     check("saving works again afterwards", api3.save_preset_as_new("Fresh start")["ok"])
     store_file.write_text("")
     st = Api().list_presets()
-    check("an empty file: built-ins only, no fuss", len(st["presets"]) == 4 and st["notes"] == [])
+    check("an empty file: built-ins only, no fuss", len(st["presets"]) == 2 and st["notes"] == [])
     old = json.loads(good)
     old["presets"][0]["config"]["levels"] = ["shoot", "weather", "roll"]  # a level a future version removed
     old["presets"].append({"name": 12})
@@ -358,17 +357,43 @@ def main() -> int:
     api4 = Api()
     st = api4.list_presets()
     check("an old preset with a removed level still loads, without it",
-          st["presets"][4]["config"]["levels"] == ["shoot", "roll"], st["presets"][4]["config"]["levels"])
+          st["presets"][2]["config"]["levels"] == ["shoot", "roll"], st["presets"][2]["config"]["levels"])
     check("…with a note", any("weather" in n for n in st["notes"]), st["notes"])
+
+    print("\nUpgrading from a version with four built-in presets")
+    # Earlier versions also had "City / reels B-roll" (builtin-reels) and "Travel / holiday"
+    # (builtin-travel). Here the last-used and import-default presets were those, and there's a
+    # copy someone made of Travel / holiday.
+    keep = store_file.read_text()
+    store_file.write_text(json.dumps({"version": presets.SCHEMA_VERSION, "last_used": "builtin-reels",
+        "default_id": "builtin-travel", "presets": [{"id": "u-0123456789abcdef", "name": "Travel / holiday copy",
+        "config": {"levels": ["location", "date", "roll"], "job_fields": []}}]}))
+    up = Api()
+    st = up.list_presets()
+    check("a removed last-used preset falls back to General shoot", st["current"] == "builtin-default", st["current"])
+    check("a removed import default is quietly cleared", st["default_id"] is None)
+    check("…with no error or note", st["notes"] == [], st["notes"])
+    copy = by_name(up, "Travel / holiday copy")
+    check("a copy of a removed built-in keeps its own folders",
+          copy and copy["config"]["levels"] == ["location", "date", "roll"] and copy["config"]["job_fields"] == [])
+    up.apply_preset(copy["id"])
+    check("…and still works", up.settings["levels"] == ["location", "date", "roll"] and up.list_presets()["modified"] == [])
+    old_export = {"clipsort_preset": 1, "name": "City / reels B-roll",
+                  "config": {"levels": ["month", "location", "orientation"], "job_fields": []}}
+    r = up.import_preset(text=json.dumps(old_export))
+    imp = by_name(up, "City / reels B-roll")
+    check("an exported old built-in imports as your own preset, name kept",
+          r["ok"] and imp and not imp["builtin"] and imp["config"]["levels"] == ["month", "location", "orientation"], r)
+    store_file.write_text(keep)
 
     print("\nDefault preset for new imports")
     api4.apply_preset("builtin-default")
-    api4.set_default_preset("builtin-travel")
+    api4.set_default_preset("builtin-client")
     r = api4.scan(str(src))
     while api4.scanner.progress.get("state") == "scanning":
         time.sleep(0.1)
-    check("a new scan switches to it", r["preset"] == {"applied": True, "name": "Travel / holiday"}
-          and api4.list_presets()["current"] == "builtin-travel", r)
+    check("a new scan switches to it", r["preset"] == {"applied": True, "name": "Client project"}
+          and api4.list_presets()["current"] == "builtin-client", r)
     api4.apply_preset("builtin-default")
     api4.save_settings({"levels": ["camera"]})
     r = api4.scan(str(src))
@@ -380,20 +405,20 @@ def main() -> int:
     print("\nA run records its preset; undo is unchanged")
     api5 = Api()
     scan(api5, src)
-    api5.apply_preset("builtin-reels")
+    api5.apply_preset("builtin-client")
     run_dest = TMP / "run-dest"
     res = run(api5, run_dest)
     manifest = json.loads(Path(res["manifest"]).read_text())
     check("5 clips copied", res["processed"] == 5, res)
-    check("the undo log records the preset", manifest.get("preset", {}).get("name") == "City / reels B-roll"
+    check("the undo log records the preset", manifest.get("preset", {}).get("name") == "Client project"
           and manifest["preset"]["modified"] is False, manifest.get("preset"))
-    check("the result says so too", res["preset"]["name"] == "City / reels B-roll")
+    check("the result says so too", res["preset"]["name"] == "Client project")
     hist = api5.history(str(run_dest))
-    check("Settings › History shows it", hist and hist[0]["preset"] == "City / reels B-roll", hist)
+    check("Settings › History shows it", hist and hist[0]["preset"] == "Client project", hist)
     api5.save_settings({"verify": True})
     res2 = run(api5, TMP / "run-dest-2")
     check("a modified preset is recorded as modified",
-          json.loads(Path(res2["manifest"]).read_text())["preset"] == {"id": "builtin-reels", "name": "City / reels B-roll", "modified": True})
+          json.loads(Path(res2["manifest"]).read_text())["preset"] == {"id": "builtin-client", "name": "Client project", "modified": True})
     u = api5.undo(res["manifest"])
     check("undo removes the copies exactly as before", u["ok"] and u["removed"] == 5 and not any(run_dest.rglob("*.mov")), u)
     check("the originals are untouched", len(list(src.glob("*.mov"))) == 5)

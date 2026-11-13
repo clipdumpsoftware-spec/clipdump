@@ -148,7 +148,7 @@ def main() -> int:
         a = [(i["src"], i["dst"]) for i in organiser.build_plan(clips, sessions, new_cfg)["items"]]
         b = [(i["src"], i["dst"]) for i in old.build_plan(clips, sessions, old_cfg)["items"]]
         check(f"same folders and names as before (specs in names {'on' if tag else 'off'})", a == b, f"{a[:2]} vs {b[:2]}")
-    check("new default folder order starts with Client, Project", api.settings["levels"][:2] == ["client", "project"])
+    check("a fresh install uses General shoot's folder order", api.settings["levels"] == ["shoot", "roll", "orientation"])
     res = organise(api, destination=str(TMP / "d0"), action="copy")
     plan = organiser.build_plan(clips, sessions, {"destination": str(TMP / "d0")})
     old_cols = list(old.write_exports(TMP / "d0", clips, sessions, {}, plan).items())

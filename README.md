@@ -20,18 +20,19 @@ A desktop app that sorts creator footage into a clean folder library. Point it a
 | **Content** (optional, off by default) | Settings › Auto-tagging. **People:** suggests **Interview** (two or more faces, steady camera, sustained speech) or **Talking head** (one face, sustained speech), using a tiny face *detector* (YuNet) that finds faces, never who someone is. **Scenes:** suggests **Landscape, City street, Food, Crowd, Product, Interior, Water, Vehicle** or **Nature** from what the shot looks like (Google's SigLIP model, a one-off 206 MB download from Settings, then fully offline). People tags win over scene tags. Everything runs on this Mac; tags are always shown as *suggested*; change any clip, or many at once, with the Content menu or keys `1`–`9`, `0`. |
 | **Duplicates** | The same file found twice (e.g. on two cards) is copied only once |
 | **Client / Project** (optional) | Typed in at the top of the Organise screen, with a list of recent ones to pick from. Each becomes a folder level you can drag like the others. Left empty, the level is simply skipped (never an "Unknown" folder). |
-| **Presets** | Saved folder and naming setups, picked at the top of the Organise screen. Four built in (*Default*, *Client project*, *City / reels B-roll*, *Travel / holiday*) plus your own. See *Presets* below. |
+| **Presets** | Saved folder and naming setups, picked at the top of the Organise screen. Two built in (*General shoot* and *Client project*) plus your own. See *Presets* below. |
 
 **What else it does**
 
-- **Folder structure builder:** drag levels into any order (default `Client › Project › Shoot › A/B Roll › Orientation`, where Client and Project are skipped until you fill them in) and see a live preview of the folders before anything is touched. An optional top folder such as `{client} - {project}` wraps the whole job.
+- **Folder structure builder:** drag levels into any order (default `Shoot › A/B Roll › Orientation`; the *Client project* preset puts `Client › Project` on top, skipped until you fill them in) and see a live preview of the folders before anything is touched. An optional top folder such as `{client} - {project}` wraps the whole job.
 - **File names (optional, off by default):** build names from a template of clickable tokens: `{client}`, `{project}`, `{job}`, `{date}`, `{shoot}`, `{roll}`, `{camera}`, `{resolution}`, `{fps}`, `{profile}`, `{original}` (the camera's name) and `{seq}` (a zero-padded number). A live example shows the result as you type.
   - Numbers follow capture time, then the camera name. They restart in each folder or run across the whole job, and continue after the highest number already in the destination, so none is reused.
   - Leave out `{original}` and ClipSort warns you; the camera's name is then kept in the catalogue CSV and the undo log.
   - Anything typed into a field is made safe for macOS: slashes and colons become `-`, names never start with a dot, and long names are shortened to fit (the camera name and the number are never cut).
   - Never overwrites: a name that's already taken (upper/lower case counts as the same) gets `-1`, `-2` …
 - **Presets:** the picker at the top of the Organise screen switches the folder levels, file naming, which job fields are shown and the switches in one go. The preview updates straight away; nothing is copied until you press the Copy/Move button.
-  - Built in, read-only (you can duplicate them): **Default** (Shoot › A/B Roll › Orientation), **Client project** (Client › Project › Shoot › A/B Roll › Orientation), **City / reels B-roll** (Month › Location › Orientation) and **Travel / holiday** (Location › Date › A/B Roll).
+  - Built in, read-only (you can duplicate them): **General shoot** (Shoot › A/B Roll › Orientation, how ClipSort has always organised, and what a fresh install starts with) and **Client project** (Client › Project › Shoot › A/B Roll › Orientation, with Client and Project skipped while empty).
+  - Earlier versions also had *City / reels B-roll* and *Travel / holiday*. Copies you made of them keep working, and if one was your last-used or import preset, ClipSort quietly switches to *General shoot*.
   - Your own: **Save as new**, **Update preset**, **Rename**, **Duplicate** and **Delete** (with Undo). Names are unique, ignoring upper/lower case, and up to 60 characters.
   - Change anything after choosing a preset and it says **Modified**, with *Update preset* and *Save as new*. Switching away from unsaved changes asks first.
   - A preset never stores Copy or Move (applying one always sets Copy), the Client, Project or reference you typed, or the scan settings. The destination is only stored if you turn on *Remember with preset*.
@@ -45,6 +46,13 @@ A desktop app that sorts creator footage into a clean folder library. Point it a
   - **Invert selection** (`⌘I`) swaps which of the visible clips are selected.
   - `X` excludes the whole selection; if all of it is already excluded, it includes it again.
   - The top of the Organise screen always says what will happen, e.g. *Organising 65 of 71 clips. 6 excluded, 0 duplicates*, with **Review excluded** to jump back to them.
+- **Watching and listening to clips (Review):** select a clip and the inspector on the right plays it, with a scrub bar, the time (*0:07 / 0:30*), a sound on/off button and a button for a larger preview. Hearing a clip is the quickest way to tell A-Roll from B-Roll, so sound is on by default and ClipSort remembers your volume and mute.
+  - **Hover to scrub:** moving the pointer across a card's picture skims through the clip. A small play badge appears too; click it to play in the inspector.
+  - **Keys:** `Space` plays or pauses the selected clip, `,` and `.` step one frame, `J` `K` `L` play backwards / pause / play forwards (press `J` or `L` again to go faster, as in DaVinci Resolve), `M` turns the sound on or off, and `←` `→` still move between clips. Choosing another clip, clearing the selection or leaving Review stops playback: only one clip ever plays.
+  - **Larger preview:** double-click a card, press `Enter`, or use the button under the player. `Esc` or `Space` closes it; `←` `→` go to the previous or next clip, and `A`, `B`, `X` mark it without closing. It has **Show in Finder** and **Open in default app** (the inspector has them too). Photos show the photo; audio files get the same player without a picture.
+  - **Clips that can't play directly** (MXF, AVCHD, or footage too heavy to play smoothly on your Mac) get a small 720p preview copy the first time you play them, with a *Preparing preview…* bar and **Cancel**. Copies are kept in `~/Library/Application Support/ClipSort/proxies`, never next to your footage, up to 5 GB (the ones used longest ago go first). **Settings › Previews › Clear previews** deletes them all.
+  - **Log footage** (V-Log, S-Log, D-Log, Apple Log …) looks flat and grey in the player. That's expected: the player shows the clip as recorded, with no colour correction, and says *Preview shows the original log image*.
+  - **When a clip can't be read,** the player says why in plain English: the drive (e.g. your T7) isn't connected, the file was moved or renamed since the scan, or macOS won't let ClipSort read it. **Try again** after plugging the drive back in.
 - **Copy or Move:**
   - Copy writes to a temporary `.partial` file and checks the size before it counts as done. You can also turn on full checksum verification.
   - Move is instant on the same drive. Before a move starts, ClipSort asks you to confirm, with the exact number of files.
@@ -116,6 +124,7 @@ That redraws the app icon (`assets/icon.png`, which `build_mac.sh` turns into th
 │     autotag.py   optional: faces + steadiness + speech → tags  │
 │     scenes.py    optional: SigLIP scene tags (model downloaded) │
 │     thumbs.py    ffmpeg/sips thumbnails                        │
+│     preview.py   filmstrips, preview copies for the player     │
 │     geocode.py   GPS → place name (offline, or OpenStreetMap)  │
 │     organiser.py plan → copy/move → undo log → CSV exports     │
 └────────────────────────────────────────────────────────────────┘
@@ -125,7 +134,7 @@ That redraws the app icon (`assets/icon.png`, which `build_mac.sh` turns into th
 
 - **Python for the engine.** It's the language you already know, and the strongest ecosystem for reading media metadata. Anything you want to add later (a new category, an AI tagger) is a few lines of Python.
 - **HTML/CSS for the interface.** It's the quickest way to build a modern, polished UI: cards, drag-and-drop, animations, a dark theme. **pywebview** shows it in a real native Mac window using the system's own WebKit, so the app stays light. It doesn't ship a whole Chrome the way Electron does.
-- **A small local server between them.** The UI and engine talk over `http://127.0.0.1` with a random per-launch token, so no other app or website can call it. As a bonus, `python app.py --browser` runs the exact same app in your browser, which is handy for development.
+- **A small local server between them.** The UI and engine talk over `http://127.0.0.1` with a random per-launch token, so no other app or website can call it. The player streams clips from the same server (`/media/<clip id>`, with HTTP Range so scrubbing jumps straight to the right part of the file). It only serves clips from the current scan, looked up by their id: it never accepts a file path, so a web page can't use it to read anything else on your Mac. As a bonus, `python app.py --browser` runs the exact same app in your browser, which is handy for development.
 - **No system installs needed.** `pymediainfo` ships MediaInfo, `imageio-ffmpeg` ships ffmpeg, `webrtcvad-wheels` ships Google's speech detector, and ExifTool is in `vendor/`. PyInstaller packs it all into one `.app`.
 - **Typefaces:** *Instrument Sans* for the interface and *IBM Plex Mono* for numbers and labels. Both are bundled in `ui/fonts` under the SIL Open Font License, so they're free to ship in a paid app and need no internet.
 
@@ -142,8 +151,10 @@ That redraws the app icon (`assets/icon.png`, which `build_mac.sh` turns into th
 | Tune people tags | the constants at the top of `clipsort/autotag.py`, rules in `suggest_tag()` |
 | Add, remove or reword scene tags | `SCENE_TAGS` at the top of `clipsort/scenes.py` (each tag has a few things to look for); thresholds just below it |
 | Rename cameras (e.g. "LUMIX S1M2ES" → "S1IIE") | `friendly_camera()` in `clipsort/metadata.py` |
+| Change which formats go straight to a preview copy | `needs_proxy()` in `clipsort/preview.py` |
+| Change the preview-copy size limit or quality | `PROXY_CACHE_LIMIT`, `PROXY_SHORT_SIDE` and `_proxy_cmd()` in `clipsort/preview.py` |
 
-ClipSort's own data (settings, thumbnail cache, analysis cache) lives in `~/Library/Application Support/ClipSort`. Re-scanning the same files is near-instant because results are cached.
+ClipSort's own data (settings, thumbnail cache, analysis cache, and the player's preview copies in `proxies/`) lives in `~/Library/Application Support/ClipSort`. Re-scanning the same files is near-instant because results are cached.
 
 ---
 

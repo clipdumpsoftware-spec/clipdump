@@ -56,21 +56,20 @@ BASE = {
 PRESET_KEYS = tuple(BASE)
 
 # The starter presets. Read-only: they can be applied and duplicated, never changed or deleted.
+# "General shoot" keeps the id "builtin-default" so settings saved before it was renamed still
+# point at it. Earlier versions also had "City / reels B-roll" and "Travel / holiday"; a saved
+# last-used or default-for-new-imports id that no longer exists is dropped by load_store(), so
+# ClipSort quietly falls back to General shoot. Copies people made of them are their own presets
+# (they store their own levels), so they keep working.
 BUILTINS = [
-    {"id": "builtin-default", "name": "Default",
+    {"id": "builtin-default", "name": "General shoot",
      "about": "Shoot › A/B Roll › Orientation. How ClipSort has always organised.",
      "config": {}},
     {"id": "builtin-client", "name": "Client project",
      "about": "Client › Project › Shoot › A/B Roll › Orientation. Client and Project are skipped while empty.",
      "config": {"levels": ["client", "project", "shoot", "roll", "orientation"]}},
-    {"id": "builtin-reels", "name": "City / reels B-roll",
-     "about": "Month › Location › Orientation. No job fields.",
-     "config": {"levels": ["month", "location", "orientation"], "job_fields": []}},
-    {"id": "builtin-travel", "name": "Travel / holiday",
-     "about": "Location › Date › A/B Roll. No job fields.",
-     "config": {"levels": ["location", "date", "roll"], "job_fields": []}},
 ]
-DEFAULT_ID = "builtin-default"
+DEFAULT_ID = "builtin-default"   # General shoot: used on a fresh install and whenever nothing else fits
 BUILTIN_IDS = {b["id"] for b in BUILTINS}
 
 
