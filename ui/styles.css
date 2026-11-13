@@ -798,8 +798,11 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .skipped { border-top: var(--bw) solid var(--line); margin-top: var(--s-3); padding-top: var(--s-3); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .skipped:empty { display: none; }
 
-/* run overlay */
-.overlay { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--scrim); }
+/* run overlay: covers the whole window (sidebar too) so nothing can be changed mid-run.
+   Above menus, below dialogs, so "Undo this run?" opens on top of it. */
+.overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--scrim); }
+/* The card takes focus only to bring the keyboard into the overlay; it isn't a control */
+.run-card:focus { outline: none; }
 .run-card { width: min(var(--dialog-w), 90%); padding: var(--s-5); border-radius: var(--r-2); background: var(--panel); border: var(--bw) solid var(--line-2); box-shadow: var(--shadow-pop); }
 .run-card h2 { margin: 0 0 var(--s-4); font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); }
 .run-card > p { margin: 0; }

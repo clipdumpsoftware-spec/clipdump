@@ -105,15 +105,62 @@ function toast(msg, err = false, warn = false, action = null) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), warn || action ? 9000 : 3200);
 }
 
+/* Dialogs. There's one dialog box (#modal), used by confirmModal, promptModal and the licence viewer.
+   showModal() opens it and moves the keyboard into it. While it's open, Tab only cycles through its
+   own buttons and fields, and Esc calls onEsc (usually Cancel). hideModal() closes it and puts the
+   keyboard back on whatever had it before (like the Organise button).
+   The run overlay works the same way while files are being copied or moved (see topLayer). */
+const MODAL = { open: false, onEsc: null, back: null };
+function showModal(onEsc, focusEl) {
+  MODAL.open = true; MODAL.onEsc = onEsc; MODAL.back = document.activeElement;
+  const box = $("#modal-body");
+  const title = box.querySelector("h3"); if (title) title.id = "modal-title";  // the dialog's name for screen readers
+  $("#modal").classList.remove("hidden");
+  (focusEl || box.querySelector("button, input"))?.focus();
+}
+function hideModal() {
+  MODAL.open = false; MODAL.onEsc = null;
+  $("#modal").classList.add("hidden");
+  const back = MODAL.back; MODAL.back = null;
+  if (back && back.isConnected && back.offsetParent !== null) back.focus();  // only if it's still on screen
+}
+// The layer the keyboard has to stay in right now: the dialog, else the run overlay, else nothing
+function topLayer() {
+  if (MODAL.open) return $("#modal-body");
+  const ov = $("#run-overlay");
+  return ov.classList.contains("hidden") ? null : ov;
+}
+// Runs before every other key handler (capture phase), so the page behind never sees Esc or Tab
+document.addEventListener("keydown", (e) => {
+  const layer = topLayer();
+  if (!layer) return;
+  if (e.key === "Escape") {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (MODAL.open) MODAL.onEsc?.();
+    else if (!$("#run-done").classList.contains("hidden")) closeRun();  // a run still in progress ignores Esc
+    return;
+  }
+  if (e.key !== "Tab") return;
+  const items = [...layer.querySelectorAll("button, input, select, textarea")].filter((el) => !el.disabled && el.offsetParent !== null);
+  if (!items.length) return e.preventDefault();
+  const first = items[0], last = items[items.length - 1], at = document.activeElement;
+  if (!layer.contains(at) || (e.shiftKey && at === first) || (!e.shiftKey && at === last)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+}, true);
+
+// Ask a yes/no question. The keyboard starts on Cancel, so pressing Enter by accident never
+// moves files or deletes anything. Esc also means Cancel.
 function confirmModal(title, body, okLabel = "Confirm", danger = false) {
   return new Promise((resolve) => {
     $("#modal-body").innerHTML = `<h3>${esc(title)}</h3><p>${body}</p>
       <div class="modal-actions"><button class="btn ghost" data-r="0">Cancel</button><button class="btn ${danger ? "danger" : "primary"}" data-r="1">${esc(okLabel)}</button></div>`;
-    $("#modal").classList.remove("hidden");
+    const answer = (yes) => { hideModal(); resolve(yes); };
     $("#modal-body").onclick = (e) => {
-      const b = e.target.closest("[data-r]"); if (!b) return;
-      $("#modal").classList.add("hidden"); resolve(b.dataset.r === "1");
+      const b = e.target.closest("[data-r]"); if (b) answer(b.dataset.r === "1");
     };
+    showModal(() => answer(false), $("#modal-body [data-r='0']"));
   });
 }
 
@@ -580,7 +627,7 @@ function renderInspector() {
 
 /* keyboard */
 document.addEventListener("keydown", (e) => {
-  if (S.view !== "review") return;
+  if (S.view !== "review" || topLayer()) return;  // a dialog or the run overlay is open: leave its keys alone
   if (PV.id) return viewerKeyDown(e);  // the preview panel gets every key while it's open
   const k = e.key.toLowerCase();
   // Esc while typing in a text field (search, shoot name, location): the first Esc just leaves
@@ -1037,7 +1084,8 @@ $("#org-summary").addEventListener("click", (e) => {
 
 async function saveSettings(patch) {
   Object.assign(S.settings, patch);
-  try { S.settings = await api("save_settings", { settings: patch }); } catch (e) { toast(e.message, true); }
+  const send = { ...takeJobPending(), ...patch };  // include any job-field typing that's still waiting to be saved
+  try { adoptSettings(await api("save_settings", { settings: send })); } catch (e) { toast(e.message, true); }
   renderOrganise();
 }
 function setLevels(lv) { saveSettings({ levels: lv }); }
@@ -1099,8 +1147,31 @@ function setJob(patch) {
   renderPresetBar();
   $$("#levels .level").forEach((l) => { if (l.dataset.k in patch) l.querySelector(".ex").textContent = exampleFor(l.dataset.k); });
   schedulePreview(150);
+  Object.assign(jobPending, patch);  // keep every field typed since the last save, not just this one
   clearTimeout(jobSaveTimer);
-  jobSaveTimer = setTimeout(() => api("save_settings", { settings: patch }).catch((e) => toast(e.message, true)), 500);
+  jobSaveTimer = setTimeout(flushJob, 500);
+}
+
+/* Job-field typing that hasn't been sent yet. setJob waits half a second before saving, so for that
+   half-second the server's copy of the settings is older than what's on screen. Two rules keep typing
+   from being lost:
+   - anything that saves settings sends the waiting typing along with it (takeJobPending), and
+   - anything that replaces S.settings with the server's copy puts the waiting typing back on top
+     (adoptSettings), so the redraw doesn't fill the field with the old value. */
+let jobPending = {};
+function takeJobPending() {
+  clearTimeout(jobSaveTimer);
+  const p = jobPending; jobPending = {};
+  return p;
+}
+function adoptSettings(s) {
+  S.settings = Object.assign(s, jobPending);
+}
+// Save the waiting typing now (before a preset is saved or applied, say)
+async function flushJob() {
+  const p = takeJobPending();
+  if (!Object.keys(p).length) return;
+  try { await api("save_settings", { settings: p }); } catch (e) { toast(e.message, true); }
 }
 [["#job-client", "client"], ["#job-project", "project"], ["#job-ref", "job_ref"], ["#root-folder", "root_folder"], ["#name-template", "name_template"]]
   .forEach(([sel, key]) => $(sel).addEventListener("input", (e) => setJob({ [key]: e.target.value })));
@@ -1306,9 +1377,9 @@ function promptModal(title, text, value, okLabel, submit) {
       <div class="modal-actions"><button class="btn ghost" data-r="0">Cancel</button><button class="btn primary" data-r="1">${esc(okLabel)}</button></div>`;
     const input = $("#modal-input");
     input.value = value || "";
-    $("#modal").classList.remove("hidden");
-    input.focus(); input.select();
-    const close = (ok) => { $("#modal").classList.add("hidden"); $("#modal-body").onkeydown = null; resolve(ok); };
+    const close = (ok) => { hideModal(); $("#modal-body").onkeydown = null; resolve(ok); };
+    showModal(() => close(false), input);
+    input.select();
     const ok = async () => {
       const problem = await submit(input.value);
       if (!problem) return close(true);
@@ -1318,8 +1389,8 @@ function promptModal(title, text, value, okLabel, submit) {
     };
     $("#modal-body").onclick = (e) => { const b = e.target.closest("[data-r]"); if (b) (b.dataset.r === "1" ? ok() : close(false)); };
     $("#modal-body").onkeydown = (e) => {
-      if (e.key === "Enter") { e.preventDefault(); ok(); }
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(false); }
+      // Enter in the name field saves (Esc is handled by showModal)
+      if (e.key === "Enter" && e.target === input) { e.preventDefault(); ok(); }
     };
   });
 }
@@ -1327,7 +1398,7 @@ function promptModal(title, text, value, okLabel, submit) {
 // After any preset call: keep the new list and redraw the bar (and the controls, if settings changed)
 function presetsUpdated(r) {
   if (r.presets) S.presets = r.presets;
-  if (r.settings) S.settings = r.settings;
+  if (r.settings) adoptSettings(r.settings);
   renderOrganise();
 }
 
@@ -1343,6 +1414,7 @@ async function choosePreset(id) {
     if (!ok) return;
   }
   let r;
+  await flushJob();  // save the last typing first, so the preset is applied on top of it (as the question above said)
   try { r = await api("apply_preset", { id }); } catch (e) { return toast(e.message, true); }
   if (!r.ok) return toast(r.message, true);
   presetsUpdated(r);
@@ -1350,6 +1422,7 @@ async function choosePreset(id) {
 
 async function presetAction(act) {
   const p = currentPreset(); if (!p) return;
+  await flushJob();  // so Save as new / Update store what's on screen, including the last half-second of typing
   const call = async (name, args) => {
     try { return await api(name, args); } catch (e) { return { ok: false, message: e.message }; }
   };
@@ -1478,15 +1551,23 @@ $("#btn-run").addEventListener("click", async () => {
     if (!ok) return;
   }
   let r;
-  clearTimeout(jobSaveTimer);  // organise saves the job fields itself
+  takeJobPending();  // organise saves the job fields itself (jobConfig already has the latest typing)
   try { r = await api("organise", { config: jobConfig() }); } catch (e) { return toast(e.message, true); }
   if (!r.ok) return toast(r.message, true);
   $("#run-overlay").classList.remove("hidden");
+  $("#run-overlay").setAttribute("aria-labelledby", "run-title");
   $("#run-progress").classList.remove("hidden");
   $("#run-done").classList.add("hidden");
   $("#run-title").textContent = S.settings.action === "move" ? "Moving files…" : "Copying files…";
+  $("#run-progress").focus();  // bring the keyboard into the overlay, away from the page behind it
   pollRun();
 });
+
+// Close the run overlay and put the keyboard back on the Organise button
+function closeRun() {
+  $("#run-overlay").classList.add("hidden");
+  $("#btn-run").focus();
+}
 $("#btn-cancel-run").addEventListener("click", () => api("cancel_organise"));
 
 function pollRun() {
@@ -1499,7 +1580,7 @@ function pollRun() {
     $("#run-bytes").textContent = `${fmtBytes(p.bytes_done)} of ${fmtBytes(p.bytes_total)}`;
     $("#run-current").textContent = p.current || "";
     if (p.state === "running") return setTimeout(tick, 300);
-    if (p.state === "error") { $("#run-overlay").classList.add("hidden"); return toast(p.message || "Something went wrong", true); }
+    if (p.state === "error") { closeRun(); return toast(p.message || "Something went wrong", true); }
     showDone(p.result);
   };
   tick();
@@ -1513,7 +1594,7 @@ function showDone(res) {
   const d = $("#run-done");
   d.classList.remove("hidden");
   d.innerHTML = `<div class="done-icon ${res.errors.length ? "has-errors" : ""}">${icon(res.errors.length ? "warn" : "check")}</div>
-    <h2>${res.cancelled ? "Stopped early" : res.errors.length ? "Done, with a few problems" : "Library organised"}</h2>
+    <h2 id="run-done-title">${res.cancelled ? "Stopped early" : res.errors.length ? "Done, with a few problems" : "Library organised"}</h2>
     <p class="muted">${moved ? "Moved" : "Copied"} into <span class="mono">${esc(res.destination)}</span>${res.preset ? ` with the “${esc(res.preset.name)}” preset${res.preset.modified ? " (modified)" : ""}` : ""}</p>
     <div class="stats">
       <div class="stat"><b>${res.processed}</b><span>${moved ? "moved" : "copied"}</span></div>
@@ -1527,17 +1608,19 @@ function showDone(res) {
       ${res.processed ? `<button class="btn" data-act="undo">${icon("undo", "sm")}Undo</button>` : ""}
       <button class="btn ghost" data-act="close">Close</button>
     </div>`;
+  $("#run-overlay").setAttribute("aria-labelledby", "run-done-title");
+  d.querySelector("[data-act='reveal']").focus();
   d.onclick = async (e) => {
     const b = e.target.closest("[data-act]"); if (!b) return;
     const a = b.dataset.act;
     if (a === "reveal") api("reveal", { path: res.destination });
     if (a === "csv") api("reveal", { path: res.exports.resolve });
-    if (a === "close") { $("#run-overlay").classList.add("hidden"); if (moved) await loadResults(); }
+    if (a === "close") { closeRun(); if (moved) await loadResults(); }
     if (a === "undo") {
       const ok = await confirmModal("Undo this run?", moved ? "Every file will be moved back to where it was." : "The copies will be deleted. Your original files are not affected.", "Undo", !moved);
       if (!ok) return;
       const u = await api("undo", { manifest: res.manifest });
-      $("#run-overlay").classList.add("hidden");
+      closeRun();
       if (moved) await loadResults();
       toast(u.ok ? (moved ? `Restored ${plural(u.restored, "file")}` : `Removed ${plural(u.removed, "copy", "copies")}`) + (u.problems.length ? ` · ${u.problems.length} ${noun(u.problems.length, "needs", "need")} attention` : "") : u.message, !u.ok);
     }
@@ -1614,14 +1697,14 @@ $("#scene-model").addEventListener("click", async (e) => {
 });
 
 $("#opt-autotag").addEventListener("change", async (e) => {
-  S.settings = await api("save_settings", { settings: { autotag: e.target.checked } });
+  adoptSettings(await api("save_settings", { settings: { autotag: e.target.checked } }));
   $("#content-keys").classList.toggle("hidden", !autotagOn());
   if (!S.clips.length) return;
   renderReview();
   const missing = S.clips.filter((c) => c.media_type === "video" && !c.error && !analysed(c)).length;
   if (autotagOn() && missing) toast(`Scan again to get content suggestions for ${plural(missing, "clip")}. Only the new analysis runs; everything else is cached.`, false, true);
 });
-$("#opt-geocode").addEventListener("change", (e) => api("save_settings", { settings: { geocode: e.target.checked } }).then((s) => (S.settings = s)));
+$("#opt-geocode").addEventListener("change", (e) => api("save_settings", { settings: { geocode: e.target.checked } }).then(adoptSettings));
 $("#history").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-undo]"); if (!b) return;
   const moved = b.dataset.action === "move";
@@ -1652,10 +1735,8 @@ async function showLicence(l) {
       ${l.source ? `<a data-link="${esc(l.source)}">Source code</a>` : ""}</div>
     <pre class="lic-text">${esc(l.text)}</pre>
     <div class="modal-actions"><button class="btn primary" data-close>Close</button></div>`;
-  $("#modal").classList.remove("hidden");
-  const close = () => { $("#modal").classList.add("hidden"); box.classList.remove("wide"); document.removeEventListener("keydown", onKey); };
-  const onKey = (e) => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", onKey);
+  const close = () => { hideModal(); box.classList.remove("wide"); };
+  showModal(close);
   box.onclick = (e) => {
     const a = e.target.closest("[data-link]");
     if (a) return api("open_link", { url: a.dataset.link });

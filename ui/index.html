@@ -281,18 +281,6 @@
           <div class="skipped" id="skipped"></div>
         </div>
       </div>
-
-      <!-- run overlay -->
-      <div class="overlay hidden" id="run-overlay">
-        <div class="run-card" id="run-progress">
-          <h2 id="run-title">Organising…</h2>
-          <div class="bar"><div class="bar-fg" id="run-bar"></div></div>
-          <div class="run-meta"><span id="run-files">0 / 0 files</span><span id="run-bytes"></span></div>
-          <p class="muted mono small ellipsis" id="run-current"></p>
-          <button class="btn" id="btn-cancel-run">Stop after current file</button>
-        </div>
-        <div class="run-card hidden" id="run-done"></div>
-      </div>
     </section>
 
     <!-- ---------- SETTINGS ---------- -->
@@ -357,7 +345,20 @@
   </main>
 </div>
 
-<div class="modal-back hidden" id="modal"><div class="modal" id="modal-body"></div></div>
+<!-- Run overlay: covers the whole window while files are copied or moved, so nothing else can be
+     clicked or tabbed to until the run is finished and closed -->
+<div class="overlay hidden" id="run-overlay" role="dialog" aria-modal="true" aria-labelledby="run-title">
+  <div class="run-card" id="run-progress" tabindex="-1">
+    <h2 id="run-title">Organising…</h2>
+    <div class="bar"><div class="bar-fg" id="run-bar"></div></div>
+    <div class="run-meta"><span id="run-files">0 / 0 files</span><span id="run-bytes"></span></div>
+    <p class="muted mono small ellipsis" id="run-current"></p>
+    <button class="btn" id="btn-cancel-run">Stop after current file</button>
+  </div>
+  <div class="run-card hidden" id="run-done"></div>
+</div>
+
+<div class="modal-back hidden" id="modal"><div class="modal" id="modal-body" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div></div>
 <div class="toast hidden" id="toast"></div>
 
 <!-- ============ Icons ============
