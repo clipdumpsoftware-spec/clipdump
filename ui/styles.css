@@ -96,9 +96,9 @@
   --accent-2: #2ad8a2;
   --accent-soft: rgba(16, 185, 130, .12);
   --on-accent: #03140e;
-  --a-roll: #a46000;
+  --a-roll: #8f5300;            /* 4.7:1 or better on its own tint, on every Daylight background */
   --a-soft: rgba(240, 165, 30, .17);
-  --b-roll: #1d6fd1;
+  --b-roll: #185fb3;
   --b-soft: rgba(40, 120, 220, .12);
   --still: #6a4fd6;
   --still-soft: rgba(110, 80, 220, .11);
@@ -152,9 +152,9 @@
   --accent-2: #2ad8a2;
   --accent-soft: rgba(16, 185, 130, .12);
   --on-accent: #03140e;
-  --a-roll: #a46000;
+  --a-roll: #8f5300;            /* 4.7:1 or better on its own tint, on every Daylight background */
   --a-soft: rgba(240, 165, 30, .17);
-  --b-roll: #1d6fd1;
+  --b-roll: #185fb3;
   --b-soft: rgba(40, 120, 220, .12);
   --still: #6a4fd6;
   --still-soft: rgba(110, 80, 220, .11);
@@ -442,10 +442,18 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .summary .pill { white-space: nowrap; }
 .summary .pill + .pill::before { content: "·"; padding: 0 var(--s-2); }
 .summary .pill b { color: var(--text); font-weight: var(--w-medium); }
+/* Review's totals read as figures, in the same voice as the selection count in the bar under the grid.
+   A hairline sets them off from the title. */
+#summary { gap: var(--s-4); padding-left: var(--s-4); border-left: var(--bw) solid var(--line); font-family: var(--font); }
+#summary .pill { display: inline-flex; align-items: baseline; gap: var(--s-2); }
+#summary .pill + .pill::before { content: none; }
+#summary .pill b { font: var(--w-medium) var(--t-lg)/var(--lh-lg) var(--mono); }
 /* Organise: "Organising 65 of 71 clips. 6 excluded, 0 duplicates" + a link back to Review */
 .org-sum b { color: var(--text); font-weight: var(--w-medium); }
 .summary .link { margin-left: var(--s-3); color: var(--link); font-family: var(--font); }
 .summary .link:hover { color: var(--text); }
+/* Review's placeholders (search, "Add location") use the muted token, not the browser's grey, so they pass 4.5:1 */
+#view-review ::placeholder { color: var(--muted); opacity: 1; }
 .search {
   display: flex; align-items: center; gap: var(--s-2); height: var(--h-md); padding: 0 var(--s-2);
   border-radius: var(--r-1); background: var(--panel); border: var(--bw) solid var(--line); color: var(--muted);
@@ -534,7 +542,9 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .fopt .cnt { font: var(--t-xs)/var(--lh-xs) var(--mono); color: var(--muted); }
 .dot { width: var(--s-2); height: var(--s-2); border-radius: var(--r-round); flex: none; }
 
-.grid-scroll { overflow-y: auto; padding: 0 var(--s-5) calc(var(--s-7) * 2); min-width: 0; }
+/* Middle column: the cards scroll, the selection bar stays below them */
+.grid-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.grid-scroll { flex: 1; overflow-y: auto; padding: 0 var(--s-5) var(--s-6); min-width: 0; min-height: 0; }
 .shoot { margin-top: var(--s-2); }
 .shoot-h {
   position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap;
@@ -659,16 +669,96 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .signals span b { color: var(--text); font-weight: var(--w-bold); }
 .ins-actions { display: flex; gap: var(--s-2); margin-top: var(--s-5); flex-wrap: wrap; }
 
-/* selection bar */
+/* selection bar: docked under the card grid, in the same column, so it never covers a card,
+   the filters or the inspector. It's part of the frame (like the toolbar), so it has no shadow. */
+/* It mirrors the toolbar: the same 56px height, so the grid is framed by a matching pair of bars.
+   Hierarchy, left to right: the count (a figure), the edits (full-size controls), then the
+   selecting tools (small and quiet). */
 .selbar {
-  position: absolute; left: 50%; bottom: var(--s-5); transform: translateX(-50%); z-index: 20;
-  display: flex; align-items: center; gap: var(--s-4); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); border-radius: var(--r-2);
-  background: var(--panel); border: var(--bw) solid var(--line-2);
-  box-shadow: var(--shadow-pop); animation: rise var(--dur-2) var(--ease);
+  position: relative; z-index: 5; flex: none; height: var(--bar-h);
+  border-top: var(--bw) solid var(--line); background: var(--bg-2);
 }
-#sel-count { font: var(--w-medium) var(--t-sm)/var(--lh-sm) var(--mono); white-space: nowrap; }
-.sel-actions { display: flex; gap: var(--s-1); align-items: center; }
-@keyframes rise { from { transform: translate(-50%, var(--s-2)); opacity: 0; } }
+/* The row clips anything that doesn't fit, which is how fitSelbar() in app.js notices it's too narrow */
+.sel-row { display: flex; align-items: center; gap: var(--s-5); height: 100%; padding: 0 var(--s-5); overflow: hidden; }
+.sel-row > * { flex: none; }
+/* The hint may wrap onto a second line (the bar is tall enough) before anything else gives way */
+.sel-status { display: flex; align-items: center; flex: 0 1 auto; min-width: calc(var(--s-7) * 4); white-space: nowrap; }
+.selbar.none:not(.no-hint) .sel-status { white-space: normal; }
+.selbar.no-hint .sel-status, .selbar:not(.none) .sel-status { flex: none; min-width: 0; }   /* just the count: never squashed */
+
+/* The count: a mint dot (selection), the number as a figure, then the word, like "20 files" in the toolbar */
+.sel-count { display: inline-flex; align-items: baseline; gap: var(--s-2); }
+.sel-dot { background: var(--accent); border: var(--bw) solid var(--accent); align-self: center; }
+.sel-count b { font: var(--w-medium) var(--t-lg)/var(--lh-lg) var(--mono); color: var(--text); }
+.sel-word { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.selbar.none .sel-dot { background: none; border-color: var(--hover-line); }   /* an empty dot: nothing selected */
+.selbar.none .sel-count b { color: var(--muted); }
+.selbar.compact .sel-word { display: none; }
+
+/* With nothing selected, the hint is an instruction to read, so it's body text, not a muted footnote */
+.sel-hint { display: block; color: var(--text-2); font-size: var(--t-md); line-height: var(--lh-md); max-height: calc(var(--lh-md) * 2); overflow: hidden; }
+.sel-hint kbd { margin: 0 var(--bw); vertical-align: 1px; }   /* optical: sits the key cap on the text's midline */
+/* Nothing selected: the hint shows instead of the count. When there's no room for the hint, "0 selected" shows. */
+.selbar:not(.none) .sel-hint, .selbar.none.no-hint .sel-hint, .selbar.none:not(.no-hint) .sel-count { display: none; }
+.sel-hint .short, .selbar.short-hint .sel-hint .long { display: none; }
+.sel-hint .short span { white-space: nowrap; }   /* if it wraps, it wraps between the two sentences */
+.selbar.short-hint .sel-hint .short { display: inline; }
+
+.sel-actions { display: flex; gap: var(--s-2); align-items: center; }
+.sel-tools { display: flex; gap: var(--s-1); align-items: center; margin-left: auto; }   /* selecting tools sit at the right end */
+.selbar.no-kbd .btn kbd, .selbar.no-kbd .sel-seg kbd { display: none; }
+.selbar .folded { display: none; }
+
+/* A-Roll / B-Roll: the bar's main control, a full-height segmented control in the cards' own colours */
+.sel-seg {
+  display: inline-flex; flex: none; overflow: hidden; height: var(--h-md);
+  border: var(--bw) solid var(--line-2); border-radius: var(--r-1); background: var(--bg);
+}
+.sel-seg button {
+  display: inline-flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3);
+  border: 0; border-radius: var(--r-0); background: none; color: var(--text); cursor: pointer;
+  font-weight: var(--w-bold); white-space: nowrap;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.sel-seg button + button { border-left: var(--bw) solid var(--line); }
+.sel-seg button:hover { background: var(--hover); }
+.sel-seg button:focus-visible { outline-offset: calc(-1 * var(--ring-w)); }   /* inside, since the frame clips */
+/* Lit when every selected clip has that roll */
+.sel-seg button.on[data-bulk="A-Roll"] { background: var(--a-soft); color: var(--a-roll); }
+.sel-seg button.on[data-bulk="B-Roll"] { background: var(--b-soft); color: var(--b-roll); }
+.sel-seg button.on kbd { background: transparent; border-color: currentColor; color: inherit; }
+.sel-seg button[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.sel-seg button[aria-disabled="true"]:hover { background: none; }
+.selbar.compact .sel-seg button { padding: 0 var(--s-2); }
+
+/* "Mixed": the selection has both, so neither segment is lit */
+.sel-mixed {
+  display: inline-flex; align-items: center; height: var(--h-sm); padding: 0 var(--s-2); border-radius: var(--r-1);
+  border: var(--bw) solid var(--line-2); color: var(--text-2);
+  font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--mono); text-transform: uppercase; letter-spacing: var(--tracking-caps);
+}
+#btn-bulk-profile .val { color: var(--muted); font-family: var(--mono); }
+#btn-bulk-profile .val:not(:empty)::before { content: "· "; }
+/* Greyed-out buttons. They use aria-disabled rather than disabled so they stay focusable and
+   their tooltip can say why. Muted text at full opacity stays readable in both themes. */
+.selbar .btn[aria-disabled="true"] { color: var(--muted); background: transparent; border-color: var(--line); cursor: default; }
+.selbar .btn.ghost[aria-disabled="true"] { border-color: transparent; }
+.selbar .btn[aria-disabled="true"] kbd, .sel-seg button[aria-disabled="true"] kbd { color: var(--muted); }
+.menu button[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.menu button[aria-disabled="true"]:hover { background: none; }
+/* Menus open upwards from the bar; app.js sets the left edge to line up with the button */
+.selbar > .menu { left: var(--s-5); }
+/* Whole shoot: one row per shoot, with the shoot name and A / B buttons */
+.menu-shoot { min-width: calc(var(--menu-w) * 1.5); }
+.shoot-opt { display: flex; align-items: center; gap: var(--s-2); height: var(--h-md); padding: 0 var(--s-1) 0 var(--s-2); }
+.shoot-opt .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shoot-opt .cnt { font: var(--t-xs)/var(--lh-xs) var(--mono); color: var(--muted); }
+.menu .shoot-opt .ab button { display: inline-flex; justify-content: center; width: var(--h-sm); height: calc(var(--h-sm) - 2 * var(--bw)); padding: 0; border-radius: var(--r-0); }
+.menu .shoot-opt .ab button:hover { color: var(--text); }
+.menu .shoot-opt .ab button[data-roll="A-Roll"]:hover { background: var(--a-soft); color: var(--a-roll); }
+.menu .shoot-opt .ab button[data-roll="B-Roll"]:hover { background: var(--b-soft); color: var(--b-roll); }
+/* Hidden on screen but read by screen readers */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }   /* optical: the standard visually-hidden pattern */
 .menu-wrap { position: relative; }
 .menu {
   position: absolute; bottom: calc(100% + var(--s-1)); left: 0; min-width: var(--menu-w); max-height: var(--menu-max-h); overflow-y: auto;

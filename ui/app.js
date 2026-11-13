@@ -90,19 +90,34 @@ const typeIcon = (c) => ({ video: "clip", photo: "photo", audio: "audio" }[c.med
 const orientIcon = (o) => ({ Vertical: "vert", Horizontal: "horiz", Square: "square" }[o]);
 
 let toastTimer;
+// The Undo the message on screen offers, if any. ⌘Z runs it while that message is showing
+// (see undoFromKeyboard). It's cleared as soon as the message goes or another one replaces it.
+let toastUndo = null;
 // warn: a heads-up that needs reading, so it uses the warning colour and stays up longer
 // action (optional): { label, run } adds a button, e.g. Undo. The toast then stays up longer too.
 function toast(msg, err = false, warn = false, action = null) {
   const t = $("#toast");
   t.textContent = msg; t.className = "toast" + (err ? " err" : "") + (warn ? " warn" : "");
+  toastUndo = null;
+  const hide = () => { t.classList.add("hidden"); toastUndo = null; };
   if (action) {
     const b = document.createElement("button");
     t.classList.add("has-action");
     b.className = "btn sm"; b.textContent = action.label;
-    b.addEventListener("click", () => { t.classList.add("hidden"); action.run(); });
+    b.addEventListener("click", () => { hide(); action.run(); });
     t.append(b);
+    if (action.label === "Undo") { toastUndo = action.run; b.title = "Undo (⌘Z)"; }
   }
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hidden"), warn || action ? 9000 : 3200);
+  clearTimeout(toastTimer); toastTimer = setTimeout(hide, warn || action ? 9000 : 3200);
+}
+// ⌘Z: the same as pressing Undo in the message, so it only works while that message is up.
+// Returns true when there was something to undo.
+function undoFromKeyboard() {
+  if (!toastUndo) return false;
+  const run = toastUndo;
+  $("#toast").classList.add("hidden"); toastUndo = null;
+  run();
+  return true;
 }
 
 /* Dialogs. There's one dialog box (#modal), used by confirmModal, promptModal and the licence viewer.
@@ -347,7 +362,7 @@ function renderSummary() {
     // A-Roll, B-Roll and vertical counts already sit next to each filter, so the toolbar keeps just the totals
     [S.clips.length, noun(S.clips.length, "file")], [S.sessions.length, noun(S.sessions.length, "shoot")],
   ];
-  $("#summary").innerHTML = pills.map(([v, l]) => `<span class="pill"><b>${v}</b> ${l}</span>`).join("");
+  $("#summary").innerHTML = pills.map(([v, l]) => `<span class="pill"><b>${v}</b><span>${l}</span></span>`).join("");
 }
 
 function cardHtml(c) {
@@ -408,15 +423,134 @@ function refreshCards(ids) {
 }
 
 /* selection */
+// Greys a selection-bar button out (or back in) and sets the tooltip that says what it does, or why it can't.
+// aria-disabled rather than disabled keeps it focusable, so keyboard and screen-reader users still find it.
+function setBarButton(b, enabled, title) {
+  b.setAttribute("aria-disabled", String(!enabled));
+  b.title = title;
+}
+
+let lastAnnounced = 0;  // the count screen readers last heard, so they only hear it when it changes
+
+// Updates everything that depends on the selection: the bar, the cards, the inspector and Continue.
+// The bar is always shown. It lights up A-Roll or B-Roll when every selected clip has it, says
+// "Mixed" when they differ, and greys out what doesn't apply with a tooltip saying why.
 function renderSelection() {
   const n = S.selected.size;
-  $("#selbar").classList.toggle("hidden", n < 2);
-  $("#bulk-content-wrap").classList.toggle("hidden", !autotagOn());
-  $("#sel-count").textContent = `${n} selected`;
+  const sel = [...S.selected].map((id) => S.byId.get(id)).filter(Boolean);
+  const videos = sel.filter((c) => c.media_type === "video");
+  const vis = visibleClips();
+  const bar = $("#selbar");
+  bar.classList.toggle("none", n === 0);
+  $("#sel-n").textContent = n;
+
+  // A-Roll / B-Roll
+  const rolls = new Set(videos.map(roll));
+  const mixed = rolls.size > 1;
+  $$("#sel-roll .roll-btn").forEach((b) => {
+    const r = b.dataset.bulk, key = r[0];
+    const on = rolls.size === 1 && rolls.has(r);
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    if (!n) setBarButton(b, false, `Select clips first, then set them to ${r} (shortcut ${key})`);
+    else if (!videos.length) setBarButton(b, false, "A-Roll and B-Roll only apply to video clips");
+    else setBarButton(b, true, `Set the selected ${noun(videos.length, "video clip")} to ${r} (${key})`);
+  });
+  const counts = ["A-Roll", "B-Roll"].map((r) => `${videos.filter((c) => roll(c) === r).length} ${r}`).join(" · ");
+  $("#sel-mixed").classList.toggle("hidden", !mixed);
+  $("#sel-mixed").title = mixed ? `The selection has both: ${counts}` : "";
+  $("#sel-roll").setAttribute("aria-label", mixed ? `Roll: mixed, ${counts}` : "Roll");
+
+  // Colour profile (and Content, when auto-tagging is on): video clips only
+  const profiles = new Set(videos.map(profile));
+  $("#sel-profile").textContent = !videos.length ? "" : profiles.size > 1 ? "Mixed" : [...profiles][0] || "";
+  const videoOnly = (b, what) => {
+    if (!n) setBarButton(b, false, `Select clips first, then change their ${what}`);
+    else if (!videos.length) setBarButton(b, false, `${what[0].toUpperCase() + what.slice(1)} only applies to video clips`);
+    else setBarButton(b, true, `Change the ${what} of the selected ${noun(videos.length, "video clip")}`);
+  };
+  videoOnly($("#btn-bulk-profile"), "colour profile");
+  $("#btn-bulk-content").classList.toggle("hidden", !autotagOn());
+  videoOnly($("#btn-bulk-content"), "content tag");
+
+  // Exclude / Include only do something when some of the selection isn't already that way
+  const excluded = sel.filter((c) => c.excluded).length;
+  const ex = $('#sel-row [data-bulk="exclude"]'), inc = $('#sel-row [data-bulk="include"]');
+  if (!n) setBarButton(ex, false, "Select clips first, then leave them out of Organise (shortcut X)");
+  else if (excluded === n) setBarButton(ex, false, `The selected ${noun(n, "clip is", "clips are")} already excluded`);
+  else setBarButton(ex, true, "Leave the selected clips out of Organise (X)");
+  if (!n) setBarButton(inc, false, "Select clips first, then bring excluded ones back into Organise");
+  else if (!excluded) setBarButton(inc, false, `None of the selected clips ${noun(n, "is", "are")} excluded`);
+  else setBarButton(inc, true, `Bring ${plural(excluded, "excluded clip")} back into Organise`);
+
+  // Selecting tools
+  const allVisibleSelected = vis.length > 0 && vis.every((c) => S.selected.has(c.id));
+  const all = $('#sel-row [data-bulk="all"]');
+  if (!vis.length) setBarButton(all, false, "No clips match the filters");
+  else if (allVisibleSelected) setBarButton(all, false, "Every clip you can see is already selected");
+  else setBarButton(all, true, "Select every clip you can see (⌘A)");
+  setBarButton($('#sel-row [data-bulk="invert"]'), vis.length > 0,
+    vis.length ? "Select the clips you haven't selected, and unselect the rest (⌘I)" : "No clips match the filters");
+  setBarButton($('#sel-row [data-bulk="clear"]'), n > 0, n ? "Clear the selection (Esc)" : "Nothing is selected");
+  const anyVideo = S.clips.some((c) => c.media_type === "video");
+  setBarButton($("#btn-whole-shoot"), anyVideo, anyVideo ? "Set every video clip in one shoot to A-Roll or B-Roll" : "There are no video clips to set");
+
+  // Screen readers hear the new count (only when it changes)
+  if (n !== lastAnnounced) {
+    $("#sel-live").textContent = n ? `${plural(n, "clip")} selected` + (mixed ? `, mixed: ${counts}` : "") : "Selection cleared";
+    lastAnnounced = n;
+  }
+
   // The Continue button says when it will use the selection rather than every clip
-  $("#btn-to-organise-label").textContent = selectionForOrganise() ? `Continue with ${n} selected` : "Continue";
+  // The Continue button says exactly what it will do with the selection: "Continue with 4 · exclude 16"
+  const leave = selectionForOrganise() ? continueLeavesOut().length : 0;
+  $("#btn-to-organise-label").textContent = !selectionForOrganise() ? "Continue"
+    : leave ? `Continue with ${n} · exclude ${leave}` : `Continue with ${n} selected`;
+  $("#btn-to-organise").title = !selectionForOrganise() ? "Go to Organise with every included clip"
+    : `Organise the ${plural(n, "selected clip")}.` + (leave ? ` The other ${plural(leave, "clip")} will be marked Excluded (you can undo this).` : "");
   $$(".card").forEach((el) => el.classList.toggle("sel", S.selected.has(el.dataset.id)));
   renderInspector();
+  fitSelbar();
+}
+
+// Keeps the bar tidy however narrow the window is. The hint can wrap onto two lines; beyond that
+// it takes these steps in order until nothing is cut off:
+//   no key hints (the tooltips still give them), a shorter hint, Whole shoot and Invert move into
+//   a More menu, no hint, and then the other buttons move into More too, lowest data-fold first.
+// The hint stays as long as it can, because it's what tells new users the actions exist.
+// A-Roll / B-Roll never move.
+const FIT_STEPS = ["no-kbd", "short-hint", "fold", "fold", "no-hint"];
+const SELMENU = { menu: null, trigger: null };  // the selection-bar menu that's open, and the button that opened it
+function fitSelbar() {
+  const bar = $("#selbar"), row = $("#sel-row"), more = $("#btn-sel-more"), hint = $("#sel-hint");
+  if (!bar.offsetParent) return;  // Review isn't on screen, so there's nothing to measure
+  // Fits = nothing sticks out of the row, and the hint (if shown) isn't cut off below its two lines
+  const fits = () => row.scrollWidth <= row.clientWidth && hint.scrollHeight <= hint.clientHeight;
+  const foldable = $$("#sel-row [data-fold]").filter((b) => !b.classList.contains("hidden"))
+    .sort((a, b) => a.dataset.fold - b.dataset.fold);
+  // Start from everything showing, then give way one step at a time
+  bar.classList.remove("no-kbd", "short-hint", "no-hint", "compact");
+  foldable.forEach((b) => b.classList.remove("folded"));
+  more.classList.add("hidden");
+  const foldNext = () => {
+    const b = foldable.find((x) => !x.classList.contains("folded"));
+    if (b) { more.classList.remove("hidden"); b.classList.add("folded"); }
+    return !!b;
+  };
+  for (const step of FIT_STEPS) {
+    if (fits()) break;
+    if (step === "fold") foldNext(); else bar.classList.add(step);
+  }
+  while (!fits() && foldNext()) { /* keep folding until it fits or nothing is left */ }
+  if (!fits()) bar.classList.add("compact");  // last resort: drop the word "selected" and tighten A-Roll / B-Roll
+  if (SELMENU.trigger && SELMENU.trigger.offsetParent === null) closeSelMenu();  // its button just moved into More
+}
+new ResizeObserver(() => requestAnimationFrame(fitSelbar)).observe($("#selbar"));
+
+// ⌘A and the bar's Select all: every clip you can currently see
+function selectAll() {
+  visibleClips().forEach((c) => S.selected.add(c.id));
+  renderSelection();
 }
 
 // Continue only uses the selection when 2 or more clips are selected and some are left out.
@@ -485,6 +619,21 @@ async function updateClips(ids, changes) {
   ids.forEach((id) => Object.assign(S.byId.get(id), changes));
   refreshCards(ids);
 }
+// Changes to 2 or more clips at once show a toast with Undo. Undo puts `field` back to exactly what
+// each clip had before, so a clip that was following the auto-detected value goes back to following it.
+// change() makes the change; message is the toast, e.g. "Set 12 clips to B-Roll".
+async function undoable(ids, field, message, change) {
+  const current = (c) => (field === "excluded" ? !!c.excluded : c[field] ?? null);
+  const before = ids.map((id) => [id, current(S.byId.get(id))]);
+  try { await change(); } catch (e) { return toast(e.message, true); }
+  toast(message, false, false, { label: "Undo", run: async () => {
+    const groups = new Map();  // one update_clips call per old value
+    before.forEach(([id, v]) => groups.set(v, [...(groups.get(v) || []), id]));
+    try { await Promise.all([...groups].map(([v, list]) => updateClips(list, { [field]: v }))); } catch (e) { return toast(e.message, true); }
+    toast(`Put ${plural(before.length, "clip")} back as ${noun(before.length, "it was", "they were")}`);
+  } });
+}
+
 // tag: a tag name, "" for "no tag", or null to go back to the suggestion
 function setContent(ids, tag) {
   ids = ids.filter((id) => S.byId.get(id).media_type === "video");
@@ -494,62 +643,156 @@ function setContent(ids, tag) {
   const toAuto = per.filter(([, v]) => v === null).map(([id]) => id);
   const groups = new Map();
   per.filter(([, v]) => v !== null).forEach(([id, v]) => groups.set(v, [...(groups.get(v) || []), id]));
-  return Promise.all([toAuto.length && updateClips(toAuto, { tag_override: null }),
+  const apply = () => Promise.all([toAuto.length && updateClips(toAuto, { tag_override: null }),
     ...[...groups].map(([v, list]) => updateClips(list, { tag_override: v }))]);
+  if (ids.length < 2) return apply();
+  const what = tag === null ? "their suggested content tag" : tag === "" ? NO_TAG : tag;
+  return undoable(ids, "tag_override", `Set ${plural(ids.length, "clip")} to ${what}`, apply);
 }
 function renderContentMenu() {
   // Keys 1-9 cover the first nine tags; any after that are in the menu only.
   const key = (i) => (i < 9 ? `<span class="muted"> · ${i + 1}</span>` : "");
-  const item = (t, i) => `<button data-t="${esc(t)}">${esc(t)}${key(i)}</button>`;
+  const item = (t, i) => `<button role="menuitem" data-t="${esc(t)}">${esc(t)}${key(i)}</button>`;
   $("#menu-content").innerHTML = `<div class="menu-h">People</div>` + CONTENT_TAGS.slice(0, PEOPLE_TAGS.length).map(item).join("")
     + `<div class="menu-h">Scene</div>` + CONTENT_TAGS.slice(PEOPLE_TAGS.length).map((t, i) => item(t, i + PEOPLE_TAGS.length)).join("")
-    + `<div class="menu-sep"></div><button data-t="">${NO_TAG}<span class="muted"> · 0</span></button><button data-t="auto">Back to suggestion</button>`;
+    + `<div class="menu-sep"></div><button role="menuitem" data-t="">${NO_TAG}<span class="muted"> · 0</span></button><button role="menuitem" data-t="auto">Back to suggestion</button>`;
   $("#content-keys").innerHTML = CONTENT_TAGS.slice(0, 9).map((t, i) => `<span><kbd>${i + 1}</kbd></span><span>Content: ${esc(t)}</span>`).join("")
     + `<span><kbd>0</kbd></span><span>Content: no tag</span>`;
 }
-$("#btn-bulk-content").addEventListener("click", (e) => { e.stopPropagation(); $("#menu-content").classList.toggle("hidden"); });
-$("#menu-content").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-t]"); if (!b) return;
-  setContent([...S.selected], b.dataset.t === "auto" ? null : b.dataset.t);
-  $("#menu-content").classList.add("hidden");
-});
-document.addEventListener("click", () => $("#menu-content").classList.add("hidden"));
 
-function setRoll(ids, r) {
+// message (optional): the toast to show. Changes to 2 or more clips always get a toast with Undo.
+function setRoll(ids, r, message) {
   ids = ids.filter((id) => S.byId.get(id).media_type === "video");
   if (!ids.length) return;
   // Setting it back to what the detector said clears the manual override
   const per = ids.map((id) => [id, S.byId.get(id).roll_auto === r ? null : r]);
   const toAuto = per.filter(([, v]) => v === null).map(([id]) => id);
   const toManual = per.filter(([, v]) => v !== null).map(([id]) => id);
-  return Promise.all([
+  const apply = () => Promise.all([
     toAuto.length && updateClips(toAuto, { roll_override: null }),
     toManual.length && updateClips(toManual, { roll_override: r }),
   ]);
+  if (ids.length < 2 && !message) return apply();
+  return undoable(ids, "roll_override", message || `Set ${plural(ids.length, "clip")} to ${r}`, apply);
+}
+
+// Exclude (on = true) or include clips. Only the clips that actually change are touched.
+function setExcluded(ids, on) {
+  ids = ids.filter((id) => !!S.byId.get(id)?.excluded !== on);
+  if (!ids.length) return;
+  const apply = () => updateClips(ids, { excluded: on });
+  if (ids.length < 2) return apply();
+  return undoable(ids, "excluded", `${on ? "Excluded" : "Included"} ${plural(ids.length, "clip")}`, apply);
+}
+
+// Every video clip in one shoot, including any the filters are hiding, from the bar's Whole shoot menu
+function setShootRoll(sid, r) {
+  const s = S.sessById.get(sid); if (!s) return;
+  const ids = S.clips.filter((c) => c.session_id === sid && c.media_type === "video").map((c) => c.id);
+  return setRoll(ids, r, `Set ${plural(ids.length, "clip")} in “${s.name}” to ${r}`);
 }
 
 /* selection bar */
-$("#selbar").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-bulk]"); if (!b) return;
-  const ids = [...S.selected], a = b.dataset.bulk;
-  if (a === "A-Roll" || a === "B-Roll") setRoll(ids, a);
-  else if (a === "exclude") updateClips(ids, { excluded: true });
-  else if (a === "include") updateClips(ids, { excluded: false });
-  else if (a === "invert") invertSelection();
-  else if (a === "clear") clearSelection();
-});
+function runBulk(a) {
+  const ids = [...S.selected];
+  if (a === "A-Roll" || a === "B-Roll") return setRoll(ids, a);
+  if (a === "exclude") return setExcluded(ids, true);
+  if (a === "include") return setExcluded(ids, false);
+  if (a === "all") return selectAll();
+  if (a === "invert") return invertSelection();
+  if (a === "clear") return clearSelection();
+}
+
 function renderProfileMenu() {
   $("#menu-profile").innerHTML = Object.entries(PROFILE_GROUPS).map(([g, list]) =>
-    `<div class="menu-h">${esc(g)}</div>` + list.map((p) => `<button data-p="${esc(p)}">${esc(p)}</button>`).join("")).join("")
-    + `<div class="menu-sep"></div><button data-p="">Reset to auto-detected</button>`;
+    `<div class="menu-h">${esc(g)}</div>` + list.map((p) => `<button role="menuitem" data-p="${esc(p)}">${esc(p)}</button>`).join("")).join("")
+    + `<div class="menu-sep"></div><button role="menuitem" data-p="">Reset to auto-detected</button>`;
 }
-$("#btn-bulk-profile").addEventListener("click", (e) => { e.stopPropagation(); $("#menu-profile").classList.toggle("hidden"); });
-$("#menu-profile").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-p]"); if (!b) return;
-  updateClips([...S.selected].filter((id) => S.byId.get(id).media_type === "video"), { profile_override: b.dataset.p || null });
-  $("#menu-profile").classList.add("hidden");
+
+// One row per shoot: its name, how many video clips it has, and A / B buttons.
+// The button that's lit shows the roll every clip in that shoot already has.
+function renderShootMenu() {
+  const rows = S.sessions.map((s) => {
+    const vids = S.clips.filter((c) => c.session_id === s.id && c.media_type === "video");
+    if (!vids.length) return "";
+    const btn = (r) => `<button role="menuitem" data-sid="${esc(s.id)}" data-roll="${r}" class="${vids.every((c) => roll(c) === r) ? "on" : ""}"
+      title="Set all ${plural(vids.length, "video clip")} in this shoot to ${r}" aria-label="${esc(s.name)}: set ${plural(vids.length, "clip")} to ${r}">${r[0]}</button>`;
+    return `<div class="shoot-opt"><span class="nm" title="${esc(s.name)}">${esc(s.name)}</span>
+      <span class="cnt">${vids.length}</span><span class="ab">${btn("A-Roll")}${btn("B-Roll")}</span></div>`;
+  }).join("");
+  $("#menu-shoot").innerHTML = `<div class="menu-h">Set a whole shoot</div>` + rows;
+}
+
+// The More menu repeats whichever bar buttons fitSelbar() had to fold away, in bar order
+let moreItems = [];
+function renderMoreMenu() {
+  moreItems = $$("#sel-row [data-fold].folded");
+  $("#menu-more").innerHTML = moreItems.map((b, i) =>
+    `<button role="menuitem" data-proxy="${i}" aria-disabled="${b.getAttribute("aria-disabled") === "true"}" title="${esc(b.title)}">${esc(b.dataset.label)}</button>`).join("");
+}
+
+// Opens a bar menu upwards, lined up with the button that opened it (but kept inside the bar),
+// and moves the keyboard to its first item
+function openSelMenu(menu, trigger) {
+  closeSelMenu();
+  if (menu.id === "menu-shoot") renderShootMenu();
+  if (menu.id === "menu-more") renderMoreMenu();
+  menu.classList.remove("hidden");
+  const bar = $("#selbar").getBoundingClientRect(), b = trigger.getBoundingClientRect();
+  menu.style.left = Math.max(0, Math.min(b.left - bar.left, bar.width - menu.offsetWidth)) + "px";
+  SELMENU.menu = menu; SELMENU.trigger = trigger;
+  trigger.setAttribute("aria-expanded", "true");
+  menu.querySelector("button")?.focus();
+}
+function closeSelMenu(focusTrigger = false) {
+  if (!SELMENU.menu) return;
+  const trigger = SELMENU.trigger;
+  SELMENU.menu.classList.add("hidden");
+  trigger.setAttribute("aria-expanded", "false");
+  SELMENU.menu = SELMENU.trigger = null;
+  if (focusTrigger && trigger.offsetParent !== null) trigger.focus();
+}
+// Up / Down move through the open menu's items, wrapping round at the ends
+function moveInSelMenu(dir) {
+  const items = $$("button", SELMENU.menu);
+  const at = items.indexOf(document.activeElement);
+  items[(at + dir + items.length) % items.length]?.focus();
+}
+
+// One click handler for the whole bar, including its menus
+$("#selbar").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  e.stopPropagation();  // so the page's "click elsewhere closes the menu" doesn't see it
+  if (b.getAttribute("aria-disabled") === "true") return;
+  if (b.dataset.menu) {
+    const menu = $("#" + b.dataset.menu);
+    return SELMENU.menu === menu ? closeSelMenu() : openSelMenu(menu, b);
+  }
+  if (b.dataset.proxy != null) {  // an item in More
+    const real = moreItems[+b.dataset.proxy]; if (!real) return;
+    if (real.dataset.menu) return openSelMenu($("#" + real.dataset.menu), $("#btn-sel-more"));
+    closeSelMenu();
+    return runBulk(real.dataset.bulk);
+  }
+  if (b.dataset.p != null) {  // Colour profile menu
+    const ids = [...S.selected].filter((id) => S.byId.get(id).media_type === "video");
+    const p = b.dataset.p || null;
+    closeSelMenu(true);
+    const apply = () => updateClips(ids, { profile_override: p });
+    if (ids.length < 2) return apply();
+    return undoable(ids, "profile_override", p ? `Set ${plural(ids.length, "clip")} to ${p}` : `Reset ${plural(ids.length, "clip")} to the detected colour profile`, apply);
+  }
+  if (b.dataset.t != null) {  // Content menu
+    closeSelMenu(true);
+    return setContent([...S.selected], b.dataset.t === "auto" ? null : b.dataset.t);
+  }
+  if (b.dataset.sid) {  // Whole shoot menu
+    closeSelMenu(true);
+    return setShootRoll(b.dataset.sid, b.dataset.roll);
+  }
+  if (b.dataset.bulk) runBulk(b.dataset.bulk);
 });
-document.addEventListener("click", () => $("#menu-profile").classList.add("hidden"));
+document.addEventListener("click", (e) => { if (SELMENU.menu && !SELMENU.menu.contains(e.target)) closeSelMenu(); });
 
 /* inspector */
 function inspectorContent(c) {
@@ -630,6 +873,14 @@ document.addEventListener("keydown", (e) => {
   if (S.view !== "review" || topLayer()) return;  // a dialog or the run overlay is open: leave its keys alone
   if (PV.id) return viewerKeyDown(e);  // the preview panel gets every key while it's open
   const k = e.key.toLowerCase();
+  // While a selection-bar menu is open: Esc closes it, Up / Down move through it, other keys are left alone
+  if (SELMENU.menu) {
+    if (k === "escape") { e.preventDefault(); return closeSelMenu(true); }
+    if (k === "arrowdown" || k === "arrowup") { e.preventDefault(); return moveInSelMenu(k === "arrowdown" ? 1 : -1); }
+    return;
+  }
+  // Space or Enter on a focused button presses it (rather than opening the preview)
+  if ((k === " " || k === "enter") && e.target.matches("button")) return;
   // Esc while typing in a text field (search, shoot name, location): the first Esc just leaves
   // the field, and the next one clears the selection. Leaving a shoot field saves it, like Enter.
   if (k === "escape" && e.target.matches("input, textarea")) { e.target.blur(); return; }
@@ -637,8 +888,9 @@ document.addEventListener("keydown", (e) => {
   if (k === "escape" && e.target.matches("select")) return clearSelection();
   if (e.target.matches("input, select, textarea")) return;
   const ids = [...S.selected];
-  if ((e.metaKey || e.ctrlKey) && k === "a") { e.preventDefault(); visibleClips().forEach((c) => S.selected.add(c.id)); return renderSelection(); }
+  if ((e.metaKey || e.ctrlKey) && k === "a") { e.preventDefault(); return selectAll(); }
   if ((e.metaKey || e.ctrlKey) && k === "i") { e.preventDefault(); return invertSelection(); }
+  if ((e.metaKey || e.ctrlKey) && k === "z" && !e.shiftKey) { if (undoFromKeyboard()) e.preventDefault(); return; }
   if (e.metaKey || e.ctrlKey) return;
   if (k === " " && ids.length) { e.preventDefault(); return openPreview(S.anchor && S.selected.has(S.anchor) ? S.anchor : ids[0]); }
   if (k === "escape") return clearSelection();
@@ -648,7 +900,7 @@ document.addEventListener("keydown", (e) => {
   // does it include them all again, so a mixed selection never ends up half and half.
   if (k === "x" && ids.length) {
     const allExcluded = ids.every((id) => S.byId.get(id).excluded);
-    return updateClips(ids, { excluded: !allExcluded });
+    return setExcluded(ids, !allExcluded);
   }
   // 1-9 pick a content tag (in CONTENT_TAGS order), 0 = no tag. Only while auto-tagging is on.
   if (autotagOn() && ids.length && /^[0-9]$/.test(k)) {
@@ -977,13 +1229,18 @@ $("#grid").addEventListener("mouseout", (e) => {
   if (th && !th.contains(e.relatedTarget)) th.classList.remove("skimming");
 });
 
+// The clips Continue would exclude: the unselected ones that are still included. (Clips you already
+// excluded stay as they are, so Undo puts back exactly these.) The button's label uses this count too.
+function continueLeavesOut() {
+  return S.clips.filter((c) => !S.selected.has(c.id) && !c.excluded).map((c) => c.id);
+}
+
 // Continue. With a selection, the clips you didn't select are marked Excluded (the same
 // non-destructive flag as the X key), so Organise only takes the selected ones. A toast offers Undo.
 $("#btn-to-organise").addEventListener("click", async () => {
   if (!selectionForOrganise()) return show("organise");
   const keep = new Set(S.selected);
-  // Only clips that are still included get excluded here, so Undo puts back exactly those
-  const leaveOut = S.clips.filter((c) => !keep.has(c.id) && !c.excluded).map((c) => c.id);
+  const leaveOut = continueLeavesOut();
   try { await updateClips(leaveOut, { excluded: true }); } catch (e) { return toast(e.message, true); }
   // The exclusions now hold the choice, so the selection is cleared (Continue goes back to normal)
   S.selected.clear(); renderSelection();

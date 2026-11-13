@@ -102,29 +102,55 @@
       </header>
       <div class="review-body">
         <aside class="facets" id="facets"></aside>
-        <div class="grid-scroll" id="grid-scroll">
-          <div id="grid"></div>
+        <!-- The card grid scrolls above the selection bar, so the bar never covers a card -->
+        <div class="grid-col">
+          <div class="grid-scroll" id="grid-scroll">
+            <div id="grid"></div>
+          </div>
+          <!-- Selection bar: always shown. With nothing selected it explains how to select, and its
+               buttons are greyed out (aria-disabled, so they can still be focused and show why).
+               When the bar gets narrow, app.js (fitSelbar) shortens the hint, drops the key hints,
+               then moves the buttons with the lowest data-fold number into the More menu first. -->
+          <div class="selbar" id="selbar" role="region" aria-label="Selection">
+            <div class="sel-row" id="sel-row">
+              <div class="sel-status">
+                <!-- The count reads like the toolbar's counts: a figure, then a small word. The dot is mint once something is selected. -->
+                <span class="sel-count" id="sel-count"><span class="dot sel-dot"></span><b id="sel-n">0</b><span class="sel-word">selected</span></span>
+                <span class="sel-hint" id="sel-hint">
+                  <span class="long">Select clips to set A-Roll or B-Roll, change colour profile or exclude. <kbd>Shift</kbd>-click for a range, <kbd>⌘A</kbd> for all.</span>
+                  <span class="short"><span>Select clips to edit them.</span> <span><kbd>⌘A</kbd> selects all.</span></span>
+                </span>
+              </div>
+              <div class="sel-actions">
+                <span class="sel-mixed hidden" id="sel-mixed">Mixed</span>
+                <!-- One segmented control, the same shape as the A/B toggle on the cards and in the inspector -->
+                <div class="sel-seg" id="sel-roll" role="group" aria-label="Roll">
+                  <button class="roll-btn" data-bulk="A-Roll" aria-pressed="false"><kbd>A</kbd>A-Roll</button>
+                  <button class="roll-btn" data-bulk="B-Roll" aria-pressed="false"><kbd>B</kbd>B-Roll</button>
+                </div>
+                <button class="btn" id="btn-bulk-profile" data-menu="menu-profile" data-fold="7" data-label="Colour profile…" aria-haspopup="true" aria-expanded="false">Colour profile<span class="val" id="sel-profile"></span><svg class="i sm"><use href="#i-chev"/></svg></button>
+                <button class="btn hidden" id="btn-bulk-content" data-menu="menu-content" data-fold="6" data-label="Content…" aria-haspopup="true" aria-expanded="false">Content<svg class="i sm"><use href="#i-chev"/></svg></button>
+                <button class="btn" data-bulk="exclude" data-fold="8" data-label="Exclude"><kbd>X</kbd>Exclude</button>
+                <button class="btn" data-bulk="include" data-fold="5" data-label="Include">Include</button>
+              </div>
+              <div class="sel-tools">
+                <button class="btn sm ghost" data-bulk="all" data-fold="4" data-label="Select all"><kbd>⌘A</kbd> Select all</button>
+                <button class="btn sm ghost" data-bulk="invert" data-fold="2" data-label="Invert selection"><kbd>⌘I</kbd> Invert selection</button>
+                <button class="btn sm ghost" data-bulk="clear" data-fold="3" data-label="Clear selection"><kbd>Esc</kbd> Clear</button>
+                <button class="btn sm ghost" id="btn-whole-shoot" data-menu="menu-shoot" data-fold="1" data-label="Set a whole shoot…" aria-haspopup="true" aria-expanded="false">Whole shoot<svg class="i sm"><use href="#i-chev"/></svg></button>
+                <button class="btn sm ghost hidden" id="btn-sel-more" data-menu="menu-more" aria-haspopup="true" aria-expanded="false">More<svg class="i sm"><use href="#i-chev"/></svg></button>
+              </div>
+            </div>
+            <!-- The menus open upwards from the bar. They live outside .sel-row, which clips its overflow. -->
+            <div class="menu hidden" id="menu-profile" role="menu" aria-label="Colour profile"></div>
+            <div class="menu hidden" id="menu-content" role="menu" aria-label="Content"></div>
+            <div class="menu menu-shoot hidden" id="menu-shoot" role="menu" aria-label="Set a whole shoot"></div>
+            <div class="menu hidden" id="menu-more" role="menu" aria-label="More selection actions"></div>
+            <!-- Read out by screen readers when the selection changes ("3 clips selected") -->
+            <div class="sr-only" id="sel-live" aria-live="polite" aria-atomic="true"></div>
+          </div>
         </div>
         <aside class="inspector closed" id="inspector"></aside>
-      </div>
-      <div class="selbar hidden" id="selbar">
-        <span id="sel-count">0 selected</span>
-        <div class="sel-actions">
-          <button class="btn sm" data-bulk="A-Roll"><kbd>A</kbd> A-Roll</button>
-          <button class="btn sm" data-bulk="B-Roll"><kbd>B</kbd> B-Roll</button>
-          <div class="menu-wrap">
-            <button class="btn sm" id="btn-bulk-profile">Colour profile<svg class="i sm"><use href="#i-chev"/></svg></button>
-            <div class="menu hidden" id="menu-profile"></div>
-          </div>
-          <div class="menu-wrap hidden" id="bulk-content-wrap">
-            <button class="btn sm" id="btn-bulk-content">Content<svg class="i sm"><use href="#i-chev"/></svg></button>
-            <div class="menu hidden" id="menu-content"></div>
-          </div>
-          <button class="btn sm" data-bulk="exclude"><kbd>X</kbd> Exclude</button>
-          <button class="btn sm" data-bulk="include">Include</button>
-          <button class="btn sm" data-bulk="invert" title="Invert selection (⌘I)"><kbd>⌘I</kbd> Invert selection</button>
-          <button class="btn sm ghost" data-bulk="clear">Clear</button>
-        </div>
       </div>
 
       <!-- preview panel: double-click a card or press Space -->
@@ -319,6 +345,7 @@
             <span><kbd>⌘</kbd> <kbd>I</kbd></span><span>Invert selection (within the visible clips)</span>
             <span><kbd>⇧</kbd> / <kbd>⌘</kbd> click</span><span>Select a range / add to selection</span>
             <span><kbd>Esc</kbd></span><span>Clear selection</span>
+            <span><kbd>⌘</kbd> <kbd>Z</kbd></span><span>Undo the last change to several clips (while its message is showing)</span>
             <span><kbd>Space</kbd> / double-click</span><span>Preview the clip</span>
           </div>
           <div class="shortcuts hidden" id="content-keys"></div>
@@ -359,7 +386,8 @@
 </div>
 
 <div class="modal-back hidden" id="modal"><div class="modal" id="modal-body" role="dialog" aria-modal="true" aria-labelledby="modal-title"></div></div>
-<div class="toast hidden" id="toast"></div>
+<!-- role="status": screen readers read each message out, e.g. "Set 12 clips to B-Roll" -->
+<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
 <!-- ============ Icons ============
      Drawn for ClipSort on a 20 x 20 grid. Shapes only: the stroke (1.5, square ends,
