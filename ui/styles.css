@@ -568,7 +568,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .shoot-loc input:hover { border-color: var(--line); }
 .shoot-loc input:focus { outline: none; border-color: var(--accent); color: var(--text); }
 .shoot-meta { color: var(--muted); font: var(--t-sm)/var(--lh-sm) var(--mono); }
-.shoot-h .link { margin-left: auto; }
+.shoot-cbx { margin-left: auto; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr)); gap: var(--s-4); }
 .card {
@@ -576,7 +576,12 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   transition: border-color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease); position: relative;
 }
 .card:hover { border-color: var(--hover-line); }
-.card.sel { border-color: var(--accent); box-shadow: 0 0 0 var(--bw) var(--accent); }
+/* Two different looks, so they can't be confused:
+   ticked (part of the selection) = a mint border, a faint mint body and a ticked box;
+   inspected (shown in the panel on the right) = a thicker ring in the text colour. A card can be both. */
+.card.sel { border-color: var(--accent); }
+.card.sel .card-b { background: var(--accent-soft); }
+.card.insp { border-color: var(--text); box-shadow: 0 0 0 var(--bw) var(--text); }
 .card.excluded { opacity: var(--o-disabled); }
 .card.excluded .thumb::after {
   content: "Excluded"; position: absolute; inset: 0; display: grid; place-items: center;
@@ -593,11 +598,14 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   border-radius: var(--r-1); background: var(--overlay); color: var(--on-overlay);
   font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font); white-space: nowrap;
 }
-.badges { position: absolute; top: var(--s-2); left: var(--s-2); right: var(--s-2); display: flex; gap: var(--s-1); pointer-events: none; }
+/* Badges sit top-right and stop short of the tick box in the top-left corner */
+.badges {
+  position: absolute; top: var(--s-2); left: calc(var(--h-xs) + var(--s-2) * 2); right: var(--s-2);
+  display: flex; justify-content: flex-end; gap: var(--s-1); pointer-events: none;
+}
 .badge.warn { color: var(--on-overlay-warn); }
 .badge.dup { color: var(--on-overlay-dup); }
 .badge.slow { color: var(--on-overlay-slow); }
-.badges .sp { flex: 1; }
 /* Content tag, bottom-left. Dashed border = suggested, solid = set by you. */
 .ctag { position: absolute; left: var(--s-2); bottom: var(--s-2); padding: 0 var(--s-2);
   border: var(--bw) dashed var(--content); max-width: calc(100% - var(--s-7) * 2); overflow: hidden; }
@@ -683,12 +691,11 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .selbar.none:not(.no-hint) .sel-status { white-space: normal; }
 .selbar.no-hint .sel-status, .selbar:not(.none) .sel-status { flex: none; min-width: 0; }   /* just the count: never squashed */
 
-/* The count: a mint dot (selection), the number as a figure, then the word, like "20 files" in the toolbar */
+/* The count: the number as a figure, then the word, like "20 files" in the toolbar.
+   (The tick box before it says none / some / all, so it no longer needs a dot.) */
 .sel-count { display: inline-flex; align-items: baseline; gap: var(--s-2); }
-.sel-dot { background: var(--accent); border: var(--bw) solid var(--accent); align-self: center; }
 .sel-count b { font: var(--w-medium) var(--t-lg)/var(--lh-lg) var(--mono); color: var(--text); }
 .sel-word { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
-.selbar.none .sel-dot { background: none; border-color: var(--hover-line); }   /* an empty dot: nothing selected */
 .selbar.none .sel-count b { color: var(--muted); }
 .selbar.compact .sel-word { display: none; }
 
@@ -834,6 +841,54 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .seg button b { display: block; font-weight: var(--w-bold); }
 .seg button small { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .seg button.on { border-color: var(--accent); background: var(--accent-soft); }
+
+/* Tick boxes (cards, shoot headers, the selection bar). The real checkbox is stretched over the
+   whole label but invisible, so every click lands on it and Tab, Space and screen readers work;
+   the .box span next to it draws the box. Three looks: empty, ticked, and a dash for "some". */
+.cbx { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--h-sm); cursor: pointer; touch-action: manipulation; }
+.cbx input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cbx input:disabled { cursor: default; }
+.cbx .box {
+  width: var(--s-4); height: var(--s-4); flex: none; display: grid; place-items: center; pointer-events: none;
+  border-radius: var(--r-1); border: var(--bw) solid var(--hover-line); background: var(--panel);
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+.cbx:hover .box { border-color: var(--text-2); }
+.cbx input:checked + .box, .cbx input:indeterminate + .box { background: var(--accent); border-color: var(--accent); }
+.cbx input:checked + .box::after {
+  content: ""; width: var(--s-2); height: var(--s-1); border: solid var(--on-accent);
+  border-width: 0 0 2px 2px; /* optical: a 2px tick reads at this size; 1px disappears */
+  transform: translateY(-1px) rotate(-45deg); /* optical: centre the tick */
+}
+.cbx input:indeterminate + .box::after { content: ""; width: var(--s-2); height: 2px; background: var(--on-accent); } /* optical: a 2px dash, as thick as the tick */
+.cbx input:focus-visible + .box { outline: var(--ring-w) solid var(--accent); outline-offset: var(--ring-w); }
+.cbx input:disabled + .box { opacity: var(--o-disabled); }
+.cbx-l { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.cbx:hover .cbx-l { color: var(--text); }
+
+/* On a card the box sits in the top-left of the picture, on the same dark backing as the other
+   chips there, so it shows on any frame. The whole 36px corner is the target, easy to hit on a
+   trackpad. It appears on hover or keyboard focus, and stays on every card once anything is ticked. */
+.card-cbx {
+  position: absolute; top: 0; left: 0; z-index: 1; justify-content: center;
+  width: calc(var(--h-xs) + var(--s-2) * 2); height: calc(var(--h-xs) + var(--s-2) * 2);
+}
+.card-cbx input { scroll-margin-top: calc(var(--bar-h) + var(--s-2)); }   /* Tab never leaves it under the sticky shoot header */
+.card-cbx .box {
+  width: var(--h-xs); height: var(--h-xs); background: var(--overlay); border-color: var(--on-overlay);
+  opacity: 0; transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.card-cbx:hover .box { border-color: var(--on-overlay); }
+.card-cbx input:checked + .box { background: var(--accent); border-color: var(--on-accent); }
+.card-cbx input:checked + .box::after { width: var(--s-3); height: calc(var(--s-3) / 2); }
+/* A dark band inside the focus ring keeps it visible on bright and mint-coloured frames */
+.card-cbx input:focus-visible + .box { box-shadow: 0 0 0 var(--ring-w) var(--overlay); }
+/* Shown on hover, on keyboard focus (focus-visible, so a box you clicked doesn't stay up), and on every card once anything is ticked */
+.card:hover .card-cbx .box, .card-cbx input:focus-visible + .box, .card.sel .card-cbx .box, #grid.ticking .card-cbx .box { opacity: 1; }
+@media (hover: none) { .card-cbx .box { opacity: 1; } }   /* touch screens can't hover, so the box is always there */
+
+/* The bar's box for every visible clip, at its left edge */
+.sel-master { width: var(--h-sm); justify-content: center; margin-right: var(--s-3); }
 
 /* Switches. The real checkbox stays in the page (visually hidden) so Tab and
    Space work; the .sw span next to it draws the switch. */

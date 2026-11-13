@@ -114,11 +114,13 @@
           <div class="selbar" id="selbar" role="region" aria-label="Selection">
             <div class="sel-row" id="sel-row">
               <div class="sel-status">
-                <!-- The count reads like the toolbar's counts: a figure, then a small word. The dot is mint once something is selected. -->
-                <span class="sel-count" id="sel-count"><span class="dot sel-dot"></span><b id="sel-n">0</b><span class="sel-word">selected</span></span>
+                <!-- One box for every clip you can see: empty, a dash (some) or ticked (all). Same as ⌘A. -->
+                <label class="cbx sel-master" title="Tick or untick every clip you can see (⌘A)"><input type="checkbox" id="sel-master" aria-label="Select all visible clips"><span class="box"></span></label>
+                <!-- The count reads like the toolbar's counts: a figure, then a small word -->
+                <span class="sel-count" id="sel-count"><b id="sel-n">0</b><span class="sel-word">selected</span></span>
                 <span class="sel-hint" id="sel-hint">
-                  <span class="long">Select clips to set A-Roll or B-Roll, change colour profile or exclude. <kbd>Shift</kbd>-click for a range, <kbd>⌘A</kbd> for all.</span>
-                  <span class="short"><span>Select clips to edit them.</span> <span><kbd>⌘A</kbd> selects all.</span></span>
+                  <span class="long">Tick clips to set A-Roll or B-Roll, change colour profile or exclude. <kbd>Shift</kbd>-click for a range, <kbd>⌘A</kbd> for all.</span>
+                  <span class="short"><span>Tick clips to edit them.</span> <span><kbd>⌘A</kbd> selects all.</span></span>
                 </span>
               </div>
               <div class="sel-actions">
@@ -366,6 +368,8 @@
             <span><kbd>⌘</kbd> <kbd>A</kbd></span><span>Select all visible clips</span>
             <span><kbd>⌘</kbd> <kbd>I</kbd></span><span>Invert selection (within the visible clips)</span>
             <span><kbd>⇧</kbd> / <kbd>⌘</kbd> click</span><span>Select a range / add to selection</span>
+            <span>Tick box</span><span>Add a clip to the selection or take it out, without opening the inspector. <kbd>⇧</kbd>-click ticks a range</span>
+            <span><kbd>Space</kbd> on a tick box</span><span>Tick or untick it (instead of playing)</span>
             <span><kbd>Esc</kbd></span><span>Clear selection (stops playback)</span>
             <span><kbd>⌘</kbd> <kbd>Z</kbd></span><span>Undo the last change to several clips (while its message is showing)</span>
           </div>
@@ -374,7 +378,7 @@
         <div class="panel">
           <div class="panel-h"><span>Keyboard shortcuts (player)</span></div>
           <div class="shortcuts">
-            <span><kbd>Space</kbd></span><span>Play / pause the selected clip in the inspector</span>
+            <span><kbd>Space</kbd></span><span>Play / pause the clip in the inspector</span>
             <span><kbd>,</kbd> <kbd>.</kbd></span><span>Step one frame back / forward</span>
             <span><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></span><span>Play backwards / pause / play forwards (press J or L again to go faster), as in DaVinci Resolve</span>
             <span>hold <kbd>K</kbd> + <kbd>J</kbd> / <kbd>L</kbd></span><span>Step one frame</span>
