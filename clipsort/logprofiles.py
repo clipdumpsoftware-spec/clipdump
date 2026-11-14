@@ -16,44 +16,97 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-# Display name -> regex (case-insensitive). Order matters: specific before general.
-_L = r"(?<![a-z0-9])"  # must not be glued to a preceding word (so "analog" != "n-log")
-PATTERNS: list[tuple[str, str]] = [
-    ("S-Log3", _L + r"s[-_ ]?log ?3"),
-    ("S-Log2", _L + r"s[-_ ]?log ?2"),
-    ("V-Log L", _L + r"v[-_ ]log[-_ ]?l(?![a-z])"),
-    ("V-Log", _L + r"v[-_ ]log"),
-    ("C-Log3", _L + r"c(?:anon)?[-_ ]?log ?3"),
-    ("C-Log2", _L + r"c(?:anon)?[-_ ]?log ?2"),
-    ("C-Log", _L + r"(?:canon[-_ ]?log|c-log)(?![0-9])"),
-    ("F-Log2 C", _L + r"f[-_ ]?log ?2[-_ ]?c(?![a-z])"),
-    ("F-Log2", _L + r"f[-_ ]?log ?2"),
-    ("F-Log", _L + r"f[-_ ]?log"),
-    ("N-Log", _L + r"n[-_ ]?log"),
-    ("D-Log M", _L + r"d[-_ ]?log[-_ ]?m(?![a-z])"),
-    ("D-Log", _L + r"d[-_ ]?log"),
-    ("Apple Log", _L + r"apple[-_ ]?log"),
-    ("I-Log", _L + r"i[-_ ]?log(?![a-z])"),
-    ("L-Log", _L + r"l[-_ ]?log(?![a-z])"),
-    ("LogC4", _L + r"log[-_ ]?c ?4"),
-    ("LogC3", _L + r"log[-_ ]?c(?: ?3)?(?![a-z0-9])"),
-    ("Log3G10", r"log3g10"),
-    ("ZLog2", _L + r"z[-_ ]?log ?2?"),
-    ("BMD Film", r"blackmagic design film|bmd[-_ ]?film|film gen ?5"),
-    ("Samsung Log", r"samsung[-_ ]?log"),
-    ("HLG", _L + r"(?:hlg|hybrid[-_ ]log|arib[-_ ]std[-_ ]b67)"),
-    ("HDR (PQ)", r"st ?2084|smpte ?2084|(?<![a-z])pq(?![a-z])|hdr10|perceptual quanti"),
+# ---------------------------------------------------------------------- the profile list
+# Every profile ClipSort knows, in ONE list. To add a new one, add a line here (and, if the
+# camera's brand should guess it for untagged clips, a line in BRAND_LOG below). Nothing else.
+#
+#   (name shown in the app, group in the pickers, regex that finds it in metadata text or None)
+#
+# The regexes are case-insensitive and tried top to bottom, so a SPECIFIC name must come before
+# the GENERAL one it starts with ("D-Log 2" before "D-Log", "Apple Log 2" before "Apple Log").
+# _L   = must not be glued to a word before it (so "analog" isn't "N-Log").
+# _END = must not run on into a letter or digit ("D-Logger"), and must not be followed by a
+#        version number we don't know ("D-Log 20", "Apple Log 3"): those fall through to
+#        "Log (other)" rather than being filed under the wrong curve. A number that's part of
+#        a word, like "2160p" or "24fps", isn't a version, so "D-Log 2160p" is still D-Log.
+_L = r"(?<![a-z0-9])"
+_END = r"(?![a-z0-9])(?![-_ ]\d+(?![a-z0-9]))"
+_V2 = r"[-_ ]?2(?![a-z0-9])"   # "2", " 2", "-2" or "_2" as a version number, but not "20" or "2160p"
+
+PROFILES: list[tuple[str, str, str | None]] = [
+    ("V-Log", "Log", _L + r"v[-_ ]log" + _END),
+    ("V-Log L", "Log", _L + r"v[-_ ]log[-_ ]?l(?![a-z])"),
+    ("S-Log3", "Log", _L + r"s[-_ ]?log ?3"),
+    ("S-Log2", "Log", _L + r"s[-_ ]?log ?2"),
+    ("C-Log3", "Log", _L + r"c(?:anon)?[-_ ]?log ?3"),
+    ("C-Log2", "Log", _L + r"c(?:anon)?[-_ ]?log ?2"),
+    ("C-Log", "Log", _L + r"(?:canon[-_ ]?log|c-log)" + _END),
+    ("F-Log2", "Log", _L + r"f[-_ ]?log ?2(?![-_ ]?c(?![a-z]))"),
+    ("F-Log2 C", "Log", _L + r"f[-_ ]?log ?2[-_ ]?c(?![a-z])"),
+    ("F-Log", "Log", _L + r"f[-_ ]?log" + _END),
+    ("N-Log", "Log", _L + r"n[-_ ]?log" + _END),
+    # DJI. "D-Log 2" (with D-Gamut 2) is new on the Osmo Pocket 4P.
+    ("D-Log 2", "Log", _L + r"d[-_ ]?log" + _V2),
+    ("D-Log M", "Log", _L + r"d[-_ ]?log[-_ ]?m(?![a-z])"),
+    ("D-Log", "Log", _L + r"d[-_ ]?log" + _END),
+    # Apple. Besides the names, Apple's own identifiers (from the macOS 26 SDK, CoreVideo's
+    # kCVImageBufferLogTransferFunction_AppleLog / _AppleLog2) are matched:
+    #   Apple Log   = "com.apple.rec2020.apple-log"
+    #   Apple Log 2 = "com.apple.apple-wide-gamut.apple-log"   (note: no "2" in it)
+    ("Apple Log 2", "Log", _L + r"(?:apple[-_ ]?log" + _V2 + r"|apple-wide-gamut\.apple-log)"),
+    ("Apple Log", "Log", _L + r"(?:rec2020\.)?apple[-_ ]?log" + _END),
+    ("GP-Log", "Log", None),           # GoPro just says "Log": see find_named()
+    ("I-Log", "Log", _L + r"i[-_ ]?log" + _END),
+    ("L-Log", "Log", _L + r"l[-_ ]?log" + _END),
+    ("LogC4", "Log", _L + r"log[-_ ]?c ?4"),
+    ("LogC3", "Log", _L + r"log[-_ ]?c(?: ?3)?(?![a-z0-9])"),
+    ("Log3G10", "Log", r"log3g10"),
+    ("ZLog2", "Log", _L + r"z[-_ ]?log ?2?"),
+    ("BMD Film", "Log", r"blackmagic design film|bmd[-_ ]?film|film gen ?5"),
+    ("Samsung Log", "Log", r"samsung[-_ ]?log"),
+    ("Log (other)", "Log", None),      # a log curve ClipSort doesn't know by name
+    ("HLG", "HDR", _L + r"(?:hlg|hybrid[-_ ]log|arib[-_ ]std[-_ ]b67)"),
+    ("HDR (PQ)", "HDR", r"st ?2084|smpte ?2084|(?<![a-z])pq(?![a-z])|hdr10|perceptual quanti"),
+    ("Rec.709", "Standard", None),
 ]
+
+# The order the regexes are tried in. The UI order above keeps families together; for matching,
+# the patterns that end in a letter or number ("V-Log L", "F-Log2 C") must be tried before the
+# shorter names they start with, so those two are moved up front.
+_MATCH_FIRST = ("V-Log L", "F-Log2 C")
+PATTERNS: list[tuple[str, str]] = (
+    [(n, rx) for n, _g, rx in PROFILES if rx and n in _MATCH_FIRST]
+    + [(n, rx) for n, _g, rx in PROFILES if rx and n not in _MATCH_FIRST]
+)
 _COMPILED = [(name, re.compile(rx, re.I)) for name, rx in PATTERNS]
 
-# Every profile ClipSort knows, grouped for the UI pickers.
-GROUPS = {
-    "Log": ["V-Log", "V-Log L", "S-Log3", "S-Log2", "C-Log3", "C-Log2", "C-Log", "F-Log2", "F-Log2 C", "F-Log",
-            "N-Log", "D-Log M", "D-Log", "Apple Log", "GP-Log", "I-Log", "L-Log", "LogC4", "LogC3", "Log3G10",
-            "ZLog2", "BMD Film", "Samsung Log", "Log (other)"],
-    "HDR": ["HLG", "HDR (PQ)"],
-    "Standard": ["Rec.709"],
-}
+# The same profiles grouped for the UI pickers (inspector, the selection bar's menu, the filter).
+GROUPS: dict[str, list[str]] = {}
+for _name, _group, _rx in PROFILES:
+    GROUPS.setdefault(_group, []).append(_name)
+KNOWN = {name for name, _g, _rx in PROFILES}
+
+# Something that is clearly a log curve but not one we know by name, e.g. "Something-Log 3",
+# "X-Log", "Apple Log 3", "D-Log 20". Only used for 10-bit clips (8-bit clips aren't log).
+_UNKNOWN_LOG = re.compile(_L + r"[a-z]{1,12}(?:-log(?![a-z])|[-_ ]log[-_ ]?\d+(?![a-z0-9]))", re.I)
+
+
+def clean_profile_name(name: str) -> str | None:
+    """Tidy a profile name someone typed (for "Other…" in the profile pickers). Returns None if
+    nothing usable is left.
+
+    The name ends up in folder names (which go through organiser.safe_name() as well), in the
+    CSVs and in Resolve keywords, so: no control characters, none of / \\ : * ? " < > | , ;
+    (a comma would split a Resolve keyword in two), no leading = + - @ (a spreadsheet would treat
+    the cell as a formula), single spaces, and at most 40 characters.
+    """
+    if not isinstance(name, str):
+        return None
+    name = re.sub(r"[\x00-\x1f\x7f/\\:*?\"<>|,;]", " ", name)
+    name = re.sub(r"\s+", " ", name).strip().lstrip("=+-@ \t").strip()
+    name = name[:40].strip()
+    return name or None
+
 
 # The log curve each brand records by default, used only when a 10-bit clip is untagged.
 BRAND_LOG = [
@@ -187,11 +240,30 @@ def brand_log(brand: str) -> str:
     return "Log (other)"
 
 
+def apple_log2_by_tags(brand: str, transfer: str, primaries: str, matrix: str) -> bool:
+    """Apple Log 2 by its colour tags alone.
+
+    Apple's CoreVideo header (macOS 26 SDK, kCVImageBufferLogTransferFunction_AppleLog2) says
+    Apple Log 2 is written with the colour primaries and transfer function "undefined or absent"
+    and the matrix set to BT.2020, because Apple Wide Gamut has no standard code. A normal iPhone
+    video always tags its primaries and transfer, so on an Apple clip that exact combination
+    points to Apple Log 2.
+    Not yet checked against a real iPhone 17 Pro clip: see CLAUDE.md, open items.
+    """
+    b = brand.lower()
+    if not ("apple" in b or "iphone" in b):
+        return False
+    unset = ("", "unspecified", "undefined", "unknown", "2")
+    return (transfer or "").strip().lower() in unset and (primaries or "").strip().lower() in unset \
+        and "2020" in (matrix or "")
+
+
 def detect(*, brand: str, bit_depth: int | None, transfer: str, primaries: str, text: str,
-           sidecar: str = "", tags: dict | None = None) -> tuple[str, str]:
+           sidecar: str = "", tags: dict | None = None, matrix: str = "") -> tuple[str, str]:
     """Return (profile, source) where source is 'metadata' | 'sidecar' | 'colour tags' | 'guess'.
 
     `tags` is the full ExifTool tag dict, used to read camera-specific fields directly.
+    `matrix` is MediaInfo's matrix coefficients (e.g. "BT.2020 non-constant").
     """
     if is_panasonic(brand):
         named = lumix_tagged(tags)
@@ -205,16 +277,67 @@ def detect(*, brand: str, bit_depth: int | None, transfer: str, primaries: str, 
     if named:
         return named, "sidecar"
 
+    ten_bit = (bit_depth or 8) >= 10
+    if ten_bit and apple_log2_by_tags(brand, transfer, primaries, matrix):
+        return "Apple Log 2", "colour tags"
+
     t = (transfer or "").lower()
     if "hlg" in t or "b67" in t:
         return "HLG", "colour tags"
     if "2084" in t or t.strip() == "pq":
         return "HDR (PQ)", "colour tags"
+
+    # A log curve we don't know by name ("Something-Log 3"): say so rather than pick a family.
+    if ten_bit:
+        if _UNKNOWN_LOG.search(text or ""):
+            return "Log (other)", "metadata"
+        if _UNKNOWN_LOG.search(sidecar or ""):
+            return "Log (other)", "sidecar"
+
     tagged_sdr = any(x in t for x in ("709", "601", "srgb", "bt.1886", "2020-10", "2020-12"))
-    if tagged_sdr and is_panasonic(brand) and (bit_depth or 8) >= 10:
+    if tagged_sdr and is_panasonic(brand) and ten_bit:
         # LUMIX writes "BT.709" into V-Log clips too, so for 10-bit LUMIX footage
         # with no maker note the tag tells us nothing. Guess, and say so.
         tagged_sdr = False
-    if (bit_depth or 8) >= 10 and not tagged_sdr:
+    if ten_bit and not tagged_sdr:
         return brand_log(brand), "guess"
     return "Rec.709", "colour tags" if tagged_sdr else "guess"
+
+
+# ---------------------------------------------------------------------- re-checking cached clips
+# Bump this whenever the rules above change (new patterns, new tag rules, new brand guesses).
+# On the next scan, cached clips whose "profile_rules" differ are re-checked from their saved
+# "profile_evidence" in a few milliseconds, without touching the file. Clips scanned before the
+# evidence was saved (rules version 1) have their metadata re-read once instead (ExifTool and
+# MediaInfo only: speech, thumbnails and content tags are kept).
+#   1 = before D-Log 2 / Apple Log 2 (Nov 2026)
+#   2 = D-Log 2, Apple Log 2, Apple's log identifiers, unknown logs as "Log (other)"
+RULES_VERSION = 2
+
+# Lines worth keeping as evidence: anything that might name a curve, gamut, style or HDR format.
+_EVIDENCE_LINE = re.compile(r"log|gamma|gamut|colou?r|hdr|profile|style|709|2020|2084|hlg|b67|pq|film|flat", re.I)
+_EVIDENCE_TAGS = ("PhotoStyle", "HybridLogGamma")  # LUMIX maker-note fields lumix_tagged() reads
+
+
+def _keep_lines(text: str, limit: int = 4000) -> str:
+    lines = [ln.strip() for ln in (text or "").splitlines() if _EVIDENCE_LINE.search(ln)]
+    return "\n".join(dict.fromkeys(ln for ln in lines if ln))[:limit]  # no repeats, at most 4 KB
+
+
+def make_evidence(*, brand: str, bit_depth: int | None, transfer: str, primaries: str, matrix: str,
+                  text: str, sidecar: str, tags: dict | None) -> dict:
+    """The facts detect() needs, trimmed to the parts that can matter (a few hundred bytes)."""
+    small_tags = {k: tags[k] for k in _EVIDENCE_TAGS if tags and k in tags}
+    for key, value in (tags or {}).items():  # LUMIX clip XML: keep only its CaptureGamma line
+        if "MetadataXml" in key and isinstance(value, str):
+            m = re.search(r"<CaptureGamma>[^<]*</CaptureGamma>", value)
+            if m:
+                small_tags["MetadataXml"] = m.group(0)
+    return {"brand": brand, "bit_depth": bit_depth, "transfer": transfer or "", "primaries": primaries or "",
+            "matrix": matrix or "", "text": _keep_lines(text), "sidecar": _keep_lines(sidecar), "tags": small_tags}
+
+
+def detect_from_evidence(ev: dict) -> tuple[str, str]:
+    return detect(brand=ev.get("brand", ""), bit_depth=ev.get("bit_depth"), transfer=ev.get("transfer", ""),
+                  primaries=ev.get("primaries", ""), matrix=ev.get("matrix", ""), text=ev.get("text", ""),
+                  sidecar=ev.get("sidecar", ""), tags=ev.get("tags") or None)

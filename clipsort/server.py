@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlparse
 from . import __version__, organiser, presets, preview
 from .paths import app_support_dir, resource_path, thumbs_dir
 from .scanner import Scanner
-from .logprofiles import GROUPS as PROFILE_GROUPS
+from .logprofiles import GROUPS as PROFILE_GROUPS, KNOWN as PROFILE_KNOWN, clean_profile_name
 from .tools import exiftool_info
 from . import autotag, scenes
 
@@ -54,6 +54,7 @@ DEFAULT_SETTINGS = {
     "seq_scope": "folder",           # {seq} restarts in each folder, or "job" for one run of numbers
     "recent_clients": [],
     "recent_projects": [],
+    "custom_profiles": [],           # colour profile names typed with "Other…" (newest first)
     # Organise presets (presets.py). The presets themselves live in presets.json.
     "job_fields": ["client", "project", "job_ref"],  # which job fields the Organise screen shows
     "remember_destination": False,   # on: saving a preset also saves the destination
@@ -112,7 +113,7 @@ class Api:
             "settings": self.settings,
             "levels": organiser.LEVELS,
             "exiftool": exiftool_info(),
-            "profiles": PROFILE_GROUPS,
+            "profiles": self.profile_groups(),
             "has_results": bool(self.scanner.clips),
             "source": self.scanner.source,
             "platform": sys.platform,
@@ -410,9 +411,31 @@ class Api:
                  for c in self.scanner.clips]
         return {"clips": clips, "sessions": self.scanner.sessions, "source": self.scanner.source}
 
+    def profile_groups(self) -> dict:
+        """The profile pickers' lists: ClipSort's own, plus any names you've typed yourself."""
+        groups = dict(PROFILE_GROUPS)
+        if self.settings.get("custom_profiles"):
+            groups["Yours"] = list(self.settings["custom_profiles"])
+        return groups
+
     def update_clips(self, ids: list, changes: dict):
+        """Apply edits from Review. A colour profile that isn't one of ClipSort's own (typed with
+        "Other…") is tidied with clean_profile_name() and remembered for the pickers. Returns the
+        profile lists so the page can refresh them."""
+        changes = dict(changes)
+        name = changes.get("profile_override")
+        if name and name not in PROFILE_KNOWN:
+            name = clean_profile_name(name)
+            if not name:
+                changes.pop("profile_override")
+            else:
+                changes["profile_override"] = name
+                if name not in PROFILE_KNOWN:
+                    mine = [n for n in self.settings.get("custom_profiles", []) if n.lower() != name.lower()]
+                    self.settings["custom_profiles"] = ([name] + mine)[:12]
+                    save_settings(self.settings)
         self.scanner.update_clips(ids, changes)
-        return True
+        return {"profiles": self.profile_groups(), "profile_override": changes.get("profile_override")}
 
     def update_session(self, id: str, name: str | None = None, location: str | None = None):
         self.scanner.update_session(id, name, location)

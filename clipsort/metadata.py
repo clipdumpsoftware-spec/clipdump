@@ -271,10 +271,12 @@ def exiftool_batch(paths: list[Path], progress=None) -> dict[str, dict]:
             return out
 
     # Second pass, videos only: every readable tag in human-readable form. Maker notes are
-    # where cameras hide things like "Gamma: S-Log3" or "Color Mode: D-Log M".
+    # where cameras hide things like "Gamma: S-Log3" or "Color Mode: D-Log M". "-u" adds tags
+    # ExifTool has no name for: that's where an iPhone's Apple Log identifier shows up
+    # ("Unknown_logs = com.apple.rec2020.apple-log", seen on real iPhone 16 Pro Max clips).
     for i in range(0, len(videos), 40):
         chunk = [str(p) for p in videos[i : i + 40]]
-        code, text = run(cmd + ["-j", "-a", "-q", "-q", "-api", "LargeFileSupport=1", *chunk], timeout=600)
+        code, text = run(cmd + ["-j", "-a", "-u", "-q", "-q", "-api", "LargeFileSupport=1", *chunk], timeout=600)
         try:
             for item in json.loads(text or "[]"):
                 key = os.path.normpath(item.get("SourceFile", ""))
@@ -287,6 +289,23 @@ def exiftool_batch(paths: list[Path], progress=None) -> dict[str, dict]:
 
 
 # ----------------------------------------------------------------------------- main probe
+
+_SKIP_MEDIAINFO_KEYS = ("name", "path", "folder", "file", "title", "album", "track_name")
+
+
+def log_like_values(track: dict) -> list[str]:
+    """MediaInfo values that might name a log curve or gamut, wherever MediaInfo puts them
+    (Apple, for example, may write "com.apple.apple-wide-gamut.apple-log" for Apple Log 2).
+    File names and paths are skipped, so a folder called "Vlogs" can't trigger a match."""
+    out = []
+    for key, value in track.items():
+        if any(s in key for s in _SKIP_MEDIAINFO_KEYS) or not isinstance(value, str) or len(value) > 400:
+            continue
+        low = value.lower()
+        if "log" in low or "gamut" in low:
+            out.append(value)
+    return out
+
 
 def probe(path: Path, exif: dict | None = None) -> dict:
     """Return a flat dict of the technical facts ClipSort needs about one file."""
@@ -304,7 +323,7 @@ def probe(path: Path, exif: dict | None = None) -> dict:
         "media_type": media_type_for(path),
         "duration": None, "width": None, "height": None, "rotation": 0,
         "fps": None, "codec": None, "bit_depth": None, "chroma": None,
-        "transfer": "", "primaries": "", "has_audio": False, "audio_channels": 0,
+        "transfer": "", "primaries": "", "matrix": "", "has_audio": False, "audio_channels": 0,
         "make": "", "model": "", "gps": None, "embedded_date": None, "apple_date": None,
     }
     try:
@@ -317,6 +336,8 @@ def probe(path: Path, exif: dict | None = None) -> dict:
         for t in mi.tracks:
             d = t.to_data()
             tt = t.track_type
+            if tt in ("General", "Video"):
+                extra_strings += log_like_values(d)
             if tt == "General":
                 info["duration"] = _f(d.get("duration"))
                 info["make"] = d.get("comapplequicktimemake") or d.get("make") or ""
@@ -342,10 +363,12 @@ def probe(path: Path, exif: dict | None = None) -> dict:
                 info["rotation"] = _f(d.get("rotation"), 0)
                 info["fps"] = _f(d.get("frame_rate")) or _f(d.get("original_frame_rate"))
                 info["codec"] = d.get("format") or d.get("commercial_name")
+                info["codec_profile"] = d.get("format_profile") or ""
                 info["bit_depth"] = int(_f(d.get("bit_depth"), 0)) or None
                 info["chroma"] = d.get("chroma_subsampling")
                 info["transfer"] = d.get("transfer_characteristics") or ""
                 info["primaries"] = d.get("color_primaries") or ""
+                info["matrix"] = d.get("matrix_coefficients") or ""
                 if info["duration"] is None:
                     info["duration"] = _f(d.get("duration"))
                 for key in ("hdr_format", "hdr_format_compatibility", "transfer_characteristics_original",
@@ -390,6 +413,11 @@ def probe(path: Path, exif: dict | None = None) -> dict:
         )
         info["apple_date"] = info["apple_date"] or exif.get("CreationDate")
 
+    # MediaInfo leaves out the bit depth for ProRes (seen on iPhone Apple Log clips). The format
+    # fixes it: ProRes 4444 and 4444 XQ are 12-bit, every other ProRes flavour is 10-bit.
+    if info["bit_depth"] is None and "prores" in str(info["codec"] or "").lower():
+        info["bit_depth"] = 12 if "4444" in str(info.get("codec_profile") or "") else 10
+
     # Duration from MediaInfo is in ms
     if info["duration"] is not None:
         info["duration"] = round(info["duration"] / 1000.0, 2)
@@ -409,15 +437,21 @@ def probe(path: Path, exif: dict | None = None) -> dict:
         info["orientation"] = orientation_for(info["width"], info["height"], info["rotation"])
         info["resolution"] = resolution_label(info["width"], info["height"])
         info["fps_label"] = fps_label(info["fps"])
-        info["profile"], info["profile_source"] = logprofiles.detect(
+        # Everything the profile check looks at, kept (trimmed) in the analysis cache, so a
+        # future change to the rules in logprofiles.py can re-check clips without re-reading them.
+        evidence = logprofiles.make_evidence(
             brand=f"{info['make']} {info['model']} {info['camera']}",
             bit_depth=info["bit_depth"],
             transfer=info["transfer"],
             primaries=info["primaries"],
+            matrix=info["matrix"],
             text=logprofiles.metadata_text(exif.get("_full"), extra_strings),
             sidecar=sidecar,
             tags=exif.get("_full"),
         )
+        info["profile"], info["profile_source"] = logprofiles.detect_from_evidence(evidence)
+        info["profile_evidence"] = evidence
+        info["profile_rules"] = logprofiles.RULES_VERSION
     elif mt == "photo":
         info["orientation"] = orientation_for(info["width"], info["height"], info["rotation"])
         info["resolution"] = photo_resolution_label(info["width"], info["height"])

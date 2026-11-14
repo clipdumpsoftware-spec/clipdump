@@ -13,10 +13,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
-from . import autotag, geocode, metadata, preview, scenes, speech, thumbs
+from . import autotag, geocode, logprofiles, metadata, preview, scenes, speech, thumbs
 from .paths import app_support_dir, thumbs_dir
 
 CACHE_VERSION = 7  # bumped: scene tagging adds each clip's image embedding ("scene")
+# Colour-profile rule changes do NOT bump this (that would redo speech, thumbnails and tags for
+# every clip). They bump logprofiles.RULES_VERSION instead: see _recheck_profile().
 _CACHE_FILE = app_support_dir() / "analysis_cache.json"
 SKIP_DIRS = {".Trashes", ".Spotlight-V100", ".fseventsd", ".TemporaryItems", ".clipsort", "$RECYCLE.BIN",
              "System Volume Information", "CACHE", "Proxy", "Proxies", "Optimized Media", "CacheClip"}
@@ -122,6 +124,17 @@ def _needs_tags(entry: dict, scene_ready: bool) -> bool:
     people_outdated = (entry.get("autotag") or {}).get("version") != autotag.ANALYSIS_VERSION
     scene_missing = scene_ready and (entry.get("scene") or {}).get("model") != scenes.MODEL_ID
     return people_outdated or scene_missing
+
+
+def _recheck_profile(entry: dict) -> bool:
+    """Re-run the colour-profile rules on a cached clip from its saved evidence (no file access).
+    Returns False when the clip has no saved evidence, so its metadata has to be read again."""
+    evidence = entry.get("profile_evidence")
+    if not evidence:
+        return False
+    entry["profile"], entry["profile_source"] = logprofiles.detect_from_evidence(evidence)
+    entry["profile_rules"] = logprofiles.RULES_VERSION
+    return True
 
 
 def _load_cache() -> dict:
@@ -272,6 +285,7 @@ class Scanner:
         # 2. Which files need work? Anything in the analysis cache is skipped.
         cache = _load_cache()
         todo: list[Path] = []
+        reread: list[Path] = []  # cached clips whose colour profile needs re-checking from the file
         results: dict[str, dict] = {}
         sizes: dict[Path, int] = {}
         strips_needed = tags_needed = 0
@@ -286,13 +300,16 @@ class Scanner:
                 results[key] = cache[key]
                 if tagging and is_video and _needs_tags(cache[key], scene_ready):
                     tags_needed += 1
+                if is_video and cache[key].get("profile_rules") != logprofiles.RULES_VERSION:
+                    if not _recheck_profile(cache[key]):
+                        reread.append(p)  # scanned before evidence was saved: read its metadata again
             else:
                 todo.append(p)
                 sizes[p] = st.st_size
                 tags_needed += tagging and is_video
         videos_todo = sum(metadata.media_type_for(p) == "video" for p in todo)
         # How many files each step will actually have to work on (cached ones need nothing).
-        planned = {"Reading metadata": len(todo) + videos_todo, "Analysing clips": len(todo),
+        planned = {"Reading metadata": len(todo) + videos_todo + 2 * len(reread), "Analysing clips": len(todo),
                    "Building filmstrips": strips_needed, "Suggesting content tags": tags_needed}
         self._work = planned  # kept for tests: how much work each step was expected to have
         if not any(planned.values()):
@@ -311,9 +328,21 @@ class Scanner:
             self._set(done=done, total=total)
             return not self._cancel
 
-        exif = metadata.exiftool_batch(todo, metadata_progress) if todo else {}
+        exif = metadata.exiftool_batch(todo + reread, metadata_progress) if todo or reread else {}
         if self._cancelled():
             return
+        # Clips already analysed but scanned with older colour-profile rules: only their profile
+        # is worked out again. Speech, thumbnails and content tags are kept as they are.
+        for p in reread:
+            try:
+                fresh = metadata.probe(p, exif.get(os.path.normpath(str(p))))
+            except Exception:
+                continue  # unreadable now: keep what we had, and try again next scan
+            entry = results[thumbs.thumb_key(str(p), fresh["size"], fresh["mtime"])]
+            for k in ("matrix", "profile", "profile_source", "profile_evidence", "profile_rules"):
+                entry[k] = fresh.get(k)
+        if reread:
+            _save_cache(cache)
         done = len(results)
         # The ring counts every file (cached ones are already done); the estimate counts new work.
         step("Analysing clips", len(files), done=done)

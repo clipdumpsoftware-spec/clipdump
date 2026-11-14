@@ -703,9 +703,29 @@ $("#grid").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.targe
 async function updateClips(ids, changes) {
   ids = ids.filter((id) => S.byId.has(id));
   if (!ids.length) return;
-  await api("update_clips", { ids, changes });
+  const r = await api("update_clips", { ids, changes });
+  if (r && typeof r === "object") {
+    // A typed colour profile comes back tidied (see clean_profile_name), and joins the "Yours" list
+    if ("profile_override" in changes) changes = { ...changes, profile_override: r.profile_override ?? null };
+    if (r.profiles) { PROFILE_GROUPS = r.profiles; renderProfileMenu(); }
+  }
   ids.forEach((id) => Object.assign(S.byId.get(id), changes));
   refreshCards(ids);
+}
+
+// "Other…" in a profile picker: type the name of a profile ClipSort doesn't list (a new camera's
+// log, say). It's saved like any other choice and offered under "Yours" from then on.
+function askCustomProfile(ids) {
+  const n = ids.length;
+  return promptModal("Other colour profile", `Type the profile name your camera uses, for example <i>H-Log 2</i>. It's used in folder names and the CSVs; characters a folder name can't hold, like / and :, are left out.`,
+    "", n > 1 ? `Set ${plural(n, "clip")}` : "Set profile", async (value) => {
+      if (!value.trim()) return "Type a name, or press Cancel.";
+      const apply = () => updateClips(ids, { profile_override: value });
+      try { n < 2 ? await apply() : await undoable(ids, "profile_override", `Set ${plural(n, "clip")} to ${value.trim()}`, apply); }
+      catch (e) { return e.message; }
+      if (S.inspected) renderInspector();  // the inspector's picker now shows the new name
+      return null;
+    }, { placeholder: "e.g. H-Log 2", maxlength: 40 });
 }
 // Changes to 2 or more clips at once show a toast with Undo. Undo puts `field` back to exactly what
 // each clip had before, so a clip that was following the auto-detected value goes back to following it.
@@ -794,7 +814,7 @@ function runBulk(a) {
 function renderProfileMenu() {
   $("#menu-profile").innerHTML = Object.entries(PROFILE_GROUPS).map(([g, list]) =>
     `<div class="menu-h">${esc(g)}</div>` + list.map((p) => `<button role="menuitem" data-p="${esc(p)}">${esc(p)}</button>`).join("")).join("")
-    + `<div class="menu-sep"></div><button role="menuitem" data-p="">Reset to auto-detected</button>`;
+    + `<div class="menu-sep"></div><button role="menuitem" data-pother="1">Other…</button><button role="menuitem" data-p="">Reset to auto-detected</button>`;
 }
 
 // One row per shoot: its name, how many video clips it has, and A / B buttons.
@@ -861,6 +881,11 @@ $("#selbar").addEventListener("click", (e) => {
     if (real.dataset.menu) return openSelMenu($("#" + real.dataset.menu), $("#btn-sel-more"));
     closeSelMenu();
     return runBulk(real.dataset.bulk);
+  }
+  if (b.dataset.pother) {  // Colour profile menu › Other…
+    const ids = [...S.selected].filter((id) => S.byId.get(id).media_type === "video");
+    closeSelMenu(true);
+    return askCustomProfile(ids);
   }
   if (b.dataset.p != null) {  // Colour profile menu
     const ids = [...S.selected].filter((id) => S.byId.get(id).media_type === "video");
@@ -957,7 +982,8 @@ function renderInspector() {
     <div class="ins-sec"><h4>Colour profile</h4>
       <select class="select" id="ins-profile"><option value="">Auto (${esc(c.profile)})</option>
         ${Object.entries(PROFILE_GROUPS).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((p) =>
-          `<option value="${esc(p)}" ${c.profile_override === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</optgroup>`).join("")}</select>
+          `<option value="${esc(p)}" ${c.profile_override === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</optgroup>`).join("")}
+        <option value="__other__">Other…</option></select>
       <div class="note">${c.profile_override ? "Set by you" : esc(PROFILE_SOURCE[c.profile_source] || "")}</div></div>` : ""}
     ${c.media_type === "video" && autotagOn() ? inspectorContent(c) : ""}
     <div class="ins-sec"><h4>Details</h4><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>
@@ -970,7 +996,11 @@ function renderInspector() {
   renderPlayerInfo();
   $("#ins-open").addEventListener("click", () => openExternally(c.id));
   $("#ins-roll")?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setRoll([c.id], b.dataset.roll); });
-  $("#ins-profile")?.addEventListener("change", (e) => updateClips([c.id], { profile_override: e.target.value || null }));
+  $("#ins-profile")?.addEventListener("change", (e) => {
+    if (e.target.value !== "__other__") return updateClips([c.id], { profile_override: e.target.value || null });
+    e.target.value = c.profile_override || "";  // put the picker back until a name is typed
+    askCustomProfile([c.id]);
+  });
   $("#ins-content")?.addEventListener("change", (e) => setContent([c.id], e.target.value === "auto" ? null : e.target.value));
   $("#ins-reveal").addEventListener("click", () => api("reveal", { path: c.path }));
   $("#ins-exclude").addEventListener("click", () => updateClips([c.id], { excluded: !c.excluded }));
@@ -1072,7 +1102,8 @@ const SHUTTLE_SPEEDS = [1, 2, 4, 8];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mediaUrl = (id, proxy) => `/media/${id}?t=${encodeURIComponent(TOKEN)}${proxy ? "&proxy=1" : ""}`;
 // Log footage looks flat and grey. The player shows it as it is (no colour transform), and says so.
-const isLog = (c) => c.media_type === "video" && (PROFILE_GROUPS.Log || []).includes(profile(c));
+// A name you typed yourself counts as log when it says so ("H-Log 2").
+const isLog = (c) => c.media_type === "video" && ((PROFILE_GROUPS.Log || []).includes(profile(c)) || (!!c.profile_override && /log/i.test(c.profile_override)));
 const playable = (c) => c && (c.media_type === "video" || c.media_type === "audio");
 
 function timecode(seconds, fps) {
@@ -2018,11 +2049,12 @@ $("#btn-preset-update").addEventListener("click", () => presetAction("update"));
 $("#btn-preset-save").addEventListener("click", () => presetAction("save"));
 
 // Ask for a name in a small dialog. submit(name) returns an error message to show, or nothing when done.
-function promptModal(title, text, value, okLabel, submit) {
+// opts (optional): { placeholder, maxlength } for uses other than naming a preset
+function promptModal(title, text, value, okLabel, submit, opts = {}) {
   return new Promise((resolve) => {
     $("#modal-body").innerHTML = `<h3>${esc(title)}</h3>${text ? `<p>${text}</p>` : ""}
       <div class="field"><label for="modal-input">Name</label>
-        <input id="modal-input" class="input" maxlength="${S.presets.max_name}" spellcheck="false" autocomplete="off" placeholder="e.g. Wedding films"></div>
+        <input id="modal-input" class="input" maxlength="${opts.maxlength || S.presets.max_name}" spellcheck="false" autocomplete="off" placeholder="${esc(opts.placeholder || "e.g. Wedding films")}"></div>
       <p class="modal-err is-err hidden" id="modal-err" role="alert"></p>
       <div class="modal-actions"><button class="btn ghost" data-r="0">Cancel</button><button class="btn primary" data-r="1">${esc(okLabel)}</button></div>`;
     const input = $("#modal-input");
