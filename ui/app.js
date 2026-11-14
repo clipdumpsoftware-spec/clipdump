@@ -218,7 +218,7 @@ function show(view) {
   $$(".rail-link").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   if (view === "organise") renderOrganise();
   if (view === "settings") renderSettings();
-  if (view === "review") maybeShowPreviewHint();
+  if (view === "review") { renderContinue(); maybeShowPreviewHint(); }  // "Skip duplicates" may have changed in Organise
 }
 function enableSteps(on) {
   $$('.step[data-view="review"], .step[data-view="organise"]').forEach((b) => (b.disabled = !on));
@@ -312,7 +312,11 @@ function pollScan() {
       if (S.clips.length) show("review");
       // Acknowledge the work: what the scan found, in one line (unless the scan sent its own message)
       if (p.message) toast(p.message);
-      else if (S.clips.length) toast(`Sorted ${plural(S.clips.length, "clip")} into ${plural(S.sessions.length, "shoot")}`);
+      else if (S.clips.length) {
+        // A rescan keeps the exclusions of clips it finds again, so say so rather than surprise anyone
+        const kept = S.clips.filter((c) => c.excluded).length;
+        toast(`Sorted ${plural(S.clips.length, "clip")} into ${plural(S.sessions.length, "shoot")}` + (kept ? `. ${kept} still excluded from before` : ""));
+      }
     } else if (p.state === "error") toast(p.message || "The scan stopped because of a problem. Try scanning again.", true);
     else if (p.state === "cancelled") toast(S.clips.length ? "Scan cancelled. The clips from your last scan are still here." : "Scan cancelled");
   };
@@ -368,8 +372,11 @@ function renderFacets() {
     const all = new Set(); S.clips.forEach((c) => facetVals(f, c).forEach((v) => all.add(v)));
     if (!all.size) return "";
     const sel = S.filters[f.key] || new Set();
+    // Flags has a quick "Excluded" chip in its heading, so excluded clips are one click away
+    const quick = f.key === "flags" && all.has("Excluded")
+      ? `<button class="qchip" data-quick="Excluded" aria-pressed="${sel.has("Excluded")}" title="Show only the excluded clips">Excluded<b>${counts.get("Excluded") || 0}</b></button>` : "";
     const vals = [...all].sort((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0) || String(a).localeCompare(String(b)));
-    return `<div class="facet"><div class="facet-h"><span>${f.label}</span>${sel.size ? `<button class="link" data-clear="${f.key}">Clear</button>` : ""}</div>
+    return `<div class="facet"><div class="facet-h"><span>${f.label}</span><span class="facet-h-r">${quick}${sel.size ? `<button class="link" data-clear="${f.key}">Clear</button>` : ""}</span></div>
       ${vals.map((v) => `<button class="fopt ${sel.has(v) ? "on" : ""}" data-f="${f.key}" data-v="${esc(v)}"><span class="box"></span>
         ${f.dot ? `<span class="dot" style="background:${f.dot(v) || "var(--muted)"}"></span>` : ""}<span class="lbl">${esc(v)}</span><span class="cnt">${counts.get(v) || 0}</span></button>`).join("")}</div>`;
   }).join("");
@@ -378,7 +385,8 @@ function renderFacets() {
 $("#facets").addEventListener("click", (e) => {
   const clr = e.target.closest("[data-clear]");
   if (clr) { delete S.filters[clr.dataset.clear]; return renderReview(); }
-  const b = e.target.closest(".fopt"); if (!b) return;
+  const q = e.target.closest("[data-quick]");  // the quick "Excluded" chip: the same filter as Flags › Excluded
+  const b = q ? { dataset: { f: "flags", v: q.dataset.quick } } : e.target.closest(".fopt"); if (!b) return;
   const set = S.filters[b.dataset.f] || (S.filters[b.dataset.f] = new Set());
   set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v);
   renderReview();
@@ -546,13 +554,19 @@ function renderSelection() {
     lastAnnounced = n;
   }
 
-  // The Continue button says when it will use the selection rather than every clip
-  // The Continue button says exactly what it will do with the selection: "Continue with 4 · exclude 16"
-  const leave = selectionForOrganise() ? continueLeavesOut().length : 0;
-  $("#btn-to-organise-label").textContent = !selectionForOrganise() ? "Continue"
-    : leave ? `Continue with ${n} · exclude ${leave}` : `Continue with ${n} selected`;
-  $("#btn-to-organise").title = !selectionForOrganise() ? "Go to Organise with every included clip"
-    : `Organise the ${plural(n, "selected clip")}.` + (leave ? ` The other ${plural(leave, "clip")} will be marked Excluded (you can undo this).` : "");
+  // Keep only selected: only offered while something is selected
+  const keep = $('#sel-row [data-bulk="keep"]');
+  keep.classList.toggle("hidden", !n);
+  const keepChange = keepOnlyChanges();
+  if (!keepChange.exclude.length && !keepChange.include.length) setBarButton(keep, false, "Only the selected clips are included already");
+  else setBarButton(keep, true, "Exclude every clip that isn't selected, so only these go to Organise (asks first)");
+  // Select all excluded: only offered while some clips are excluded
+  const exclTotal = S.clips.filter((c) => c.excluded).length;
+  const selEx = $('#sel-row [data-bulk="excluded"]');
+  selEx.classList.toggle("hidden", !exclTotal);
+  setBarButton(selEx, true, `Select the ${plural(exclTotal, "excluded clip")}, so you can include them again`);
+
+  renderContinue();
   renderTicks(vis);
   renderInspector();
   fitSelbar();
@@ -660,10 +674,60 @@ $("#sel-master").addEventListener("change", () => {
   } else selectAll();
 });
 
-// Continue only uses the selection when 2 or more clips are selected and some are left out.
-// (1 clip is usually just the one you last clicked, so it doesn't count as a choice.)
-function selectionForOrganise() {
-  return S.selected.size >= 2 && S.selected.size < S.clips.length;
+// How many clips Organise will take, counted the same way build_plan() does: every clip that isn't
+// excluded, less duplicates when "Skip duplicates" is on. The selection plays no part in it.
+function organiseCounts() {
+  const total = S.clips.length;
+  const excluded = S.clips.filter((c) => c.excluded).length;
+  const dups = S.settings.skip_duplicates ? S.clips.filter((c) => !c.excluded && c.duplicate_of).length : 0;
+  return { total, excluded, dups, going: total - excluded - dups };
+}
+
+// The Continue button says how many clips will go to Organise: "Continue with 65 of 71 clips".
+// Pressing it never changes which clips are excluded.
+function renderContinue() {
+  const { total, excluded, dups, going } = organiseCounts();
+  $("#btn-to-organise-label").textContent = !total ? "Continue"
+    : going === total ? `Continue with ${plural(total, "clip")}` : `Continue with ${going} of ${plural(total, "clip")}`;
+  const left = [excluded && `${excluded} excluded`, dups && plural(dups, "duplicate")].filter(Boolean);
+  $("#btn-to-organise").title = left.length ? `Go to Organise. Left out: ${left.join(", ")}.` : "Go to Organise with every clip";
+}
+
+// Select all excluded: selects every excluded clip in the scan, so Include brings them all back at once
+function selectExcluded() {
+  const ids = S.clips.filter((c) => c.excluded).map((c) => c.id);
+  if (!ids.length) return;
+  S.selected = new Set(ids);
+  S.anchor = ids[0];
+  inspectIfOne();
+  renderSelection();
+  const visible = new Set(visibleClips().map((c) => c.id));
+  const hidden = ids.filter((id) => !visible.has(id)).length;
+  if (hidden) toast(`Selected ${plural(ids.length, "excluded clip")}. ${hidden} of them ${noun(hidden, "is", "are")} hidden by your filters or search.`);
+}
+
+// What Keep only selected would change: the other clips that are still included get excluded,
+// and any selected clip that's excluded gets included, so only the selection goes to Organise.
+function keepOnlyChanges() {
+  const exclude = S.clips.filter((c) => !S.selected.has(c.id) && !c.excluded).map((c) => c.id);
+  const include = S.clips.filter((c) => S.selected.has(c.id) && c.excluded).map((c) => c.id);
+  return { exclude, include };
+}
+
+// Keep only selected: asks first ("Exclude the other 59 clips?"), then excludes them. The message
+// that follows has Undo, which puts back exactly the excluded state every clip had before.
+async function keepOnlySelected() {
+  const n = S.selected.size;
+  const { exclude, include } = keepOnlyChanges();
+  if (!n || (!exclude.length && !include.length)) return;
+  const title = exclude.length ? `Exclude the other ${plural(exclude.length, "clip")}?` : `Include the ${plural(include.length, "selected clip")}?`;
+  const body = `Only the ${plural(n, "selected clip")} will go to Organise.`
+    + (exclude.length && include.length ? ` ${plural(include.length, "selected clip")} that ${noun(include.length, "is", "are")} excluded now will be included.` : "")
+    + " Nothing is moved or deleted, and you can undo this.";
+  if (!(await confirmModal(title, body, exclude.length ? `Exclude ${plural(exclude.length, "clip")}` : "Include"))) return;
+  const apply = () => Promise.all([updateClips(exclude, { excluded: true }), updateClips(include, { excluded: false })]);
+  const message = `Kept ${plural(n, "selected clip")}` + (exclude.length ? `, excluded ${plural(exclude.length, "other")}` : "");
+  return undoable([...exclude, ...include], "excluded", message, apply);
 }
 
 // Every clip you can currently see becomes selected, and the ones that were selected aren't any more
@@ -854,6 +918,8 @@ function runBulk(a) {
   if (a === "A-Roll" || a === "B-Roll") return setRoll(ids, a);
   if (a === "exclude") return setExcluded(ids, true);
   if (a === "include") return setExcluded(ids, false);
+  if (a === "keep") return keepOnlySelected();
+  if (a === "excluded") return selectExcluded();
   if (a === "all") return selectAll();
   if (a === "invert") return invertSelection();
   if (a === "clear") return clearSelection();
@@ -1090,8 +1156,10 @@ document.addEventListener("keydown", (e) => {
   if (k === "escape") return clearSelection();
   if (k === "a" && ids.length) return setRoll(ids, "A-Roll");
   if (k === "b" && ids.length) return setRoll(ids, "B-Roll");
+  // Shift-X includes the whole selection (only the excluded clips in it change).
   // X excludes the whole selection together. Only when every selected clip is already excluded
   // does it include them all again, so a mixed selection never ends up half and half.
+  if (k === "x" && e.shiftKey && ids.length) return setExcluded(ids, false);
   if (k === "x" && ids.length) {
     const allExcluded = ids.every((id) => S.byId.get(id).excluded);
     return setExcluded(ids, !allExcluded);
@@ -1701,34 +1769,9 @@ $("#grid").addEventListener("mouseout", (e) => {
   if (th && !th.contains(e.relatedTarget)) th.classList.remove("skimming");
 });
 
-// The clips Continue would exclude: the unselected ones that are still included. (Clips you already
-// excluded stay as they are, so Undo puts back exactly these.) The button's label uses this count too.
-function continueLeavesOut() {
-  return S.clips.filter((c) => !S.selected.has(c.id) && !c.excluded).map((c) => c.id);
-}
-
-// Continue. With a selection, the clips you didn't select are marked Excluded (the same
-// non-destructive flag as the X key), so Organise only takes the selected ones. A toast offers Undo.
-$("#btn-to-organise").addEventListener("click", async () => {
-  if (!selectionForOrganise()) return show("organise");
-  const keep = new Set(S.selected);
-  const leaveOut = continueLeavesOut();
-  try { await updateClips(leaveOut, { excluded: true }); } catch (e) { return toast(e.message, true); }
-  // The exclusions now hold the choice, so the selection is cleared (Continue goes back to normal)
-  S.selected.clear(); renderSelection();
-  show("organise");
-  if (!leaveOut.length) return;
-  const n = leaveOut.length;
-  toast(`Excluded ${plural(n, "unselected clip")}`, false, false, {
-    label: "Undo",
-    run: async () => {
-      try { await updateClips(leaveOut, { excluded: false }); } catch (e) { return toast(e.message, true); }
-      S.selected = keep; inspectIfOne(); renderSelection();
-      if (S.view === "organise") renderOrganise();
-      toast(`Included ${plural(n, "clip")} again`);
-    },
-  });
-});
+// Continue goes to Organise with whatever is included. It never changes which clips are excluded:
+// the selection is only for bulk actions, and exclusion is what decides what gets organised.
+$("#btn-to-organise").addEventListener("click", () => show("organise"));
 
 /* ------------------------------------------------------------------ organise */
 // Client and Project come first but are skipped while their fields are empty (same list as server.py)
@@ -1781,24 +1824,19 @@ function renderOrganise() {
   schedulePreview(0);
 }
 
-// "Organising 65 of 71 clips. 6 excluded, 0 duplicates" at the top of the screen.
+// "Organising 65 of 71 clips. 6 excluded" at the top of the screen (duplicates too, when there are any).
 // Before there's a preview (no destination yet) it counts the clips itself, the same way
 // build_plan() does; once the preview arrives it uses the preview's numbers, which match the run.
 function renderOrgSummary(p = null) {
-  const total = S.clips.length;
-  let going, exc, dup, other = 0;
+  let { total, excluded: exc, dups: dup, going } = organiseCounts();
+  let other = 0;
   if (p) {
     const count = (r) => p.skipped.filter((s) => s.reason === r).length;
     going = p.count; exc = count("Excluded"); dup = count("Duplicate");
     other = p.skipped.length - exc - dup;  // e.g. "Path too long", already shown under the preview
-  } else {
-    exc = S.clips.filter((c) => c.excluded).length;
-    dup = S.settings.skip_duplicates ? S.clips.filter((c) => !c.excluded && c.duplicate_of).length : 0;
-    going = total - exc - dup;
   }
-  const parts = [`${exc} excluded`, plural(dup, "duplicate")];
-  if (other) parts.push(`${other} other`);
-  $("#org-summary").innerHTML = `<span class="org-sum">Organising <b>${going}</b> of <b>${total}</b> ${noun(total, "clip")}. ${parts.join(", ")}</span>`
+  const parts = [exc && `${exc} excluded`, dup && plural(dup, "duplicate"), other && `${other} other`].filter(Boolean);
+  $("#org-summary").innerHTML = `<span class="org-sum">Organising <b>${going}</b> of <b>${total}</b> ${noun(total, "clip")}.${parts.length ? " " + parts.join(", ") : ""}</span>`
     + (exc ? `<button class="link" id="btn-review-excluded">Review excluded</button>` : "");
 }
 

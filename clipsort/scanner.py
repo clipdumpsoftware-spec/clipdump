@@ -393,11 +393,15 @@ class Scanner:
 
         clips = sorted(results.values(), key=lambda c: (c["created"], c["name"]))
         clips = [dict(c) for c in clips]
+        # Rescanning keeps your exclusions: a clip excluded in the last scan stays excluded when it's
+        # found again. The id comes from the file's path, size and date, so it's the same file.
+        # (Only kept in memory, for as long as ClipSort is open.)
+        was_excluded = {c["id"] for c in self.clips if c.get("excluded")}
         for c in clips:
             c.setdefault("roll_override", None)
             c.setdefault("profile_override", None)
             c.setdefault("tag_override", None)
-            c["excluded"] = False
+            c["excluded"] = c["id"] in was_excluded
             c["misfire"] = c["media_type"] == "video" and (c.get("duration") or 0) < MISFIRE_SECONDS
             c["duplicate_of"] = None
 

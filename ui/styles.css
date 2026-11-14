@@ -73,8 +73,6 @@
   --on-overlay-warn: #ffcc4d;  /* thumbnail chips are always dark, so these match in both themes */
   --on-overlay-dup: #b8adff;
   --on-overlay-slow: #86bcff;
-  --excluded-scrim: rgba(14, 12, 11, .55);
-  --on-excluded: #ebe6e1;
   --knob: #ffffff;             /* the dot inside a switch */
 }
 
@@ -128,8 +126,6 @@
   --on-overlay-warn: #ffcc4d;
   --on-overlay-dup: #b8adff;
   --on-overlay-slow: #86bcff;
-  --excluded-scrim: rgba(14, 12, 11, .55);
-  --on-excluded: #ebe6e1;
   --knob: #ffffff;
 }
 
@@ -184,8 +180,6 @@
   --on-overlay-warn: #ffcc4d;
   --on-overlay-dup: #b8adff;
   --on-overlay-slow: #86bcff;
-  --excluded-scrim: rgba(14, 12, 11, .55);
-  --on-excluded: #ebe6e1;
   --knob: #ffffff;
   }
 }
@@ -524,6 +518,17 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--mono); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--muted);
 }
 .facet-h button { font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font); text-transform: none; letter-spacing: 0; }
+.facet-h-r { display: flex; align-items: center; gap: var(--s-2); }
+/* The quick "Excluded" chip in the Flags heading: one click shows only the excluded clips */
+.qchip {
+  display: inline-flex; align-items: center; gap: var(--s-1); height: var(--h-xs); padding: 0 var(--s-1);
+  border-radius: var(--r-1); border: var(--bw) solid var(--line); background: var(--panel); color: var(--text-2); cursor: pointer;
+  font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font); text-transform: none; letter-spacing: 0;
+  transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.qchip b { font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--mono); color: var(--text); }
+.qchip:hover { border-color: var(--hover-line); color: var(--text); }
+.qchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .fopt {
   display: flex; align-items: center; gap: var(--s-2); width: 100%; height: var(--h-sm); padding: 0 var(--s-3); border-radius: var(--r-1);
   background: none; border: 0; cursor: pointer; text-align: left; color: var(--text-2);
@@ -589,10 +594,18 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .card.sel { border-color: var(--accent); }
 .card.sel .card-b { background: var(--accent-soft); }
 .card.insp { border-color: var(--text); box-shadow: 0 0 0 var(--bw) var(--text); }
-.card.excluded { opacity: var(--o-disabled); }
+/* Excluded: the picture is greyed and faded with an "Excluded" chip on it, and the text steps down
+   to the quieter text colours. Only the picture fades, so the words still pass 4.5:1. */
+.card.excluded { background: var(--bg-2); }
+.card.excluded .thumb img { opacity: var(--o-disabled); filter: grayscale(1); }
+.card.excluded .card-name { color: var(--text-2); font-weight: var(--w-medium); }
+.card.excluded .cam { color: var(--muted); }
+/* On a ticked card the grey lines sit on the coral tint, where --muted falls just under 4.5:1, so they step up a shade */
+.card.sel .card-sub, .card.sel .cam { color: var(--text-2); }
 .card.excluded .thumb::after {
-  content: "Excluded"; position: absolute; inset: 0; display: grid; place-items: center;
-  background: var(--excluded-scrim); color: var(--on-excluded);
+  content: "Excluded"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; height: var(--h-xs); padding: 0 var(--s-2); border-radius: var(--r-1);
+  background: var(--overlay); color: var(--on-overlay); pointer-events: none;
   font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--mono); text-transform: uppercase; letter-spacing: var(--tracking-caps);
 }
 .thumb { position: relative; aspect-ratio: 16/10; background: var(--thumb-bg); display: grid; place-items: center; overflow: hidden; }
