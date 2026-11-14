@@ -8,12 +8,12 @@
        so it gets a bolder line.
        The colours below are only for viewing this file. The script swaps in the theme colours:
          id="ink"    becomes the theme's text colour
-         id="accent" becomes the theme's mint accent
+         id="accent" becomes the theme's coral accent
        (XML comments can't contain two hyphens in a row, so the token names aren't written here.) -->
-  <g id="ink" fill="none" stroke="#f3f6f5" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+  <g id="ink" fill="none" stroke="#f5f2ef" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
     <path d="M2.75 9.75h14.5v7.5h-14.5z"/>  <!-- the board -->
   </g>
-  <g id="accent" fill="#1ee8a8" transform="rotate(-18 2 8.75)">
+  <g id="accent" fill="#ff6a4d" transform="rotate(-18 2 8.75)">
     <path d="M2 5.75h4.25l-1.75 3h-2.5z M7.75 5.75h4l-1.75 3h-4z M13.25 5.75h4.75v3h-6.5z"/>  <!-- the striped arm, lifted -->
   </g>
 </svg>

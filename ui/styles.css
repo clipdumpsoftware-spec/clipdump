@@ -23,113 +23,113 @@
 @font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: swap; src: url("fonts/IBMPlexMono-600.woff2") format("woff2"); }
 
 /* ================================================================== 2. colour tokens */
-/* ---------- Night (default): deep navy-black with mint accent ---------- */
+/* ---------- Night (default): warm charcoal with a coral accent ---------- */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a0d10;
-  --bg-2: #0d1215;
-  --panel: #11171b;
-  --panel-2: #161e23;
-  --line: #1c262c;
-  --line-2: #29353c;
-  --hover: #1a242a;
-  --hover-line: #37454d;
-  --text: #f3f6f5;
-  --text-2: #b4c0c3;
-  --muted: #7b888d;
-  --accent: #1ee8a8;
-  --accent-2: #4cf0c0;
-  --accent-soft: rgba(30, 232, 168, .12);
-  --on-accent: #03140e;
+  --bg: #141313;
+  --bg-2: #0f0e0e;
+  --panel: #1c1a19;
+  --panel-2: #242120;
+  --line: #2a2725;
+  --line-2: #3a3633;
+  --hover: #272422;
+  --hover-line: #4b4642;
+  --text: #f5f2ef;
+  --text-2: #c6bfb9;
+  --muted: #968e88;
+  --accent: #ff6a4d;
+  --accent-2: #ff8468;
+  --accent-soft: rgba(255, 106, 77, .14);
+  --on-accent: #1a0703;
   --a-roll: #ffc24d;
   --a-soft: rgba(255, 194, 77, .14);
   --b-roll: #5cb6ff;
   --b-soft: rgba(92, 182, 255, .14);
   --still: #a78bfa;
   --still-soft: rgba(167, 139, 250, .15);
-  --audio: #f17ab5;
-  --audio-soft: rgba(241, 122, 181, .14);
+  --audio: #e17ff2;
+  --audio-soft: rgba(225, 127, 242, .14);
   --warn: #ffcc4d;
-  --danger: #ff5d6c;
-  --danger-soft: rgba(255, 93, 108, .12);
-  --ok: #1ee8a8;
-  --link: #1ee8a8;             /* mint used as text */
-  --ok-soft: rgba(30, 232, 168, .12);
-  --thumb-bg: #06090b;
-  --scrim: rgba(4, 7, 9, .7);
+  --danger: #ff5c86;
+  --danger-soft: rgba(255, 92, 134, .12);
+  --ok: #4ade80;
+  --link: #ff8a70;             /* coral used as text */
+  --ok-soft: rgba(74, 222, 128, .12);
+  --thumb-bg: #0a0909;
+  --scrim: rgba(8, 7, 7, .7);
   --shadow-pop: 0 8px 24px -8px rgba(0, 0, 0, .6);   /* the only shadow: things that float */
-  --scroll: #233037;
-  --scroll-hover: #2f3e46;
-  --toast-err: #ffc2c8;
-  --stage: #040607;
-  --stage-line: #253037;
-  --on-stage: #eef2f1;
-  --on-stage-muted: #8a979b;
-  --skim-line: #1ee8a8;
-  --content: #ff9f6e;          /* content tags (Interview, Talking head, …) */
-  --content-soft: rgba(255, 159, 110, .14);
-  --overlay: rgba(10, 11, 13, .78);   /* chips drawn on top of thumbnails */
-  --on-overlay: #f1efea;
+  --scroll: #34302d;
+  --scroll-hover: #46413d;
+  --toast-err: #ffc4d3;
+  --stage: #080707;
+  --stage-line: #2f2b29;
+  --on-stage: #f3efec;
+  --on-stage-muted: #9b938d;
+  --skim-line: #ff6a4d;
+  --content: #3fd3be;          /* content tags (Interview, Talking head, …) */
+  --content-soft: rgba(63, 211, 190, .14);
+  --overlay: rgba(14, 12, 11, .78);   /* chips drawn on top of thumbnails */
+  --on-overlay: #f4f0eb;
   --on-overlay-warn: #ffcc4d;  /* thumbnail chips are always dark, so these match in both themes */
   --on-overlay-dup: #b8adff;
   --on-overlay-slow: #86bcff;
-  --excluded-scrim: rgba(13, 14, 17, .55);
-  --on-excluded: #e8e6e1;
+  --excluded-scrim: rgba(14, 12, 11, .55);
+  --on-excluded: #ebe6e1;
   --knob: #ffffff;             /* the dot inside a switch */
 }
 
-/* ---------- Daylight: cool off-white with mint accent ---------- */
+/* ---------- Daylight: warm paper with a coral accent ---------- */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f7f6;
-  --bg-2: #e9efed;
+  --bg: #f5f3f0;
+  --bg-2: #ece8e3;
   --panel: #ffffff;
-  --panel-2: #eff4f2;
-  --line: #dbe4e1;
-  --line-2: #c8d5d0;
-  --hover: #e5ece9;
-  --hover-line: #aebdb8;
-  --text: #0b1214;
-  --text-2: #3c494d;
-  --muted: #5f6c70;            /* 4.8:1 on the sidebar, so small grey text stays readable */
-  --accent: #10c98f;
-  --accent-2: #2ad8a2;
-  --accent-soft: rgba(16, 185, 130, .12);
-  --on-accent: #03140e;
+  --panel-2: #f2eee9;
+  --line: #e3ded7;
+  --line-2: #d3ccc3;
+  --hover: #ebe6e0;
+  --hover-line: #b8afa5;
+  --text: #171311;
+  --text-2: #463e38;
+  --muted: #6a615a;            /* 4.8:1 on the sidebar, so small grey text stays readable */
+  --accent: #c9401f;
+  --accent-2: #b5381a;
+  --accent-soft: rgba(216, 74, 44, .1);
+  --on-accent: #ffffff;
   --a-roll: #8f5300;            /* 4.7:1 or better on its own tint, on every Daylight background */
   --a-soft: rgba(240, 165, 30, .17);
   --b-roll: #185fb3;
   --b-soft: rgba(40, 120, 220, .12);
   --still: #6a4fd6;
   --still-soft: rgba(110, 80, 220, .11);
-  --audio: #c23a7f;
-  --audio-soft: rgba(200, 60, 130, .1);
-  --warn: #9a6200;
-  --danger: #cc2f43;
-  --danger-soft: rgba(204, 47, 67, .09);
-  --ok: #0a9d6f;
-  --link: #077a56;             /* darker mint so text passes 4.5:1 on every Daylight background */
-  --ok-soft: rgba(16, 185, 130, .12);
-  --thumb-bg: #e1e8e5;
-  --scrim: rgba(10, 20, 22, .28);
-  --shadow-pop: 0 8px 24px -8px rgba(10, 30, 30, .2);
-  --scroll: #c6d2ce;
-  --scroll-hover: #a9b9b4;
-  --toast-err: #b0263a;
-  --stage: #0d1215;
-  --stage-line: #2a363d;
-  --on-stage: #eef2f1;
-  --on-stage-muted: #93a0a4;
-  --skim-line: #10c98f;
-  --content: #c8551f;
-  --content-soft: rgba(200, 85, 31, .12);
-  --overlay: rgba(10, 11, 13, .74);
-  --on-overlay: #f6f4ef;
+  --audio: #9b33b0;
+  --audio-soft: rgba(155, 51, 176, .1);
+  --warn: #8a5600;
+  --danger: #c21f4e;
+  --danger-soft: rgba(194, 31, 78, .09);
+  --ok: #116b33;
+  --link: #b0381b;             /* darker coral so text passes 4.5:1 on every Daylight background */
+  --ok-soft: rgba(21, 128, 61, .1);
+  --thumb-bg: #e6e1db;
+  --scrim: rgba(23, 19, 17, .28);
+  --shadow-pop: 0 8px 24px -8px rgba(40, 25, 15, .2);
+  --scroll: #d0c9c0;
+  --scroll-hover: #b4aba0;
+  --toast-err: #a8183f;
+  --stage: #100f0e;
+  --stage-line: #2f2b29;
+  --on-stage: #f3efec;
+  --on-stage-muted: #9b938d;
+  --skim-line: #e2502f;
+  --content: #096b5f;
+  --content-soft: rgba(11, 122, 108, .1);
+  --overlay: rgba(14, 12, 11, .74);
+  --on-overlay: #f6f2ed;
   --on-overlay-warn: #ffcc4d;
   --on-overlay-dup: #b8adff;
   --on-overlay-slow: #86bcff;
-  --excluded-scrim: rgba(13, 14, 17, .55);
-  --on-excluded: #e8e6e1;
+  --excluded-scrim: rgba(14, 12, 11, .55);
+  --on-excluded: #ebe6e1;
   --knob: #ffffff;
 }
 
@@ -137,55 +137,55 @@
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] {
   color-scheme: light;
-  --bg: #f4f7f6;
-  --bg-2: #e9efed;
+  --bg: #f5f3f0;
+  --bg-2: #ece8e3;
   --panel: #ffffff;
-  --panel-2: #eff4f2;
-  --line: #dbe4e1;
-  --line-2: #c8d5d0;
-  --hover: #e5ece9;
-  --hover-line: #aebdb8;
-  --text: #0b1214;
-  --text-2: #3c494d;
-  --muted: #5f6c70;
-  --accent: #10c98f;
-  --accent-2: #2ad8a2;
-  --accent-soft: rgba(16, 185, 130, .12);
-  --on-accent: #03140e;
+  --panel-2: #f2eee9;
+  --line: #e3ded7;
+  --line-2: #d3ccc3;
+  --hover: #ebe6e0;
+  --hover-line: #b8afa5;
+  --text: #171311;
+  --text-2: #463e38;
+  --muted: #6a615a;
+  --accent: #c9401f;
+  --accent-2: #b5381a;
+  --accent-soft: rgba(216, 74, 44, .1);
+  --on-accent: #ffffff;
   --a-roll: #8f5300;            /* 4.7:1 or better on its own tint, on every Daylight background */
   --a-soft: rgba(240, 165, 30, .17);
   --b-roll: #185fb3;
   --b-soft: rgba(40, 120, 220, .12);
   --still: #6a4fd6;
   --still-soft: rgba(110, 80, 220, .11);
-  --audio: #c23a7f;
-  --audio-soft: rgba(200, 60, 130, .1);
-  --warn: #9a6200;
-  --danger: #cc2f43;
-  --danger-soft: rgba(204, 47, 67, .09);
-  --ok: #0a9d6f;
-  --link: #077a56;
-  --ok-soft: rgba(16, 185, 130, .12);
-  --thumb-bg: #e1e8e5;
-  --scrim: rgba(10, 20, 22, .28);
-  --shadow-pop: 0 8px 24px -8px rgba(10, 30, 30, .2);
-  --scroll: #c6d2ce;
-  --scroll-hover: #a9b9b4;
-  --toast-err: #b0263a;
-  --stage: #0d1215;
-  --stage-line: #2a363d;
-  --on-stage: #eef2f1;
-  --on-stage-muted: #93a0a4;
-  --skim-line: #10c98f;
-  --content: #c8551f;
-  --content-soft: rgba(200, 85, 31, .12);
-  --overlay: rgba(10, 11, 13, .74);
-  --on-overlay: #f6f4ef;
+  --audio: #9b33b0;
+  --audio-soft: rgba(155, 51, 176, .1);
+  --warn: #8a5600;
+  --danger: #c21f4e;
+  --danger-soft: rgba(194, 31, 78, .09);
+  --ok: #116b33;
+  --link: #b0381b;
+  --ok-soft: rgba(21, 128, 61, .1);
+  --thumb-bg: #e6e1db;
+  --scrim: rgba(23, 19, 17, .28);
+  --shadow-pop: 0 8px 24px -8px rgba(40, 25, 15, .2);
+  --scroll: #d0c9c0;
+  --scroll-hover: #b4aba0;
+  --toast-err: #a8183f;
+  --stage: #100f0e;
+  --stage-line: #2f2b29;
+  --on-stage: #f3efec;
+  --on-stage-muted: #9b938d;
+  --skim-line: #e2502f;
+  --content: #096b5f;
+  --content-soft: rgba(11, 122, 108, .1);
+  --overlay: rgba(14, 12, 11, .74);
+  --on-overlay: #f6f2ed;
   --on-overlay-warn: #ffcc4d;
   --on-overlay-dup: #b8adff;
   --on-overlay-slow: #86bcff;
-  --excluded-scrim: rgba(13, 14, 17, .55);
-  --on-excluded: #e8e6e1;
+  --excluded-scrim: rgba(14, 12, 11, .55);
+  --on-excluded: #ebe6e1;
   --knob: #ffffff;
   }
 }
@@ -355,7 +355,7 @@ kbd {
 /* inset shadow instead of a border, so the active step doesn't shift by a pixel */
 .step.active { background: var(--panel); box-shadow: inset 0 0 0 var(--bw) var(--line); }
 .step.active .step-n { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.step.done .step-n { background: transparent; color: var(--text); border-color: var(--ok); }
+.step.done .step-n { background: transparent; color: var(--text); border-color: var(--accent); }
 .step:disabled { opacity: var(--o-disabled); cursor: default; }
 .rail-spacer { flex: 1; }
 .rail-link {
@@ -577,7 +577,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 }
 .card:hover { border-color: var(--hover-line); }
 /* Two different looks, so they can't be confused:
-   ticked (part of the selection) = a mint border, a faint mint body and a ticked box;
+   ticked (part of the selection) = a coral border, a faint coral body and a ticked box;
    inspected (shown in the panel on the right) = a thicker ring in the text colour. A card can be both. */
 .card.sel { border-color: var(--accent); }
 .card.sel .card-b { background: var(--accent-soft); }
@@ -881,7 +881,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .card-cbx:hover .box { border-color: var(--on-overlay); }
 .card-cbx input:checked + .box { background: var(--accent); border-color: var(--on-accent); }
 .card-cbx input:checked + .box::after { width: var(--s-3); height: calc(var(--s-3) / 2); }
-/* A dark band inside the focus ring keeps it visible on bright and mint-coloured frames */
+/* A dark band inside the focus ring keeps it visible on bright and coral-coloured frames */
 .card-cbx input:focus-visible + .box { box-shadow: 0 0 0 var(--ring-w) var(--overlay); }
 /* Shown on hover, on keyboard focus (focus-visible, so a box you clicked doesn't stay up), and on every card once anything is ticked */
 .card:hover .card-cbx .box, .card-cbx input:focus-visible + .box, .card.sel .card-cbx .box, #grid.ticking .card-cbx .box { opacity: 1; }
@@ -1190,7 +1190,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .vw-sound { display: flex; align-items: center; gap: var(--s-1); flex: none; }
 #vw-volume { width: var(--range-w); }
 .vw-src button { font: var(--w-medium) var(--t-xs)/1 var(--font); height: calc(var(--h-sm) - 2 * var(--bw)); padding: 0 var(--s-2); }
-.vw-src button.on { background: var(--accent-soft); color: var(--text); }   /* mint text on a mint tint is under 4.5:1, so the tint alone shows the choice */
+.vw-src button.on { background: var(--accent-soft); color: var(--text); }   /* accent text on an accent tint is under 4.5:1, so the tint alone shows the choice */
 .vw-src button:disabled { opacity: var(--o-disabled); cursor: default; }
 .viewer-keys { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-5) var(--s-3); background: var(--bg-2); color: var(--muted); font-size: var(--t-xs); line-height: var(--lh-xs); }
 .viewer-keys kbd { margin-right: var(--s-1); }
@@ -1198,7 +1198,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 
 /* Status text colours, used by app.js instead of inline styles.
    Last in the file so they win over .hint and .muted. */
-.is-ok { color: var(--link); }      /* --link is the mint that's readable as text */
+.is-ok { color: var(--ok); }        /* success is green, never the accent */
 .is-warn { color: var(--warn); }
 .is-err { color: var(--danger); }
 .is-ok .i, .is-warn .i { vertical-align: -2px; }   /* optical: sit a 14px icon on the text baseline */

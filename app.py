@@ -18,7 +18,7 @@ from clipsort.server import Api, make_server
 
 def window_background(theme: str) -> str:
     """Match the native window to the theme so it doesn't flash while loading."""
-    dark, light = "#0A0D10", "#F4F7F6"
+    dark, light = "#141313", "#F5F3F0"
     if theme == "dark":
         return dark
     if theme == "light":

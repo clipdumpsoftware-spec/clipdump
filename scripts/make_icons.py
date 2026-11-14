@@ -41,7 +41,7 @@ MARK = 640  # the mark's 20-unit grid is drawn 640px wide, centred on the tile (
 
 
 def read_master():
-    """Pull the drawing out of logo.svg: the outline ("ink") and the mint part ("accent")."""
+    """Pull the drawing out of logo.svg: the outline ("ink") and the coral part ("accent")."""
     root = ET.parse(LOGO).getroot()
     groups = {g.get("id"): g for g in root.iter(SVG_NS + "g")}
     for needed in ("ink", "accent"):

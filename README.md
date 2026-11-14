@@ -91,7 +91,7 @@ dist/ClipSort.app/Contents/MacOS/ClipSort --check
 
 ### Logo and app icon
 
-Everything is drawn from one file, **`assets/logo.svg`** (an open clapperboard with a mint arm). After changing it, run:
+Everything is drawn from one file, **`assets/logo.svg`** (an open clapperboard with a coral arm). After changing it, run:
 
 ```bash
 .venv/bin/python scripts/make_icons.py
