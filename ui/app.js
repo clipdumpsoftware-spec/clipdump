@@ -9,14 +9,24 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // icon("folder", "sm") is 14px, for use next to text; icon("x") is 18px, for an icon on its own.
 const icon = (id, size = "") => `<svg class="i ${size}"><use href="#i-${id}"/></svg>`;
 
+// What to say when the engine can't be reached at all (it crashed, or the app is closing)
+const ENGINE_GONE = "ClipSort's engine isn't responding. Quit ClipSort and open it again. Your footage hasn't been touched.";
+
 async function api(name, args = {}) {
-  const r = await fetch("/api/" + name, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-ClipSort-Token": TOKEN },
-    body: JSON.stringify(args),
-  });
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.error || "Something went wrong");
+  let r, j;
+  try {
+    r = await fetch("/api/" + name, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ClipSort-Token": TOKEN },
+      body: JSON.stringify(args),
+    });
+    j = await r.json();
+  } catch (e) {
+    throw new Error(ENGINE_GONE);  // no answer, or not one the page can read
+  }
+  if (r.status === 403) throw new Error("This window has lost its connection to ClipSort. Quit ClipSort and open it again.");
+  // The engine's errors are already in plain English (clipsort/errors.py)
+  if (!j.ok) throw new Error(j.error || "Something went wrong inside ClipSort. Try again.");
   return j.data;
 }
 
@@ -110,7 +120,8 @@ function toast(msg, err = false, warn = false, action = null) {
     t.append(b);
     if (action.label === "Undo") { toastUndo = action.run; b.title = "Undo (⌘Z)"; }
   }
-  clearTimeout(toastTimer); toastTimer = setTimeout(hide, warn || action ? 9000 : 3200);
+  // Errors and warnings stay up long enough to read; a plain "done" message goes quickly
+  clearTimeout(toastTimer); toastTimer = setTimeout(hide, err || warn || action ? 9000 : 3200);
 }
 // ⌘Z: the same as pressing Undo in the message, so it only works while that message is up.
 // Returns true when there was something to undo.
@@ -158,7 +169,9 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (e.key !== "Tab") return;
-  const items = [...layer.querySelectorAll("button, input, select, textarea")].filter((el) => !el.disabled && el.offsetParent !== null);
+  // Everything you can Tab to, including a scrollable list made focusable on purpose (the run's problems)
+  const items = [...layer.querySelectorAll("button, input, select, textarea, [tabindex]:not([tabindex='-1'])")]
+    .filter((el) => !el.disabled && el.offsetParent !== null);
   if (!items.length) return e.preventDefault();
   const first = items[0], last = items[items.length - 1], at = document.activeElement;
   if (!layer.contains(at) || (e.shiftKey && at === first) || (!e.shiftKey && at === last)) {
@@ -179,6 +192,13 @@ function confirmModal(title, body, okLabel = "Confirm", danger = false) {
     };
     showModal(() => answer(false), $("#modal-body [data-r='0']"));
   });
+}
+
+// Show a file (or folder) in the Finder. Says so if it's gone (moved, deleted, or its drive unplugged).
+async function revealPath(path, what = "That file") {
+  try {
+    if (!(await api("reveal", { path }))) toast(`${what} isn't there any more. It may have been moved or deleted, or its drive unplugged.`, true);
+  } catch (e) { toast(e.message, true); }
 }
 
 async function chooseFolder() {
@@ -217,9 +237,12 @@ $("#recents").addEventListener("click", (e) => { const b = e.target.closest(".re
 $("#btn-choose-source").addEventListener("click", async () => { const p = await chooseFolder(); if (p) startScan(p); });
 $("#btn-scan-path").addEventListener("click", () => { const p = $("#source-path").value.trim(); if (p) startScan(p); });
 $("#source-path").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-scan-path").click(); });
-$("#btn-cancel-scan").addEventListener("click", () => api("cancel_scan"));
+$("#btn-cancel-scan").addEventListener("click", () => api("cancel_scan").catch((e) => toast(e.message, true)));
 
+let scanStarting = false;  // a scan is being asked for: a second click (or Enter) doesn't ask again
 async function startScan(path) {
+  if (scanStarting) return;
+  scanStarting = true;
   try {
     const r = await api("scan", { source: path });
     if (!r.ok) return toast(r.message, true);
@@ -231,6 +254,7 @@ async function startScan(path) {
       toast("Scene tags (Landscape, Food, Water …) are skipped until you download the scene model in Settings › Auto-tagging. People tags still work.", false, true);
     }
   } catch (e) { return toast(e.message, true); }
+  finally { scanStarting = false; }
   show("import");
   $("#import-idle").classList.add("hidden");
   $("#import-scanning").classList.remove("hidden");
@@ -256,10 +280,19 @@ function scanEtaText(p) {
   return fmtLeft(p.eta);
 }
 
+// How many progress checks in a row can fail (about 12 seconds) before the screen gives up and says so
+const MAX_POLL_FAILURES = 15;
+
 function pollScan() {
+  let failures = 0;
   const tick = async () => {
     let p;
-    try { p = await api("scan_progress"); } catch (e) { return setTimeout(tick, 800); }
+    try { p = await api("scan_progress"); failures = 0; } catch (e) {
+      if (++failures < MAX_POLL_FAILURES) return setTimeout(tick, 800);
+      $("#import-scanning").classList.add("hidden");
+      $("#import-idle").classList.remove("hidden");
+      return toast(e.message, true);
+    }
     const finding = p.phase === "Finding media" || p.phase === "Starting";
     const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
     $("#scan-ring").style.strokeDashoffset = 326.7 * (1 - pct / 100);
@@ -280,8 +313,8 @@ function pollScan() {
       // Acknowledge the work: what the scan found, in one line (unless the scan sent its own message)
       if (p.message) toast(p.message);
       else if (S.clips.length) toast(`Sorted ${plural(S.clips.length, "clip")} into ${plural(S.sessions.length, "shoot")}`);
-    } else if (p.state === "error") toast(p.message || "Scan failed", true);
-    else if (p.state === "cancelled") toast("Scan cancelled");
+    } else if (p.state === "error") toast(p.message || "The scan stopped because of a problem. Try scanning again.", true);
+    else if (p.state === "cancelled") toast(S.clips.length ? "Scan cancelled. The clips from your last scan are still here." : "Scan cancelled");
   };
   tick();
 }
@@ -391,7 +424,7 @@ function cardHtml(c) {
   const tickBox = `<label class="cbx card-cbx" title="Tick to add to the selection. Shift-click ticks a range.">
         <input type="checkbox" ${ticked ? "checked" : ""} aria-label="Select ${esc(c.name)}"><span class="box"></span></label>`;
   return `<div class="card ${ticked ? "sel" : ""} ${S.inspected === c.id ? "insp" : ""} ${c.excluded ? "excluded" : ""}" data-id="${c.id}">
-    <div class="thumb">${t ? `<img loading="lazy" src="${t}" alt="">` : `<span class="ph">${icon(typeIcon(c))}</span>`}
+    <div class="thumb">${t ? `<img loading="lazy" src="${t}" alt="" onerror="this.classList.add('broken')">` : `<span class="ph">${icon(typeIcon(c))}</span>`}
       ${c.strip ? `<div class="skim"></div><div class="skim-line"></div>` : ""}
       ${playable(c) ? `<span class="play-badge" title="Play in the inspector (Space)">${icon("play", "sm")}</span>` : ""}
       <div class="badges">${badges.join("")}</div>${c.duration ? `<span class="dur">${fmtDur(c.duration)}</span>` : ""}
@@ -695,10 +728,25 @@ $("#grid").addEventListener("change", async (e) => {
     return renderSelection();
   }
   const n = e.target.closest(".shoot-name"), l = e.target.closest("[data-loc]");
-  if (n) { const s = await api("update_session", { id: n.dataset.sid, name: n.value }); Object.assign(S.sessById.get(s.id), s); renderFacets(); toast("Shoot renamed"); }
-  if (l) { const s = await api("update_session", { id: l.dataset.loc, location: l.value }); Object.assign(S.sessById.get(s.id), s); }
+  const sid = n ? n.dataset.sid : l ? l.dataset.loc : null;
+  if (!sid) return;
+  const before = S.sessById.get(sid)?.name;
+  let s;
+  try { s = await api("update_session", n ? { id: sid, name: n.value } : { id: sid, location: l.value }); }
+  catch (err) { return toast(err.message, true); }
+  if (!s) return toast("That shoot isn't in the current scan any more. Scan the folder again.", true);
+  Object.assign(S.sessById.get(s.id), s);
+  if (n) {
+    // An empty name isn't saved: the shoot keeps the name it had, so the field shows it again
+    n.value = s.name;
+    renderFacets();
+    if (s.name !== before) toast("Shoot renamed");
+  } else l.value = s.location || "";
 });
 $("#grid").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) e.target.blur(); });
+
+// A change to one clip has no Undo toast, so a failure (the engine stopped, say) is reported here
+const reportFailure = (e) => toast(e.message, true);
 
 async function updateClips(ids, changes) {
   ids = ids.filter((id) => S.byId.has(id));
@@ -753,7 +801,7 @@ function setContent(ids, tag) {
   per.filter(([, v]) => v !== null).forEach(([id, v]) => groups.set(v, [...(groups.get(v) || []), id]));
   const apply = () => Promise.all([toAuto.length && updateClips(toAuto, { tag_override: null }),
     ...[...groups].map(([v, list]) => updateClips(list, { tag_override: v }))]);
-  if (ids.length < 2) return apply();
+  if (ids.length < 2) return apply().catch(reportFailure);
   const what = tag === null ? "their suggested content tag" : tag === "" ? NO_TAG : tag;
   return undoable(ids, "tag_override", `Set ${plural(ids.length, "clip")} to ${what}`, apply);
 }
@@ -780,7 +828,7 @@ function setRoll(ids, r, message) {
     toAuto.length && updateClips(toAuto, { roll_override: null }),
     toManual.length && updateClips(toManual, { roll_override: r }),
   ]);
-  if (ids.length < 2 && !message) return apply();
+  if (ids.length < 2 && !message) return apply().catch(reportFailure);
   return undoable(ids, "roll_override", message || `Set ${plural(ids.length, "clip")} to ${r}`, apply);
 }
 
@@ -789,7 +837,7 @@ function setExcluded(ids, on) {
   ids = ids.filter((id) => !!S.byId.get(id)?.excluded !== on);
   if (!ids.length) return;
   const apply = () => updateClips(ids, { excluded: on });
-  if (ids.length < 2) return apply();
+  if (ids.length < 2) return apply().catch(reportFailure);
   return undoable(ids, "excluded", `${on ? "Excluded" : "Included"} ${plural(ids.length, "clip")}`, apply);
 }
 
@@ -892,7 +940,7 @@ $("#selbar").addEventListener("click", (e) => {
     const p = b.dataset.p || null;
     closeSelMenu(true);
     const apply = () => updateClips(ids, { profile_override: p });
-    if (ids.length < 2) return apply();
+    if (ids.length < 2) return apply().catch(reportFailure);
     return undoable(ids, "profile_override", p ? `Set ${plural(ids.length, "clip")} to ${p}` : `Reset ${plural(ids.length, "clip")} to the detected colour profile`, apply);
   }
   if (b.dataset.t != null) {  // Content menu
@@ -997,13 +1045,13 @@ function renderInspector() {
   $("#ins-open").addEventListener("click", () => openExternally(c.id));
   $("#ins-roll")?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setRoll([c.id], b.dataset.roll); });
   $("#ins-profile")?.addEventListener("change", (e) => {
-    if (e.target.value !== "__other__") return updateClips([c.id], { profile_override: e.target.value || null });
+    if (e.target.value !== "__other__") return updateClips([c.id], { profile_override: e.target.value || null }).catch(reportFailure);
     e.target.value = c.profile_override || "";  // put the picker back until a name is typed
     askCustomProfile([c.id]);
   });
   $("#ins-content")?.addEventListener("change", (e) => setContent([c.id], e.target.value === "auto" ? null : e.target.value));
-  $("#ins-reveal").addEventListener("click", () => api("reveal", { path: c.path }));
-  $("#ins-exclude").addEventListener("click", () => updateClips([c.id], { excluded: !c.excluded }));
+  $("#ins-reveal").addEventListener("click", () => revealPath(c.path));
+  $("#ins-exclude").addEventListener("click", () => updateClips([c.id], { excluded: !c.excluded }).catch(reportFailure));
 }
 
 /* keyboard */
@@ -1570,7 +1618,7 @@ function nextClip(dir) {
 
 async function markClip(key) {
   const c = S.byId.get(PL.id);
-  if (key === "x") await updateClips([c.id], { excluded: !c.excluded });
+  if (key === "x") await updateClips([c.id], { excluded: !c.excluded }).catch(reportFailure);
   else if (c.media_type === "video") await setRoll([c.id], key === "a" ? "A-Roll" : "B-Roll");
   renderBigInfo(S.byId.get(PL.id));
 }
@@ -1599,7 +1647,7 @@ $("#vw-play").addEventListener("click", togglePlay);
 $("#vw-mute").addEventListener("click", toggleMute);
 $("#vw-volume").addEventListener("input", (e) => setVolume(e.target.value / 100, +e.target.value === 0));
 $("#vw-close").addEventListener("click", () => closeBig());
-$("#vw-finder").addEventListener("click", () => api("reveal", { path: S.byId.get(PL.id).path }));
+$("#vw-finder").addEventListener("click", () => revealPath(S.byId.get(PL.id).path));
 $("#vw-open").addEventListener("click", () => openExternally(PL.id));
 $("#vw-marks").addEventListener("click", (e) => { const b = e.target.closest("[data-mark]"); if (b && !b.disabled) markClip({ "A-Roll": "a", "B-Roll": "b", exclude: "x" }[b.dataset.mark]); });
 $("#vw-src").addEventListener("click", (e) => {
@@ -1926,7 +1974,12 @@ async function renderPreview() {
   }
   let p;
   try { p = await api("preview", { config: jobConfig() }); } catch (e) { return toast(e.message, true); }
-  if (!p.ok) { $("#tree").innerHTML = `<div class="empty">${esc(p.message)}</div>`; btn.disabled = true; return; }
+  if (!p.ok) {
+    // e.g. the destination's drive is unplugged: say why, and clear the figures from the last preview
+    $("#tree").innerHTML = `<div class="empty">${esc(p.message)}</div>`;
+    $("#preview-stats").textContent = ""; $("#skipped").innerHTML = ""; $("#name-example").innerHTML = "";
+    btn.disabled = true; return;
+  }
   const rows = [`<div class="trow root">${icon("folder", "sm")}<span class="tn">${esc(p.destination)}</span><span class="tc">${p.count}</span></div>`];
   treeRows(p.tree, 1, rows);
   $("#tree").innerHTML = rows.join("");
@@ -2218,7 +2271,13 @@ function presetImportToast(info) {
   else toast(`Kept your unsaved changes to “${info.current}”, so your default preset for new imports (“${info.name}”) wasn't applied.`, false, true);
 }
 
+let runStarting = false;  // the Organise button was pressed and the run hasn't started yet
 $("#btn-run").addEventListener("click", async () => {
+  if (runStarting) return;
+  runStarting = true;
+  try { await startRun(); } finally { runStarting = false; }
+});
+async function startRun() {
   if (S.settings.action === "move") {
     // Ask the engine for a fresh count first, so the number in the question is the one that runs
     let p;
@@ -2243,29 +2302,51 @@ $("#btn-run").addEventListener("click", async () => {
   $("#run-title").textContent = S.settings.action === "move" ? "Moving files…" : "Copying files…";
   $("#run-progress").focus();  // bring the keyboard into the overlay, away from the page behind it
   pollRun();
-});
+}
 
 // Close the run overlay and put the keyboard back on the Organise button
 function closeRun() {
   $("#run-overlay").classList.add("hidden");
   $("#btn-run").focus();
 }
-$("#btn-cancel-run").addEventListener("click", () => api("cancel_organise"));
+$("#btn-cancel-run").addEventListener("click", () => api("cancel_organise").catch((e) => toast(e.message, true)));
 
 function pollRun() {
+  let failures = 0;
   const tick = async () => {
     let p;
-    try { p = await api("organise_progress"); } catch (e) { return setTimeout(tick, 800); }
+    try { p = await api("organise_progress"); failures = 0; } catch (e) {
+      if (++failures < MAX_POLL_FAILURES) return setTimeout(tick, 800);
+      // The engine has gone: don't leave the window stuck behind the overlay
+      closeRun();
+      return toast("ClipSort's engine stopped responding during the run. Quit ClipSort and open it again. Anything already "
+        + "copied or moved is in the destination, and the run can be undone from Settings › History.", true);
+    }
     const pct = p.bytes_total ? (p.bytes_done / p.bytes_total) * 100 : p.total ? (p.done / p.total) * 100 : 0;
     $("#run-bar").style.width = pct.toFixed(1) + "%";
     $("#run-files").textContent = `${p.done} / ${plural(p.total, "file")}`;
     $("#run-bytes").textContent = `${fmtBytes(p.bytes_done)} of ${fmtBytes(p.bytes_total)}`;
     $("#run-current").textContent = p.current || "";
     if (p.state === "running") return setTimeout(tick, 300);
-    if (p.state === "error") { closeRun(); return toast(p.message || "Something went wrong", true); }
+    if (p.state === "error") {
+      closeRun();
+      // The run may have stopped part-way (a full or unplugged drive): say where to undo what was done
+      const partWay = p.done > 0 ? " Files done before it stopped can be undone from Settings › History." : "";
+      return toast((p.message || "The run stopped because of a problem.") + partWay, true);
+    }
     showDone(p.result);
   };
   tick();
+}
+
+// The done screen's list of problems. When many files failed for the same reason (an unplugged
+// drive, say) the reason is shown once with how many files it affected, rather than hundreds of lines.
+function errorsHtml(errors) {
+  const byReason = new Map();
+  errors.forEach((e) => byReason.set(e.error, [...(byReason.get(e.error) || []), e.name]));
+  return [...byReason].map(([reason, names]) => names.length > 3
+    ? `<div class="err-row"><b>${esc(plural(names.length, "file"))}:</b> ${esc(reason)}</div>`
+    : names.map((n) => `<div class="err-row"><b>${esc(n)}:</b> ${esc(reason)}</div>`).join("")).join("");
 }
 
 function showDone(res) {
@@ -2283,7 +2364,7 @@ function showDone(res) {
       <div class="stat"><b>${skipped + res.already_there}</b><span>skipped${res.already_there ? ` (${res.already_there} already there)` : ""}</span></div>
       <div class="stat"><b>${res.errors.length}</b><span>${noun(res.errors.length, "error")}</span></div>
     </div>
-    ${res.errors.length ? `<div class="errs">${res.errors.map((e) => `${esc(e.name)} — ${esc(e.error)}`).join("<br>")}</div>` : ""}
+    ${res.errors.length ? `<div class="errs" tabindex="0" aria-label="Problems">${errorsHtml(res.errors)}</div>` : ""}
     <div class="done-actions">
       <button class="btn primary" data-act="reveal">${icon("folder", "sm")}Show in Finder</button>
       ${res.exports.resolve ? `<button class="btn" data-act="csv">Resolve CSV</button>` : ""}
@@ -2295,13 +2376,14 @@ function showDone(res) {
   d.onclick = async (e) => {
     const b = e.target.closest("[data-act]"); if (!b) return;
     const a = b.dataset.act;
-    if (a === "reveal") api("reveal", { path: res.destination });
-    if (a === "csv") api("reveal", { path: res.exports.resolve });
+    if (a === "reveal") revealPath(res.destination, "The destination folder");
+    if (a === "csv") revealPath(res.exports.resolve, "The CSV file");
     if (a === "close") { closeRun(); if (moved) await loadResults(); }
     if (a === "undo") {
       const ok = await confirmModal("Undo this run?", moved ? "Every file will be moved back to where it was." : "The copies will be deleted. Your original files are not affected.", "Undo", !moved);
       if (!ok) return;
-      const u = await api("undo", { manifest: res.manifest });
+      let u;
+      try { u = await api("undo", { manifest: res.manifest }); } catch (err) { return toast(err.message, true); }
       closeRun();
       if (moved) await loadResults();
       toast(u.ok ? (moved ? `Restored ${plural(u.restored, "file")}` : `Removed ${plural(u.removed, "copy", "copies")}`) + (u.problems.length ? ` · ${u.problems.length} ${noun(u.problems.length, "needs", "need")} attention` : "") : u.message, !u.ok);
@@ -2351,8 +2433,10 @@ $("#btn-clear-previews").addEventListener("click", async () => {
 $("#gap").addEventListener("input", (e) => ($("#gap-val").textContent = `${e.target.value} h`));
 $("#gap").addEventListener("change", async (e) => {
   S.settings.gap_hours = +e.target.value;
-  if (S.clips.length) { const r = await api("regroup", { gap_hours: +e.target.value }); await loadResults(r); toast(`Regrouped into ${plural(S.sessions.length, "shoot")}`); }
-  else await api("save_settings", { settings: { gap_hours: +e.target.value } });
+  try {
+    if (S.clips.length) { const r = await api("regroup", { gap_hours: +e.target.value }); await loadResults(r); toast(`Regrouped into ${plural(S.sessions.length, "shoot")}`); }
+    else await api("save_settings", { settings: { gap_hours: +e.target.value } });
+  } catch (err) { toast(err.message, true); }
 });
 /* Settings › Auto-tagging › scene model download. The only network use, and only on a click. */
 let sceneModelTimer = null;
@@ -2384,31 +2468,37 @@ async function refreshSceneModel() {
 }
 $("#scene-model").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.id === "btn-scene-download") S.sceneModel = await api("download_scene_model");
-  if (b.id === "btn-scene-pause") S.sceneModel = await api("pause_scene_model_download");
-  if (b.id === "btn-scene-remove") {
-    if (!(await confirmModal("Remove the scene model?", "Scene tags won't be suggested until you download it again. People tags, your own tag choices and everything else stay as they are.", "Remove", true))) return;
-    S.sceneModel = await api("remove_scene_model");
-    toast("Scene model removed. Scan again to update suggestions.");
-  }
+  try {
+    if (b.id === "btn-scene-download") S.sceneModel = await api("download_scene_model");
+    if (b.id === "btn-scene-pause") S.sceneModel = await api("pause_scene_model_download");
+    if (b.id === "btn-scene-remove") {
+      if (!(await confirmModal("Remove the scene model?", "Scene tags won't be suggested until you download it again. People tags, your own tag choices and everything else stay as they are.", "Remove", true))) return;
+      S.sceneModel = await api("remove_scene_model");
+      toast("Scene model removed. Scan again to update suggestions.");
+    }
+  } catch (err) { toast(err.message, true); }
   renderSceneModel();
 });
 
 $("#opt-autotag").addEventListener("change", async (e) => {
-  adoptSettings(await api("save_settings", { settings: { autotag: e.target.checked } }));
+  try { adoptSettings(await api("save_settings", { settings: { autotag: e.target.checked } })); }
+  catch (err) { e.target.checked = autotagOn(); return toast(err.message, true); }
   $("#content-keys").classList.toggle("hidden", !autotagOn());
   if (!S.clips.length) return;
   renderReview();
   const missing = S.clips.filter((c) => c.media_type === "video" && !c.error && !analysed(c)).length;
   if (autotagOn() && missing) toast(`Scan again to get content suggestions for ${plural(missing, "clip")}. Only the new analysis runs; everything else is cached.`, false, true);
 });
-$("#opt-geocode").addEventListener("change", (e) => api("save_settings", { settings: { geocode: e.target.checked } }).then(adoptSettings));
+$("#opt-geocode").addEventListener("change", (e) => api("save_settings", { settings: { geocode: e.target.checked } }).then(adoptSettings)
+  .catch((err) => { e.target.checked = !!S.settings.geocode; toast(err.message, true); }));
 $("#history").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-undo]"); if (!b) return;
   const moved = b.dataset.action === "move";
   if (!(await confirmModal("Undo this run?", moved ? "Every file will be moved back to where it was." : "The copies will be deleted. Your originals are not affected.", "Undo", !moved))) return;
-  const u = await api("undo", { manifest: b.dataset.undo });
-  toast(u.ok ? (moved ? `Restored ${plural(u.restored, "file")}` : `Removed ${plural(u.removed, "copy", "copies")}`) : u.message, !u.ok);
+  let u;
+  try { u = await api("undo", { manifest: b.dataset.undo }); } catch (err) { return toast(err.message, true); }
+  toast(u.ok ? (moved ? `Restored ${plural(u.restored, "file")}` : `Removed ${plural(u.removed, "copy", "copies")}`)
+    + (u.problems?.length ? ` · ${u.problems.length} ${noun(u.problems.length, "needs", "need")} attention` : "") : u.message, !u.ok);
   if (moved && S.clips.length) await loadResults();
   renderSettings();
 });
@@ -2425,7 +2515,9 @@ async function renderLicences() {
       <span class="use">${esc(l.use)}</span></button>`).join("");
 }
 async function showLicence(l) {
-  if (l.text == null) l.text = await api("licence_text", { file: l.file });
+  if (l.text == null) {
+    try { l.text = await api("licence_text", { file: l.file }); } catch (e) { return toast(e.message, true); }
+  }
   const box = $("#modal-body");
   box.classList.add("wide");
   box.innerHTML = `<h3>${esc(l.name)} ${l.version ? `<span class="ver mono muted">${esc(l.version)}</span>` : ""}</h3>
@@ -2442,7 +2534,8 @@ async function showLicence(l) {
   };
 }
 $("#licences").addEventListener("click", (e) => { const b = e.target.closest("[data-lic]"); if (b) showLicence(LICENCES[+b.dataset.lic]); });
-$("#btn-licence-files").addEventListener("click", () => api("reveal_licences"));
+$("#btn-licence-files").addEventListener("click", () => api("reveal_licences").then((ok) => { if (!ok) toast("The licence files are missing from this copy of ClipSort.", true); })
+  .catch((e) => toast(e.message, true)));
 
 /* ------------------------------------------------------------------ boot */
 (async function boot() {
@@ -2465,6 +2558,6 @@ $("#btn-licence-files").addEventListener("click", () => api("reveal_licences"));
     renderRecents();
     if (st.has_results) { await loadResults(); show("review"); }
   } catch (e) {
-    toast("Couldn't reach the ClipSort engine: " + e.message, true);
+    toast(e.message, true);
   }
 })();

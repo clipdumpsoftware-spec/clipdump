@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import errno
 import hashlib
 import json
 import os
@@ -14,6 +15,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
+from .errors import plain_error
 from .logprofiles import sidecar_files
 from .scanner import effective
 
@@ -429,7 +431,7 @@ class Organiser:
         try:
             self._run(plan, config, clips, sessions)
         except Exception as e:
-            self._set(state="error", message=f"{type(e).__name__}: {e}")
+            self._set(state="error", message=plain_error(e))
             raise
 
     def _run(self, plan: dict, config: dict, clips: list[dict], sessions: list[dict]) -> None:
@@ -479,7 +481,7 @@ class Organiser:
             self._set(current=src.name)
             try:
                 if not src.exists():
-                    raise FileNotFoundError("source file is missing")
+                    raise FileNotFoundError(errno.ENOENT, "source file is missing", str(src))
                 if dst.exists():
                     # Same name and size: this clip was already copied here, so re-running the same
                     # sort is harmless. A renamed file only counts if the plan found it in an earlier
@@ -517,7 +519,7 @@ class Organiser:
                     except OSError:
                         pass
             except Exception as e:
-                errors.append({"name": src.name, "error": str(e)})
+                errors.append({"name": src.name, "error": plain_error(e, name_file=False)})
             bytes_done += it["size"]
             self._set(done=i, bytes_done=bytes_done)
             if time.time() - last_save > 2:
@@ -553,10 +555,10 @@ class Organiser:
         shutil.copy2(src, partial)  # copy2 keeps the original timestamps
         if partial.stat().st_size != src.stat().st_size:
             partial.unlink(missing_ok=True)
-            raise IOError("size mismatch after copy")
+            raise IOError("The copy came out a different size from the original, so it was removed.")
         if verify and _file_hash(str(src)) != _file_hash(str(partial)):
             partial.unlink(missing_ok=True)
-            raise IOError("checksum mismatch after copy")
+            raise IOError("The copy didn't match the original when checked, so it was removed.")
         os.replace(partial, dst)
 
     def _move(self, src: Path, dst: Path, verify: bool) -> None:

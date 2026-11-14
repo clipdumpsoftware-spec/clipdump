@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import __version__, organiser, presets, preview
+from .errors import missing_drive, plain_error
 from .paths import app_support_dir, resource_path, thumbs_dir
 from .scanner import Scanner
 from .logprofiles import GROUPS as PROFILE_GROUPS, KNOWN as PROFILE_KNOWN, clean_profile_name
@@ -372,7 +373,7 @@ class Api:
     def scan(self, source: str):
         p = Path(source).expanduser()
         if not p.is_dir():
-            return {"ok": False, "message": "That folder doesn't exist."}
+            return {"ok": False, "message": self._folder_problem(source, "scan")}
         if self.scanner.progress.get("state") == "scanning":
             return {"ok": False, "message": "A scan is already running."}
         recents = [r for r in self.settings.get("recent_sources", []) if r != str(p)]
@@ -398,6 +399,31 @@ class Api:
         # are skipped. Say so once, rather than failing.
         scene_hint = bool(self.settings.get("autotag")) and not scenes.is_ready()
         return {"ok": True, "warning": warning, "scene_hint": scene_hint, "preset": preset_note}
+
+    @staticmethod
+    def _folder_problem(path: str, use: str) -> str:
+        """Why a folder can't be used, in plain English. use: "scan" or "destination"."""
+        drive = missing_drive(path)
+        if drive:
+            return f"The drive “{drive}” isn't connected. Plug it in, then try again."
+        p = Path(path).expanduser()
+        if p.exists():
+            return "That's a file, not a folder. Choose the folder it's in instead."
+        if use == "scan":
+            return "That folder doesn't exist. It may have been moved or renamed. Check the path, or choose the folder again."
+        return "That folder doesn't exist."
+
+    def _destination_problem(self, destination: str) -> str | None:
+        """None if files can be organised into this destination. A missing folder on a connected
+        drive is fine: it's created when the run starts."""
+        if missing_drive(destination):
+            return self._folder_problem(destination, "destination")
+        d = Path(destination).expanduser()
+        if d.exists() and not d.is_dir():
+            return "The destination is a file, not a folder. Choose a folder."
+        if not d.is_absolute():
+            return "Choose a destination folder, or type its full path (starting with /)."
+        return None
 
     def scan_progress(self):
         return self.scanner.snapshot()
@@ -507,6 +533,9 @@ class Api:
         cfg = self._config(config)
         if not cfg.get("destination"):
             return {"ok": False, "message": "Choose a destination folder."}
+        problem = self._destination_problem(cfg["destination"])
+        if problem:
+            return {"ok": False, "message": problem}
         plan = organiser.build_plan(self.scanner.clips, self.scanner.sessions, cfg)
         examples = plan["items"][:400]
         return {"ok": True, "tree": plan["tree"], "count": len(plan["items"]), "skipped": plan["skipped"],
@@ -526,9 +555,17 @@ class Api:
             return {"ok": False, "message": "Choose a destination folder."}
         if self.organiser.progress.get("state") == "running":
             return {"ok": False, "message": "Already organising."}
+        problem = self._destination_problem(cfg["destination"])
+        if problem:
+            return {"ok": False, "message": problem}
         plan = organiser.build_plan(self.scanner.clips, self.scanner.sessions, cfg)
         if not plan["items"]:
             return {"ok": False, "message": "Nothing to organise — every clip is excluded or a duplicate."}
+        # The footage's own drive was unplugged since the scan: every file would fail, so say so now
+        drives = {Path(i["src"]).parts[:3] for i in plan["items"]}  # ("/", "Volumes", "T7") for clips on the T7
+        unplugged = sorted(filter(None, (missing_drive(Path(*d, "x")) for d in drives)))
+        if unplugged:
+            return {"ok": False, "message": f"The drive “{unplugged[0]}” with your footage isn't connected. Plug it in, then try again."}
         self.organiser.progress.update(state="running", done=0, total=len(plan["items"]), result=None)
         threading.Thread(
             target=self.organiser.run, args=(plan, cfg, self.scanner.clips, self.scanner.sessions), daemon=True
@@ -842,7 +879,8 @@ def make_server(api: Api, port: int = 0):
                 result = fn(**args) if isinstance(args, dict) else fn(*args)
                 return self._send(200, json.dumps({"ok": True, "data": result}, default=str).encode())
             except Exception as e:
-                return self._send(200, json.dumps({"ok": False, "error": f"{type(e).__name__}: {e}"}).encode())
+                print(f"ClipSort: {name} failed: {type(e).__name__}: {e}", file=sys.stderr)  # the details, for debugging
+                return self._send(200, json.dumps({"ok": False, "error": plain_error(e)}).encode())
 
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     httpd.daemon_threads = True

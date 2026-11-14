@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import autotag, geocode, logprofiles, metadata, preview, scenes, speech, thumbs
+from .errors import missing_drive, plain_error
 from .paths import app_support_dir, thumbs_dir
 
 CACHE_VERSION = 7  # bumped: scene tagging adds each clip's image embedding ("scene")
@@ -253,7 +254,7 @@ class Scanner:
         try:
             self._scan(Path(source), settings, [Path(e) for e in (exclude or []) if e])
         except Exception as e:  # never leave the UI spinning
-            self._set(state="error", message=f"{type(e).__name__}: {e}")
+            self._set(state="error", message=plain_error(e))
             raise
 
     def _scan(self, source: Path, settings: dict, exclude: list[Path]) -> None:
@@ -290,8 +291,13 @@ class Scanner:
         sizes: dict[Path, int] = {}
         strips_needed = tags_needed = 0
         scene_ready = scenes.is_ready()
+        gone: set[Path] = set()  # found a moment ago, but deleted, moved or unplugged since
         for p in files:
-            st = p.stat()
+            try:
+                st = p.stat()
+            except OSError:
+                gone.add(p)
+                continue
             key = thumbs.thumb_key(str(p), st.st_size, st.st_mtime)
             is_video = metadata.media_type_for(p) == "video"
             if is_video and not (thumbs_dir() / preview.strip_name(key)).exists():
@@ -307,6 +313,8 @@ class Scanner:
                 todo.append(p)
                 sizes[p] = st.st_size
                 tags_needed += tagging and is_video
+        if gone:
+            files = [p for p in files if p not in gone]
         videos_todo = sum(metadata.media_type_for(p) == "video" for p in todo)
         # How many files each step will actually have to work on (cached ones need nothing).
         planned = {"Reading metadata": len(todo) + videos_todo + 2 * len(reread), "Analysing clips": len(todo),
@@ -411,6 +419,15 @@ class Scanner:
         self._find_duplicates(clips)
 
         if self._cancelled():
+            return
+        # The drive was unplugged part-way through: what was read can't be trusted, so keep the
+        # previous results and say what happened rather than showing half-read clips.
+        drive = missing_drive(source)
+        if drive:
+            self._set(state="error", message=f"The drive “{drive}” was disconnected during the scan. Plug it back in and scan again.")
+            return
+        if not source.is_dir():
+            self._set(state="error", message="The folder was moved or deleted during the scan. Choose it again from where it is now.")
             return
         self.clips = clips
         step("Grouping shoots", 0, label="Finishing up")
