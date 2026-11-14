@@ -23,20 +23,21 @@
 @font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: swap; src: url("fonts/IBMPlexMono-600.woff2") format("woff2"); }
 
 /* ================================================================== 2. colour tokens */
-/* ---------- Night (default): warm charcoal with a coral accent ---------- */
+/* ---------- Night (default): Studio Graphite, a neutral grey like a grading suite, with a coral accent.
+   Neutral rather than warm or black, so the footage around it is judged as it really is. ---------- */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #141313;
-  --bg-2: #0f0e0e;
-  --panel: #1c1a19;
-  --panel-2: #242120;
-  --line: #2a2725;
-  --line-2: #3a3633;
-  --hover: #272422;
-  --hover-line: #4b4642;
-  --text: #f5f2ef;
-  --text-2: #c6bfb9;
-  --muted: #968e88;
+  --bg: #222326;
+  --bg-2: #1b1c1f;
+  --panel: #2a2b2f;
+  --panel-2: #323338;
+  --line: #37383d;
+  --line-2: #45464c;
+  --hover: #36373c;
+  --hover-line: #57585f;
+  --text: #f2f2f3;
+  --text-2: #c5c6ca;
+  --muted: #a3a4aa;
   --accent: #ff6a4d;
   --accent-2: #ff8468;
   --accent-soft: rgba(255, 106, 77, .14);
@@ -50,26 +51,26 @@
   --audio: #e17ff2;
   --audio-soft: rgba(225, 127, 242, .14);
   --warn: #ffcc4d;
-  --danger: #ff5c86;
-  --danger-soft: rgba(255, 92, 134, .12);
+  --danger: #ff7699;
+  --danger-soft: rgba(255, 118, 153, .12);
   --ok: #4ade80;
-  --link: #ff8a70;             /* coral used as text */
+  --link: #ff9077;             /* coral used as text */
   --ok-soft: rgba(74, 222, 128, .12);
-  --thumb-bg: #0a0909;
-  --scrim: rgba(8, 7, 7, .7);
+  --thumb-bg: #121315;
+  --scrim: rgba(10, 11, 13, .7);
   --shadow-pop: 0 8px 24px -8px rgba(0, 0, 0, .6);   /* the only shadow: things that float */
-  --scroll: #34302d;
-  --scroll-hover: #46413d;
+  --scroll: #3f4045;
+  --scroll-hover: #51525a;
   --toast-err: #ffc4d3;
-  --stage: #080707;
-  --stage-line: #2f2b29;
-  --on-stage: #f3efec;
-  --on-stage-muted: #9b938d;
+  --stage: #0c0d0e;
+  --stage-line: #303136;
+  --on-stage: #f2f2f3;
+  --on-stage-muted: #a3a4aa;
   --skim-line: #ff6a4d;
   --content: #3fd3be;          /* content tags (Interview, Talking head, …) */
   --content-soft: rgba(63, 211, 190, .14);
-  --overlay: rgba(14, 12, 11, .78);   /* chips drawn on top of thumbnails */
-  --on-overlay: #f4f0eb;
+  --overlay: rgba(14, 15, 17, .78);   /* chips drawn on top of thumbnails */
+  --on-overlay: #f2f2f3;
   --on-overlay-warn: #ffcc4d;  /* thumbnail chips are always dark, so these match in both themes */
   --on-overlay-dup: #b8adff;
   --on-overlay-slow: #86bcff;
