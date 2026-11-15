@@ -591,10 +591,10 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .card:hover { border-color: var(--hover-line); }
 /* Two different looks, so they can't be confused:
    ticked (part of the selection) = a coral border, a faint coral body and a ticked box;
-   inspected (shown in the panel on the right) = a thicker ring in the text colour. A card can be both. */
+   active (the clip the inspector and player show) = a thicker ring in the text colour. A card can be both. */
 .card.sel { border-color: var(--accent); }
 .card.sel .card-b { background: var(--accent-soft); }
-.card.insp { border-color: var(--text); box-shadow: 0 0 0 var(--bw) var(--text); }
+.card.active { border-color: var(--text); box-shadow: 0 0 0 var(--bw) var(--text); }
 /* Excluded: the picture is greyed and faded with an "Excluded" chip on it, and the text steps down
    to the quieter text colours. Only the picture fades, so the words still pass 4.5:1. */
 .card.excluded { background: var(--bg-2); }
@@ -719,7 +719,11 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .sel-count b { font: var(--w-medium) var(--t-lg)/var(--lh-lg) var(--mono); color: var(--text); }
 .sel-word { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .selbar.none .sel-count b { color: var(--muted); }
-.selbar.compact .sel-word { display: none; }
+.selbar.compact:not(.single) .sel-word { display: none; }
+.selbar.single .sel-count b { display: none; }   /* "Acting on this clip" needs no number */
+.selbar.single .sel-word { color: var(--text-2); font-size: var(--t-md); line-height: var(--lh-md); }
+.sel-note { margin-left: var(--s-3); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); white-space: nowrap; }
+.selbar.compact .sel-note { display: none; }
 
 /* With nothing selected, the hint is an instruction to read, so it's body text, not a muted footnote */
 .sel-hint { display: block; color: var(--text-2); font-size: var(--t-md); line-height: var(--lh-md); max-height: calc(var(--lh-md) * 2); overflow: hidden; }

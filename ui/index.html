@@ -117,9 +117,11 @@
                 <!-- One box for every clip you can see: empty, a dash (some) or ticked (all). Same as ⌘A. -->
                 <label class="cbx sel-master" title="Tick or untick every clip you can see (⌘A)"><input type="checkbox" id="sel-master" aria-label="Select all visible clips"><span class="box"></span></label>
                 <!-- The count reads like the toolbar's counts: a figure, then a small word -->
-                <span class="sel-count" id="sel-count"><b id="sel-n">0</b><span class="sel-word">selected</span></span>
+                <span class="sel-count" id="sel-count"><b id="sel-n">0</b><span class="sel-word" id="sel-word">selected</span></span>
+                <!-- Shown when clips are ticked and the inspector shows a different one: the ticked clips are what change -->
+                <span class="sel-note hidden" id="sel-note">Not the clip you're viewing</span>
                 <span class="sel-hint" id="sel-hint">
-                  <span class="long">Tick clips to set A-Roll or B-Roll, change colour profile or exclude. <kbd>Shift</kbd>-click for a range, <kbd>⌘A</kbd> for all.</span>
+                  <span class="long">Click a clip to view it. Tick clips to change several at once. <kbd>Shift</kbd>-click for a range, <kbd>⌘A</kbd> for all.</span>
                   <span class="short"><span>Tick clips to edit them.</span> <span><kbd>⌘A</kbd> selects all.</span></span>
                 </span>
               </div>
@@ -367,16 +369,18 @@
         <div class="panel">
           <div class="panel-h"><span>Keyboard shortcuts (Review)</span></div>
           <div class="shortcuts">
-            <span><kbd>A</kbd> / <kbd>B</kbd></span><span>Mark selection as A-Roll / B-Roll</span>
-            <span><kbd>X</kbd></span><span>Exclude selection (includes it again if all of it is already excluded)</span>
-            <span><kbd>⇧</kbd> <kbd>X</kbd></span><span>Include selection (only the excluded clips in it change)</span>
-            <span><kbd>←</kbd> <kbd>→</kbd></span><span>Move between clips</span>
-            <span><kbd>⌘</kbd> <kbd>A</kbd></span><span>Select all visible clips</span>
-            <span><kbd>⌘</kbd> <kbd>I</kbd></span><span>Invert selection (within the visible clips)</span>
-            <span><kbd>⇧</kbd> / <kbd>⌘</kbd> click</span><span>Select a range / add to selection</span>
-            <span>Tick box</span><span>Add a clip to the selection or take it out, without opening the inspector. <kbd>⇧</kbd>-click ticks a range</span>
+            <span>Click</span><span>Show a clip in the inspector and player. Your ticked clips stay ticked</span>
+            <span><kbd>A</kbd> / <kbd>B</kbd></span><span>Mark the ticked clips as A-Roll / B-Roll (with nothing ticked: the clip you're viewing)</span>
+            <span><kbd>X</kbd></span><span>Exclude the ticked clips, or the clip you're viewing (includes them again if all are already excluded)</span>
+            <span><kbd>⇧</kbd> <kbd>X</kbd></span><span>Include the ticked clips, or the clip you're viewing (only excluded clips change)</span>
+            <span><kbd>←</kbd> <kbd>→</kbd></span><span>View the previous / next clip (ticks stay as they are)</span>
+            <span><kbd>⇧</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>View the previous / next clip and tick both</span>
+            <span><kbd>⌘</kbd> <kbd>A</kbd></span><span>Tick all visible clips</span>
+            <span><kbd>⌘</kbd> <kbd>I</kbd></span><span>Invert the ticks (within the visible clips)</span>
+            <span><kbd>⇧</kbd> / <kbd>⌘</kbd> click</span><span>Tick a range / tick or untick one clip</span>
+            <span>Tick box</span><span>Tick a clip or untick it, without changing the clip you're viewing. <kbd>⇧</kbd>-click ticks a range</span>
             <span><kbd>Space</kbd> on a tick box</span><span>Tick or untick it (instead of playing)</span>
-            <span><kbd>Esc</kbd></span><span>Clear selection (stops playback)</span>
+            <span><kbd>Esc</kbd></span><span>Close the inspector (stops playback). Press again to untick everything</span>
             <span><kbd>⌘</kbd> <kbd>Z</kbd></span><span>Undo the last change to several clips (while its message is showing)</span>
           </div>
           <div class="shortcuts hidden" id="content-keys"></div>
@@ -384,7 +388,7 @@
         <div class="panel">
           <div class="panel-h"><span>Keyboard shortcuts (player)</span></div>
           <div class="shortcuts">
-            <span><kbd>Space</kbd></span><span>Play / pause the clip in the inspector</span>
+            <span><kbd>Space</kbd></span><span>Play / pause the clip in the inspector (with none showing: the only ticked clip)</span>
             <span><kbd>,</kbd> <kbd>.</kbd></span><span>Step one frame back / forward</span>
             <span><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></span><span>Play backwards / pause / play forwards (press J or L again to go faster), as in DaVinci Resolve</span>
             <span>hold <kbd>K</kbd> + <kbd>J</kbd> / <kbd>L</kbd></span><span>Step one frame</span>

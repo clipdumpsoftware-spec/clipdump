@@ -33,7 +33,8 @@ async function api(name, args = {}) {
 const S = {
   settings: {}, levelsMeta: {}, nameTokens: {}, defaultTemplate: "", clips: [], sessions: [], byId: new Map(), sessById: new Map(),
   filters: {}, search: "", selected: new Set(), anchor: null,
-  inspected: null,  // the clip the inspector shows: one of the selected clips, or null (ticking boxes never changes it)
+  active: null,  // the clip the inspector and player show (a plain click, arrows). Separate from the ticked
+                 // clips: ticking never changes it, and setting it never changes the ticks.
   view: "import", hasExif: false, lastResult: null,
 };
 let PROFILE_GROUPS = { Log: ["V-Log"], HDR: ["HLG"], Standard: ["Rec.709"] };  // replaced from the engine at boot
@@ -329,7 +330,7 @@ async function loadResults(data) {
   S.clips = r.clips; S.sessions = r.sessions;
   S.byId = new Map(S.clips.map((c) => [c.id, c]));
   S.sessById = new Map(S.sessions.map((s) => [s.id, s]));
-  S.selected.clear(); S.filters = {};
+  S.selected.clear(); S.active = null; S.filters = {};
   enableSteps(S.clips.length > 0);
   $("#step-review-sub").textContent = S.clips.length ? plural(S.clips.length, "file") : "Check categories";
   renderReview();
@@ -431,7 +432,8 @@ function cardHtml(c) {
   // touching the others or the inspector. It's a real checkbox, so screen readers say "checked".
   const tickBox = `<label class="cbx card-cbx" title="Tick to add to the selection. Shift-click ticks a range.">
         <input type="checkbox" ${ticked ? "checked" : ""} aria-label="Select ${esc(c.name)}"><span class="box"></span></label>`;
-  return `<div class="card ${ticked ? "sel" : ""} ${S.inspected === c.id ? "insp" : ""} ${c.excluded ? "excluded" : ""}" data-id="${c.id}">
+  const active = S.active === c.id;
+  return `<div class="card ${ticked ? "sel" : ""} ${active ? "active" : ""} ${c.excluded ? "excluded" : ""}" data-id="${c.id}"${active ? ' aria-current="true"' : ""}>
     <div class="thumb">${t ? `<img loading="lazy" src="${t}" alt="" onerror="this.classList.add('broken')">` : `<span class="ph">${icon(typeIcon(c))}</span>`}
       ${c.strip ? `<div class="skim"></div><div class="skim-line"></div>` : ""}
       ${playable(c) ? `<span class="play-badge" title="Play in the inspector (Space)">${icon("play", "sm")}</span>` : ""}
@@ -484,18 +486,36 @@ function setBarButton(b, enabled, title) {
 
 let lastAnnounced = 0;  // the count screen readers last heard, so they only hear it when it changes
 
+// Which clips the bar, A, B, X and the number keys change: the ticked clips when there are any,
+// otherwise the clip you're viewing. Ticked always wins, so a batch is never changed by halves
+// and the clip you happen to be previewing is never swept into it by accident.
+function targetIds() {
+  if (S.selected.size) return [...S.selected];
+  return S.active && S.byId.has(S.active) ? [S.active] : [];
+}
+
 // Updates everything that depends on the selection: the bar, the cards, the inspector and Continue.
-// The bar is always shown. It lights up A-Roll or B-Roll when every selected clip has it, says
+// The bar is always shown. It lights up A-Roll or B-Roll when every clip it acts on has it, says
 // "Mixed" when they differ, and greys out what doesn't apply with a tooltip saying why.
 function renderSelection() {
-  if (S.inspected && !S.selected.has(S.inspected)) S.inspected = null;  // unticking the inspected clip closes the inspector
   const n = S.selected.size;
-  const sel = [...S.selected].map((id) => S.byId.get(id)).filter(Boolean);
+  const sel = targetIds().map((id) => S.byId.get(id)).filter(Boolean);
+  const t = sel.length;            // how many clips the bar acts on
+  const single = !n && t === 1;    // nothing ticked, so it acts on the clip you're viewing
   const videos = sel.filter((c) => c.media_type === "video");
   const vis = visibleClips();
   const bar = $("#selbar");
-  bar.classList.toggle("none", n === 0);
+  bar.classList.toggle("none", t === 0);
+  bar.classList.toggle("single", single);
   $("#sel-n").textContent = n;
+  $("#sel-word").textContent = single ? "Acting on this clip" : "selected";
+  // Ticked clips and a different clip in the inspector: the ticked ones are what change, so say so
+  const apart = n > 0 && !!S.active && !S.selected.has(S.active);
+  $("#sel-note").classList.toggle("hidden", !apart);
+  $("#sel-count").title = single ? "Nothing is ticked, so A, B, X and these buttons change the clip you're viewing"
+    : apart ? "A, B, X and these buttons change the ticked clips, not the clip you're viewing" : "";
+  const who = n ? `the selected ${noun(t, "clip")}` : "this clip";
+  const whoVideo = n ? `the selected ${noun(videos.length, "video clip")}` : "this clip";
 
   // A-Roll / B-Roll
   const rolls = new Set(videos.map(roll));
@@ -505,22 +525,22 @@ function renderSelection() {
     const on = rolls.size === 1 && rolls.has(r);
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
-    if (!n) setBarButton(b, false, `Select clips first, then set them to ${r} (shortcut ${key})`);
+    if (!t) setBarButton(b, false, `Click or tick clips first, then set them to ${r} (shortcut ${key})`);
     else if (!videos.length) setBarButton(b, false, "A-Roll and B-Roll only apply to video clips");
-    else setBarButton(b, true, `Set the selected ${noun(videos.length, "video clip")} to ${r} (${key})`);
+    else setBarButton(b, true, `Set ${whoVideo} to ${r} (${key})`);
   });
   const counts = ["A-Roll", "B-Roll"].map((r) => `${videos.filter((c) => roll(c) === r).length} ${r}`).join(" · ");
   $("#sel-mixed").classList.toggle("hidden", !mixed);
-  $("#sel-mixed").title = mixed ? `The selection has both: ${counts}` : "";
+  $("#sel-mixed").title = mixed ? `The selected clips have both: ${counts}` : "";
   $("#sel-roll").setAttribute("aria-label", mixed ? `Roll: mixed, ${counts}` : "Roll");
 
   // Colour profile (and Content, when auto-tagging is on): video clips only
   const profiles = new Set(videos.map(profile));
   $("#sel-profile").textContent = !videos.length ? "" : profiles.size > 1 ? "Mixed" : [...profiles][0] || "";
   const videoOnly = (b, what) => {
-    if (!n) setBarButton(b, false, `Select clips first, then change their ${what}`);
+    if (!t) setBarButton(b, false, `Click or tick clips first, then change their ${what}`);
     else if (!videos.length) setBarButton(b, false, `${what[0].toUpperCase() + what.slice(1)} only applies to video clips`);
-    else setBarButton(b, true, `Change the ${what} of the selected ${noun(videos.length, "video clip")}`);
+    else setBarButton(b, true, `Change the ${what} of ${whoVideo}`);
   };
   videoOnly($("#btn-bulk-profile"), "colour profile");
   $("#btn-bulk-content").classList.toggle("hidden", !autotagOn());
@@ -529,12 +549,12 @@ function renderSelection() {
   // Exclude / Include only do something when some of the selection isn't already that way
   const excluded = sel.filter((c) => c.excluded).length;
   const ex = $('#sel-row [data-bulk="exclude"]'), inc = $('#sel-row [data-bulk="include"]');
-  if (!n) setBarButton(ex, false, "Select clips first, then leave them out of Organise (shortcut X)");
-  else if (excluded === n) setBarButton(ex, false, `The selected ${noun(n, "clip is", "clips are")} already excluded`);
-  else setBarButton(ex, true, "Leave the selected clips out of Organise (X)");
-  if (!n) setBarButton(inc, false, "Select clips first, then bring excluded ones back into Organise");
-  else if (!excluded) setBarButton(inc, false, `None of the selected clips ${noun(n, "is", "are")} excluded`);
-  else setBarButton(inc, true, `Bring ${plural(excluded, "excluded clip")} back into Organise`);
+  if (!t) setBarButton(ex, false, "Click or tick clips first, then leave them out of Organise (shortcut X)");
+  else if (excluded === t) setBarButton(ex, false, single ? "This clip is already excluded" : `The selected ${noun(t, "clip is", "clips are")} already excluded`);
+  else setBarButton(ex, true, `Leave ${who} out of Organise (X)`);
+  if (!t) setBarButton(inc, false, "Click or tick clips first, then bring excluded ones back into Organise");
+  else if (!excluded) setBarButton(inc, false, single ? "This clip isn't excluded" : `None of the selected clips ${noun(t, "is", "are")} excluded`);
+  else setBarButton(inc, true, single ? "Bring this clip back into Organise (⇧X)" : `Bring ${plural(excluded, "excluded clip")} back into Organise (⇧X)`);
 
   // Selecting tools
   const allVisibleSelected = vis.length > 0 && vis.every((c) => S.selected.has(c.id));
@@ -574,13 +594,16 @@ function renderSelection() {
 
 // Puts every tick box in step with the selection: each card's own box, each shoot's "Select all"
 // box and the bar's box for every visible clip. The shoot and bar boxes have three states:
-// empty (none), a dash (some) or ticked (all). Cards also say which one the inspector shows.
+// empty (none), a dash (some) or ticked (all). Cards also mark the active clip (the one the
+// inspector shows), which can be ticked or not.
 function renderTicks(vis) {
   $("#grid").classList.toggle("ticking", S.selected.size > 0);  // once anything is ticked, every card shows its box
   $$(".card").forEach((el) => {
     const on = S.selected.has(el.dataset.id);
     el.classList.toggle("sel", on);
-    el.classList.toggle("insp", el.dataset.id === S.inspected);
+    const active = el.dataset.id === S.active;
+    el.classList.toggle("active", active);
+    if (active) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
     el.querySelector(".card-cbx input").checked = on;
   });
   $$("[data-selshoot]").forEach((box) => setTriState(box, vis.filter((c) => c.session_id === box.dataset.selshoot)));
@@ -597,7 +620,7 @@ function setTriState(box, clips) {
 }
 
 // A card's tick box: adds or removes just this clip, leaving the rest of the selection and the
-// inspector alone. Shift ticks (or unticks) everything from the clip you last ticked to this one.
+// active clip alone. Shift ticks (or unticks) everything from the clip you last ticked to this one.
 function tickClip(id, range) {
   const on = !S.selected.has(id);  // the new state of the box you clicked
   let ids = [id];
@@ -611,15 +634,23 @@ function tickClip(id, range) {
   renderSelection();
 }
 
-// Shows the clip in the inspector only when exactly one is selected. Used after a selection change
-// that isn't a tick box (⌘-click, Shift-click, ⌘A, Invert), so those behave as they always have.
-function inspectIfOne() {
-  S.inspected = S.selected.size === 1 ? [...S.selected][0] : null;
+// Makes this the active clip: the one the inspector and player show (a plain click, the arrow
+// keys, the play badge, the larger preview). The ticked clips stay exactly as they were. Whatever
+// was playing stops, because the inspector loads the new clip into the player.
+function setActive(id) {
+  if (!S.byId.has(id)) return;
+  S.active = id; S.anchor = id;
+  renderSelection();
+  // Screen readers hear which clip is now showing, and how it relates to the ticked clips
+  const n = S.selected.size;
+  $("#sel-live").textContent = `Viewing ${S.byId.get(id).name}`
+    + (!n ? "" : S.selected.has(id) ? `, one of ${n} selected` : `, not one of the ${n} selected`);
 }
 
-// Selects just this clip and shows it in the inspector (a plain click, the arrow keys, the play badge)
-function selectOnly(id) {
-  S.selected = new Set([id]); S.anchor = id; S.inspected = id;
+// Closes the inspector (its close button, a click on empty space, the first Esc). The ticks stay.
+function clearActive() {
+  if (!S.active) return;
+  S.active = null;
   renderSelection();
 }
 
@@ -660,7 +691,6 @@ new ResizeObserver(() => requestAnimationFrame(fitSelbar)).observe($("#selbar"))
 // ⌘A and the bar's Select all: every clip you can currently see
 function selectAll() {
   visibleClips().forEach((c) => S.selected.add(c.id));
-  inspectIfOne();
   renderSelection();
 }
 
@@ -669,7 +699,6 @@ $("#sel-master").addEventListener("change", () => {
   const vis = visibleClips();
   if (vis.length && vis.every((c) => S.selected.has(c.id))) {
     vis.forEach((c) => S.selected.delete(c.id));
-    inspectIfOne();
     renderSelection();
   } else selectAll();
 });
@@ -699,7 +728,6 @@ function selectExcluded() {
   if (!ids.length) return;
   S.selected = new Set(ids);
   S.anchor = ids[0];
-  inspectIfOne();
   renderSelection();
   const visible = new Set(visibleClips().map((c) => c.id));
   const hidden = ids.filter((id) => !visible.has(id)).length;
@@ -735,11 +763,10 @@ function invertSelection() {
   const flipped = visibleClips().map((c) => c.id).filter((id) => !S.selected.has(id));
   S.selected = new Set(flipped);
   S.anchor = flipped[0] || null;
-  inspectIfOne();
   renderSelection();
 }
 
-// Clears the selection, which also closes the inspector
+// Unticks every clip. The active clip (and the inspector) stay.
 function clearSelection() {
   S.selected.clear();
   renderSelection();
@@ -749,22 +776,26 @@ function clearSelection() {
 $("#grid-scroll").addEventListener("click", async (e) => {
   const card = e.target.closest(".card");
   if (!card) {
-    // A plain click on empty space (not a shoot header, input or button) clears the selection
+    // A plain click on empty space (not a shoot header, input or button) closes the inspector.
+    // The ticks stay: clearing those is Esc again, or the bar's Clear.
     const onSomething = e.target.closest(".shoot-h, input, select, textarea, button");
-    if (!onSomething && !e.shiftKey && !e.metaKey && !e.ctrlKey) clearSelection();
+    if (!onSomething && !e.shiftKey && !e.metaKey && !e.ctrlKey) clearActive();
     return;
   }
   const id = card.dataset.id;
   // The tick box: add or remove just this clip (Shift: a range). The checkbox has already
   // flipped itself; renderSelection() then sets every box from S.selected.
   if (e.target.closest(".card-cbx")) return tickClip(id, e.shiftKey);
-  // The play badge on a card: select just that clip and play it in the inspector
-  if (e.target.closest(".play-badge")) { selectOnly(id); return togglePlay(); }
+  // The play badge on a card: make it the active clip and play it in the inspector
+  if (e.target.closest(".play-badge")) { setActive(id); return togglePlay(); }
   const rb = e.target.closest(".ab button");
   if (rb) {
     const ids = S.selected.has(id) && S.selected.size > 1 ? [...S.selected] : [id];
     return setRoll(ids, rb.dataset.roll);
   }
+  // Shift-click ticks a range (from the clip you last clicked or ticked), ⌘-click ticks or unticks
+  // one clip. Neither changes the active clip. A plain click only makes the clip active: it
+  // never ticks it, so the ticks you've built up stay as they are.
   const order = visibleClips().map((c) => c.id);
   if (e.shiftKey && S.anchor) {
     const [a, b] = [order.indexOf(S.anchor), order.indexOf(id)].sort((x, y) => x - y);
@@ -772,8 +803,7 @@ $("#grid-scroll").addEventListener("click", async (e) => {
     order.slice(a, b + 1).forEach((x) => S.selected.add(x));
   } else if (e.metaKey || e.ctrlKey) {
     S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); S.anchor = id;
-  } else return selectOnly(id);
-  inspectIfOne();
+  } else return setActive(id);
   renderSelection();
 });
 $("#grid").addEventListener("dblclick", (e) => {
@@ -783,7 +813,7 @@ $("#grid").addEventListener("dblclick", (e) => {
 
 $("#grid").addEventListener("change", async (e) => {
   // A shoot's "Select all" box: ticks every clip you can see in that shoot, or unticks them all
-  // when they're all ticked already. Like the card boxes, it leaves the inspector alone.
+  // when they're all ticked already. Like the card boxes, it leaves the active clip alone.
   const shootBox = e.target.closest("[data-selshoot]");
   if (shootBox) {
     const ids = visibleClips().filter((c) => c.session_id === shootBox.dataset.selshoot).map((c) => c.id);
@@ -835,7 +865,7 @@ function askCustomProfile(ids) {
       const apply = () => updateClips(ids, { profile_override: value });
       try { n < 2 ? await apply() : await undoable(ids, "profile_override", `Set ${plural(n, "clip")} to ${value.trim()}`, apply); }
       catch (e) { return e.message; }
-      if (S.inspected) renderInspector();  // the inspector's picker now shows the new name
+      if (S.active) renderInspector();  // the inspector's picker now shows the new name
       return null;
     }, { placeholder: "e.g. H-Log 2", maxlength: 40 });
 }
@@ -914,7 +944,7 @@ function setShootRoll(sid, r) {
 
 /* selection bar */
 function runBulk(a) {
-  const ids = [...S.selected];
+  const ids = targetIds();
   if (a === "A-Roll" || a === "B-Roll") return setRoll(ids, a);
   if (a === "exclude") return setExcluded(ids, true);
   if (a === "include") return setExcluded(ids, false);
@@ -997,12 +1027,12 @@ $("#selbar").addEventListener("click", (e) => {
     return runBulk(real.dataset.bulk);
   }
   if (b.dataset.pother) {  // Colour profile menu › Other…
-    const ids = [...S.selected].filter((id) => S.byId.get(id).media_type === "video");
+    const ids = targetIds().filter((id) => S.byId.get(id).media_type === "video");
     closeSelMenu(true);
     return askCustomProfile(ids);
   }
   if (b.dataset.p != null) {  // Colour profile menu
-    const ids = [...S.selected].filter((id) => S.byId.get(id).media_type === "video");
+    const ids = targetIds().filter((id) => S.byId.get(id).media_type === "video");
     const p = b.dataset.p || null;
     closeSelMenu(true);
     const apply = () => updateClips(ids, { profile_override: p });
@@ -1011,7 +1041,7 @@ $("#selbar").addEventListener("click", (e) => {
   }
   if (b.dataset.t != null) {  // Content menu
     closeSelMenu(true);
-    return setContent([...S.selected], b.dataset.t === "auto" ? null : b.dataset.t);
+    return setContent(targetIds(), b.dataset.t === "auto" ? null : b.dataset.t);
   }
   if (b.dataset.sid) {  // Whole shoot menu
     closeSelMenu(true);
@@ -1055,7 +1085,7 @@ function closeInspector() {
 
 function renderInspector() {
   const ins = $("#inspector");
-  const c = S.inspected && S.byId.get(S.inspected); if (!c) return closeInspector();
+  const c = S.active && S.byId.get(S.active); if (!c) return closeInspector();
   const s = S.sessById.get(c.session_id) || {};
   const r = roll(c), sp = Math.round((c.speech_ratio || 0) * 100);
   const kv = [
@@ -1073,18 +1103,15 @@ function renderInspector() {
       ${inspectorPlayerHtml(c)}
       <div id="ins-info"></div></div>`;
     ins.dataset.id = c.id;
-    $("#ins-close").addEventListener("click", () => {
-      // With other clips ticked as well, closing only hides the inspector and keeps the selection
-      if (S.selected.size > 1) { S.inspected = null; renderSelection(); } else clearSelection();
-    });
+    $("#ins-close").addEventListener("click", clearActive);  // the ticks stay
     bindInspectorPlayer();
     playerLoad(c.id);
   }
-  // With other clips ticked too, the title says this panel is about one clip, not the whole selection
-  const others = S.selected.size > 1;
-  $("#ins-title").textContent = others ? `1 of ${S.selected.size} selected` : "Selected clip";
-  $("#ins-close").title = others ? "Close (keeps the selection)" : "Close (Esc)";
-  $("#ins-close").setAttribute("aria-label", others ? "Close the inspector and keep the selection" : "Close the inspector and clear the selection");
+  // The title says how this clip relates to the ticked ones, since the bar acts on those
+  const n = S.selected.size;
+  $("#ins-title").textContent = !n ? "This clip" : S.selected.has(c.id) ? `1 of ${n} selected` : "Viewing (not selected)";
+  $("#ins-close").title = n ? "Close (Esc). Your ticked clips stay ticked" : "Close (Esc)";
+  $("#ins-close").setAttribute("aria-label", "Close the inspector");
   $("#ins-info").innerHTML = `
     <div class="ins-name" title="${esc(c.name)}">${breakable(c.name)}</div><div class="ins-path" title="${esc(c.folder)}">${breakable(c.folder)}</div>
     ${c.error ? `<p class="hint is-err">Couldn't fully read this file: ${esc(c.error)}</p>` : ""}
@@ -1135,12 +1162,15 @@ document.addEventListener("keydown", (e) => {
   // tick box, Space ticks it (the browser does that) instead of playing, and Enter does nothing.
   if ((k === " " || k === "enter") && e.target.matches("button, input[type=checkbox]")) return;
   // Esc while typing in a text field (search, shoot name, location): the first Esc just leaves
-  // the field, and the next one clears the selection. Leaving a shoot field saves it, like Enter.
+  // the field, and the next ones work as below. Leaving a shoot field saves it, like Enter.
   if (k === "escape" && e.target.matches("input:not([type=checkbox]), textarea")) { e.target.blur(); return; }
-  // Esc in a menu-style select (like the inspector's colour profile) clears the selection straight away
-  if (k === "escape" && e.target.matches("select")) return clearSelection();
+  // Esc steps back one thing at a time: first it closes the inspector (the active clip), then a
+  // second Esc unticks everything. This includes Esc in a menu-style select like the colour profile.
+  if (k === "escape") { e.preventDefault(); return S.active ? clearActive() : clearSelection(); }
   if (e.target.matches("input:not([type=checkbox]), select, textarea")) return;  // tick boxes still take A, B, X, ⌘A…
-  const ids = [...S.selected];
+  const ids = targetIds();  // the ticked clips, or the clip you're viewing when nothing is ticked
+  // The clip Space and Enter preview: the active one, or the only ticked clip when none is active
+  const previewId = S.active || (S.selected.size === 1 ? [...S.selected][0] : null);
   if ((e.metaKey || e.ctrlKey) && k === "a") { e.preventDefault(); return selectAll(); }
   if ((e.metaKey || e.ctrlKey) && k === "i") { e.preventDefault(); return invertSelection(); }
   if ((e.metaKey || e.ctrlKey) && k === "z" && !e.shiftKey) { if (undoFromKeyboard()) e.preventDefault(); return; }
@@ -1148,16 +1178,17 @@ document.addEventListener("keydown", (e) => {
   // Space plays or pauses the clip in the inspector; Enter opens the larger preview
   if (k === " ") {
     e.preventDefault();  // never scroll the grid
-    if (S.inspected) return togglePlay();
-    if (ids.length) toast("Click a clip to play it.");
+    if (previewId && previewId !== S.active) setActive(previewId);
+    if (previewId) return togglePlay();
+    if (S.selected.size) toast("Click a clip to play it.");
     return;
   }
-  if (k === "enter" && ids.length === 1 && S.inspected) { e.preventDefault(); return openBig(ids[0]); }
-  if (k === "escape") return clearSelection();
+  if (k === "enter" && previewId) { e.preventDefault(); return openBig(previewId); }
   if (k === "a" && ids.length) return setRoll(ids, "A-Roll");
   if (k === "b" && ids.length) return setRoll(ids, "B-Roll");
   // Shift-X includes the whole selection (only the excluded clips in it change).
-  // X excludes the whole selection together. Only when every selected clip is already excluded
+  // X excludes the whole selection together (or the clip you're viewing when nothing is ticked).
+  // Only when every one of them is already excluded
   // does it include them all again, so a mixed selection never ends up half and half.
   if (k === "x" && e.shiftKey && ids.length) return setExcluded(ids, false);
   if (k === "x" && ids.length) {
@@ -1171,13 +1202,19 @@ document.addEventListener("keydown", (e) => {
     if (n <= CONTENT_TAGS.length) return setContent(ids, CONTENT_TAGS[n - 1]);
   }
   // J K L shuttle, , and . step a frame, M mutes: for the clip in the inspector
-  if (S.inspected && playerKey(e, k)) return;
+  if (S.active && playerKey(e, k)) return;
+  // ← → move the active clip through the clips you can see, without touching the ticks.
+  // Shift-← → also ticks the clip you leave and the one you arrive at, to grow a run of ticks.
   if (k === "arrowright" || k === "arrowleft") {
     e.preventDefault();
     const order = visibleClips().map((c) => c.id);
-    const cur = S.anchor ? order.indexOf(S.anchor) : -1;
+    const from = S.active || S.anchor;
+    const cur = from ? order.indexOf(from) : -1;
     const next = order[Math.max(0, Math.min(order.length - 1, cur + (k === "arrowright" ? 1 : -1)))];
-    if (next) { selectOnly(next); $(`.card[data-id="${next}"]`)?.scrollIntoView({ block: "nearest" }); }
+    if (!next) return;
+    if (e.shiftKey) { if (cur >= 0) S.selected.add(order[cur]); S.selected.add(next); }
+    setActive(next);
+    $(`.card[data-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
   }
 });
 
@@ -1624,7 +1661,7 @@ function bindInspectorPlayer() {
 // Double-click a card, press Enter, or use the button under the inspector's player. Esc or Space closes it.
 function openBig(id) {
   const c = S.byId.get(id); if (!c) return;
-  if (PL.id !== id || S.selected.size !== 1 || !S.selected.has(id)) selectOnly(id);  // make it the selected clip first
+  if (PL.id !== id || S.active !== id) setActive(id);  // make it the active clip first (the ticks stay)
   const wasPlaying = PL.started && !video.paused;
   PL.big = true;
   $("#viewer").classList.remove("hidden");
@@ -1679,7 +1716,7 @@ function nextClip(dir) {
   const order = visibleClips().map((c) => c.id);
   const next = order[order.indexOf(PL.id) + dir];
   if (!next) return;
-  selectOnly(next);  // loads it into the player
+  setActive(next);  // loads it into the player
   $(`.card[data-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
   if (playable(S.byId.get(next))) playerStart(true);
 }
@@ -1844,7 +1881,7 @@ function renderOrgSummary(p = null) {
 $("#org-summary").addEventListener("click", (e) => {
   if (!e.target.closest("#btn-review-excluded")) return;
   S.filters = { flags: new Set(["Excluded"]) };
-  S.selected.clear();
+  S.selected.clear(); S.active = null;
   show("review");
   renderReview();
 });
