@@ -511,7 +511,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 
 /* ------------------------------------------------------------------ review */
 /* Facet headings, checkboxes, the toolbar title and the cards all start 24px in */
-.review-body { flex: 1; display: grid; grid-template-columns: var(--facets-w) 1fr auto; min-height: 0; }
+.review-body { flex: 1; display: grid; grid-template-columns: var(--facets-w) 1fr auto; min-height: 0; position: relative; }
 .facets { border-right: var(--bw) solid var(--line); overflow-y: auto; padding: var(--s-4) var(--s-3) var(--s-7); background: var(--bg-2); }
 .facet { margin-bottom: var(--s-4); }
 .facet-h {
@@ -659,8 +659,10 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
    .ins-body keeps a fixed width, so the content slides out rather than squashing.
    visibility waits until the slide has finished before hiding (and un-hides at once on open),
    which also keeps a closed inspector's buttons out of the Tab order. */
+/* --ins-w-user is set on #view-review only after you drag the edge (app.js, applyInspectorWidth);
+   without it the inspector keeps its standard width. */
 .inspector {
-  width: var(--inspector-w); overflow-x: hidden; overflow-y: auto;
+  width: var(--ins-w-user, var(--inspector-w)); overflow-x: hidden; overflow-y: auto;
   border-left: var(--bw) solid var(--line); background: var(--bg-2);
   transition: width var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), visibility 0s;
 }
@@ -668,8 +670,21 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   width: 0; border-left-color: transparent; visibility: hidden;
   transition: width var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), visibility 0s linear var(--dur-2);
 }
-.ins-body { width: calc(var(--inspector-w) - var(--bw)); padding: var(--s-4) var(--s-5) var(--s-7); }
+.ins-body { width: calc(var(--ins-w-user, var(--inspector-w)) - var(--bw)); padding: var(--s-4) var(--s-5) var(--s-7); }
 /* Title row with the close button. The button's right edge lines up with the content's. */
+/* The drag handle sits over the inspector's left border (app.js keeps its position in step).
+   It's wider than the line so it's easy to grab; the line itself lights up on hover, drag or focus. */
+.ins-resize {
+  position: absolute; top: 0; bottom: 0; z-index: 6; width: var(--s-2); cursor: col-resize; touch-action: none;
+  display: flex; justify-content: center;
+}
+.ins-resize::after { content: ""; width: var(--bw); height: 100%; background: transparent; transition: background-color var(--dur-1) var(--ease); }
+.ins-resize:hover::after, .ins-resize.dragging::after { background: var(--accent); }
+.ins-resize:focus-visible { outline: none; }
+.ins-resize:focus-visible::after { width: calc(var(--bw) * 2); background: var(--accent); }
+/* While dragging, the width follows the pointer straight away instead of sliding */
+.review-body.resizing .inspector { transition: none; }
+.review-body.resizing { cursor: col-resize; user-select: none; }
 .ins-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-2); }
 .ins-top h4 { margin: 0; }
 .btn.icon-only.sm { width: var(--h-sm); }
@@ -1084,8 +1099,8 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 @media (max-width: 1280px) {
   .search input { width: var(--search-w-narrow); }
   .review-body { grid-template-columns: var(--facets-w-narrow) 1fr auto; }
-  .inspector { width: var(--inspector-w-narrow); }
-  .ins-body { width: calc(var(--inspector-w-narrow) - var(--bw)); }
+  .inspector { width: var(--ins-w-user, var(--inspector-w-narrow)); }
+  .ins-body { width: calc(var(--ins-w-user, var(--inspector-w-narrow)) - var(--bw)); }
 }
 @media (max-width: 1140px) {
   #view-review .summary { display: none; }

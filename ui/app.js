@@ -1147,6 +1147,93 @@ function renderInspector() {
   $("#ins-exclude").addEventListener("click", () => updateClips([c.id], { excluded: !c.excluded }).catch(reportFailure));
 }
 
+/* inspector width */
+// The inspector's left edge can be dragged to make it wider (a bigger player) or narrower. The width
+// is remembered in the inspector_width setting. Until you drag it, the inspector keeps its standard
+// size (320px, or 280px in a smaller window). Double-click the edge, or press Return on it, to go back.
+const INS_MIN = 280, INS_MAX = 560;  // the same limits as INSPECTOR_WIDTH_RANGE in server.py
+const GRID_MIN = 320;                // never squeeze the clips narrower than about one card
+const insResize = $("#ins-resize");
+let insSaveTimer = null;
+
+// The widest the inspector can be in this window: up to INS_MAX, as long as the clips keep GRID_MIN
+function insMaxNow() {
+  const body = $("#view-review .review-body").getBoundingClientRect().width;
+  if (!body) return INS_MAX;  // Review isn't on screen, so there's nothing to measure yet
+  const facets = $("#view-review .facets").getBoundingClientRect().width;
+  return Math.max(INS_MIN, Math.min(INS_MAX, body - facets - GRID_MIN));
+}
+
+// Puts the saved width on the page, or takes it off for the standard size. In a window too small
+// for the saved width the inspector just shows less; the saved number stays, so it comes back.
+function applyInspectorWidth() {
+  const px = S.settings.inspector_width;
+  if (px == null) $("#view-review").style.removeProperty("--ins-w-user");
+  else $("#view-review").style.setProperty("--ins-w-user", `${Math.round(Math.min(insMaxNow(), Math.max(INS_MIN, px)))}px`);
+  placeInsResize();
+}
+
+// Keeps the handle over the inspector's left edge, and only shows it while the inspector is open
+function placeInsResize() {
+  const ins = $("#inspector");
+  const open = !ins.classList.contains("closed") && ins.offsetWidth > 0;
+  insResize.classList.toggle("hidden", !open);
+  if (!open) return;
+  insResize.style.left = `${ins.offsetLeft - insResize.offsetWidth / 2}px`;
+  insResize.setAttribute("aria-valuenow", String(ins.offsetWidth));
+  insResize.setAttribute("aria-valuemin", String(INS_MIN));
+  insResize.setAttribute("aria-valuemax", String(Math.round(insMaxNow())));
+}
+
+// A new width (null = the standard size): shown at once, saved a moment later so dragging or
+// holding an arrow key doesn't write the settings file on every step
+function setInspectorWidth(px) {
+  S.settings.inspector_width = px == null ? null : Math.round(px);
+  applyInspectorWidth();
+  clearTimeout(insSaveTimer);
+  insSaveTimer = setTimeout(() => api("save_settings", { settings: { inspector_width: S.settings.inspector_width } }).catch(() => {}), 400);
+}
+
+insResize.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  insResize.setPointerCapture(e.pointerId);
+  const body = $("#view-review .review-body");
+  const right = body.getBoundingClientRect().right;  // the inspector's right edge doesn't move
+  body.classList.add("resizing");
+  insResize.classList.add("dragging");
+  const move = (ev) => {
+    setInspectorWidth(Math.max(INS_MIN, Math.min(insMaxNow(), right - ev.clientX)));
+  };
+  const end = () => {
+    insResize.removeEventListener("pointermove", move);
+    insResize.removeEventListener("pointerup", end);
+    insResize.removeEventListener("pointercancel", end);
+    body.classList.remove("resizing");
+    insResize.classList.remove("dragging");
+  };
+  insResize.addEventListener("pointermove", move);
+  insResize.addEventListener("pointerup", end);
+  insResize.addEventListener("pointercancel", end);
+});
+insResize.addEventListener("dblclick", () => setInspectorWidth(null));
+// ← makes it wider (the edge moves left), → narrower; Shift for bigger steps. Return: standard size.
+// These keys stop here, so ← → don't also move to another clip.
+insResize.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault(); e.stopPropagation();
+    const step = (e.shiftKey ? 64 : 16) * (e.key === "ArrowLeft" ? 1 : -1);
+    // Step from the width it's heading for, not the one on screen, which is still sliding after the last key
+    const from = S.settings.inspector_width ?? $("#inspector").offsetWidth;
+    setInspectorWidth(Math.max(INS_MIN, Math.min(insMaxNow(), from + step)));
+  } else if (e.key === "Enter") {
+    e.preventDefault(); e.stopPropagation();
+    setInspectorWidth(null);
+  }
+});
+new ResizeObserver(() => placeInsResize()).observe($("#inspector"));
+new ResizeObserver(() => applyInspectorWidth()).observe($("#view-review .review-body"));
+
 /* keyboard */
 document.addEventListener("keydown", (e) => {
   if (S.view !== "review" || topLayer()) return;  // a dialog or the run overlay is open: leave its keys alone
@@ -2617,6 +2704,7 @@ $("#btn-licence-files").addEventListener("click", () => api("reveal_licences").t
   try {
     const st = await api("state");
     S.settings = st.settings; S.levelsMeta = st.levels; S.exif = st.exiftool;
+    applyInspectorWidth();
     S.nameTokens = st.name_tokens; S.defaultTemplate = st.default_template;
     S.presets = st.presets;
     if (st.presets.notes.length) toast(st.presets.notes.join(" "), false, true);

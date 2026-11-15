@@ -63,7 +63,9 @@ DEFAULT_SETTINGS = {
     "player_volume": 1.0,            # 0-1. Sound is on by default: hearing a clip is how you tell A-Roll from B-Roll
     "player_muted": False,
     "preview_hint_seen": False,      # the one-time "Hover to scrub · Space to play" tip has been shown
+    "inspector_width": None,         # Review inspector width in px after you drag its edge; None = the standard size
 }
+INSPECTOR_WIDTH_RANGE = (280, 560)  # the same limits as INS_MIN / INS_MAX in app.js
 RECENT_LIMIT = 8  # how many recent Clients and Projects to offer
 
 CLIP_FIELDS = (
@@ -129,6 +131,12 @@ class Api:
 
     def save_settings(self, settings: dict):
         for k, v in (settings or {}).items():
+            if k == "inspector_width" and v is not None:
+                # A number in range, or the standard size if it isn't a sensible number
+                try:
+                    v = max(INSPECTOR_WIDTH_RANGE[0], min(INSPECTOR_WIDTH_RANGE[1], int(v)))
+                except (TypeError, ValueError):
+                    v = None
             if k in DEFAULT_SETTINGS or k == "job_levels_added":
                 self.settings[k] = v
         save_settings(self.settings)
