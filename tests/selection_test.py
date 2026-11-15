@@ -2,23 +2,24 @@
 
 Run it with:   .venv/bin/python tests/selection_test.py
 
-The rules (see renderContinue(), setExcluded() and keepOnlySelected() in ui/app.js):
-  - The selection is temporary and only for bulk actions. What gets organised is decided by the
-    `excluded` flag alone, and Continue never changes it.
+The rules (see renderContinue(), organiseCounts(), scopeIds() and setExcluded() in ui/app.js):
+  - Continue never changes the `excluded` flag. With nothing ticked, Organise takes every included
+    clip. With clips ticked, it takes only those (the "scope"): ticked clips that are excluded or
+    duplicates are still skipped, and unticked clips aren't touched at all.
   - Include only touches the excluded clips you selected, so it adds to what's already included.
   - X excludes the whole selection; only when all of it is already excluded does it include it.
     Shift-X always includes the whole selection.
-  - Keep only selected excludes every other clip (and includes any selected clip that was excluded);
-    its Undo puts back each clip's previous state exactly.
   - Exclusions survive regrouping and a rescan of the same folder (the same clip id).
 
 The page does these through update_clips, so this test makes the same Api calls and checks:
   - the exact scenario: select 65 of 71, Exclude the other 6, continue, go back, select 3 of the
     excluded clips, Include, continue: 68 included
-  - Keep only selected + Undo, a mixed selection with Include / Exclude / X / Shift-X, Select all excluded
+  - a mixed selection with Include / Exclude / X / Shift-X, Select all excluded
   - regroup and rescan keep exclusions
-  - the Continue button's count = the Organise summary = the preview = the run, in Copy and Move,
-    with duplicates and misfires in the set, and excluded clips are never touched
+  - the scope: nothing / some / all ticked, ticked excluded clips and duplicates, tick 65, continue,
+    go back, tick 3 more (68), build_plan() left pure
+  - the Continue button's count = the Organise summary = the preview = the run = the history = the
+    CSV, in Copy and Move (with and without a scope), and excluded clips are never touched
 
 It never touches your real footage or ClipSort's real settings: everything happens in a temporary
 folder, which is deleted at the end.
@@ -100,16 +101,6 @@ def x_key(api: Api, selected) -> list[str]:
     return set_excluded(api, selected, not all_excluded)
 
 
-def keep_only(api: Api, selected: set[str]) -> dict:
-    """Keep only selected (after the confirmation). Returns the 'before' states Undo restores."""
-    exclude = [c["id"] for c in api.scanner.clips if c["id"] not in selected and not c.get("excluded")]
-    include = [c["id"] for c in api.scanner.clips if c["id"] in selected and c.get("excluded")]
-    before = {i: bool(api.scanner.clip(i).get("excluded")) for i in exclude + include}
-    api.update_clips(exclude, {"excluded": True})
-    api.update_clips(include, {"excluded": False})
-    return before
-
-
 def undo(api: Api, before: dict) -> None:
     """undoable()'s Undo: each clip goes back to the value it had."""
     for value in (True, False):
@@ -118,30 +109,44 @@ def undo(api: Api, before: dict) -> None:
             api.update_clips(ids, {"excluded": value})
 
 
-def button_count(api: Api) -> int:
-    """organiseCounts() in app.js: what "Continue with N of 71 clips" and the Organise summary say."""
-    clips = api.scanner.clips
+def button_count(api: Api, ticked=None) -> int:
+    """organiseCounts() in app.js: what "Continue with N of 71 clips" (or, with clips ticked,
+    "Continue with N selected") and the Organise summary say."""
+    clips = api.scanner.clips if not ticked else [c for c in api.scanner.clips if c["id"] in set(ticked)]
     excluded = sum(1 for c in clips if c.get("excluded"))
     dups = sum(1 for c in clips if not c.get("excluded") and c.get("duplicate_of")) if api.settings.get("skip_duplicates") else 0
     return len(clips) - excluded - dups
 
 
-def counts(api: Api, dest: Path) -> dict:
-    p = api.preview({"destination": str(dest)})
+def counts(api: Api, dest: Path, ticked=None) -> dict:
+    p = api.preview({"destination": str(dest)}, sorted(ticked) if ticked else None)
     assert p["ok"], p
     reasons = [s["reason"] for s in p["skipped"]]
     return {"going": p["count"], "excluded": reasons.count("Excluded"), "dups": reasons.count("Duplicate")}
 
 
-def run(api: Api, dest: Path, action: str) -> dict:
+def run(api: Api, dest: Path, action: str, ticked=None) -> dict:
     api.settings.update(destination=str(dest), action=action)
-    r = api.organise({})
+    r = api.organise({}, sorted(ticked) if ticked else None)
     assert r["ok"], r
     while api.organiser.progress.get("state") == "running":
         time.sleep(0.1)
     p = api.organise_progress()
     assert p["state"] == "done", p
     return p["result"]
+
+
+def walk(tree: dict):
+    """Every folder in a preview tree (to add up its file counts)."""
+    yield tree
+    for k, v in tree.items():
+        if k != "__files__":
+            yield from walk(v)
+
+
+def csv_rows(path: str) -> int:
+    with open(path, encoding="utf-8") as f:
+        return sum(1 for _ in f) - 1
 
 
 def files_in(folder: Path) -> list[str]:
@@ -235,19 +240,50 @@ def main() -> int:
     set_excluded(api, sel_ex, False)
     check("Include brings all 71 back", not excluded_ids(api))
 
-    print("\nKeep only selected, then Undo")
-    set_excluded(api, six[:2], True)                        # 2 excluded by hand first
-    keep = set(normal[:10]) | {six[0]}                      # 10 included + 1 excluded selected
-    before_state = state(api)
-    others = [i for i in ids if i not in keep and not before_state[i]]
-    check("the confirmation would say \"Exclude the other 59 clips?\"", len(others) == 59, len(others))
-    before = keep_only(api, keep)
-    check("only the 11 selected clips are included", set(ids) - excluded_ids(api) == keep)
-    c = counts(api, dest)
-    check("Organise takes 11 (none of them are duplicates of included clips)", c["going"] == 11 == button_count(api), c)
-    undo(api, before)
-    check("Undo restores every clip's previous state exactly (2 hand-excluded stay excluded)", state(api) == before_state)
-    set_excluded(api, ids, False)
+    print("\nScope: Organise takes only the ticked clips, and never changes exclusions")
+    snapshot = state(api)
+    c = counts(api, dest, None)
+    check("nothing ticked: every included clip goes (69: 71 less 2 duplicates)", c["going"] == 69 == button_count(api), c)
+    everything = set(ids)
+    c = counts(api, dest, everything)
+    check("all 71 ticked: the same 69 go", c == {"going": 69, "excluded": 0, "dups": 2} and button_count(api, everything) == 69, c)
+    sixty_five = set(normal[:65])
+    c = counts(api, dest, sixty_five)
+    check("65 ticked (no duplicates among them): 65 go, nothing skipped",
+          c == {"going": 65, "excluded": 0, "dups": 0} and button_count(api, sixty_five) == 65, c)
+    p = api.preview({"destination": str(dest)}, sorted(sixty_five))
+    check("the preview says 65 of 71 were ticked", p["scope"] == {"ticked": 65, "of": 71, "organised": 65}, p["scope"])
+    check("only ticked clips are in the folder preview",
+          {e["id"] for e in p["examples"]} <= sixty_five and sum(v.get("__files__", 0) for v in walk(p["tree"])) == 65)
+    # Tick 65, continue, go back, tick 3 more, continue: 68
+    sixty_eight = sixty_five | set(normal[65:]) | set(misfire_ids)
+    sixty_eight = set(list(sorted(sixty_eight, key=ids.index))[:68])
+    c = counts(api, dest, sixty_eight)
+    check("tick 3 more (68 ticked): 68 go", len(sixty_eight) == 68 and c["going"] == 68 == button_count(api, sixty_eight), c)
+    check("scoped previews changed no clip's excluded flag", state(api) == snapshot)
+    # Ticked clips that are excluded or duplicates are still skipped
+    set_excluded(api, normal[:3], True)
+    mixed_scope = sixty_five | dup_ids
+    c = counts(api, dest, mixed_scope)
+    check("65 + 2 duplicates ticked, 3 of them excluded: 62 go, 3 excluded and 2 duplicates skipped",
+          c == {"going": 62, "excluded": 3, "dups": 2} and button_count(api, mixed_scope) == 62, c)
+    p = api.preview({"destination": str(dest)}, sorted(mixed_scope))
+    check("unticked clips aren't listed as skipped", {s["id"] for s in p["skipped"]} <= mixed_scope)
+    set_excluded(api, normal[:3], False)
+    # build_plan() is a pure function: the scope goes in as an argument and the clips are unchanged
+    import copy
+    before_clips = copy.deepcopy(api.scanner.clips)
+    plan = organiser.build_plan(api.scanner.clips, api.scanner.sessions, {"destination": str(dest)}, sixty_five)
+    check("build_plan(…, only_ids) leaves every clip exactly as it was", api.scanner.clips == before_clips)
+    check("build_plan with no scope still plans every included clip", len(organiser.build_plan(
+        api.scanner.clips, api.scanner.sessions, {"destination": str(dest), "skip_duplicates": True})["items"]) == 69)
+    check("a stale id in the scope is ignored", organiser.build_plan(
+        api.scanner.clips, api.scanner.sessions, {"destination": str(dest)}, sixty_five | {"gone"})["scope"]["ticked"] == 65)
+    set_excluded(api, [normal[0]], True)
+    r = api.organise({"destination": str(dest)}, [normal[0]])
+    check("a scope where every ticked clip is excluded can't run, and says why",
+          not r["ok"] and "selected clip" in r["message"], r)
+    set_excluded(api, [normal[0]], False)
 
     print("\nExclusions survive regroup and rescan")
     set_excluded(api, six, True)
@@ -280,18 +316,45 @@ def main() -> int:
     review = [f for f in files_in(dest) if f.startswith("_Review")]
     check("both misfires went to _Review / Misfires", len(review) == 2, review)
 
-    print("\nMove: button = summary = preview = run, excluded clips untouched, undo puts them back")
-    keep_only(api, set(normal[:5]) | misfire_ids)   # 5 normal + 2 misfires
+    print("\nCopy with a scope: button = banner = preview = run = history = CSV")
+    ticked = set(normal[:20]) | {six[0]} | dup_ids   # 20 normal + 1 excluded + 2 duplicates
+    dest3 = TMP / "dest-scoped-copy"
+    dest3.mkdir()
+    flags = state(api)
+    c = counts(api, dest3, ticked)
+    res = run(api, dest3, "copy", ticked)
+    hist = api.history(str(dest3))[0]
+    check(f"button {button_count(api, ticked)}, preview {c['going']}, run copied {res['processed']}, "
+          f"history {hist['scope'] and hist['scope']['organised']}",
+          button_count(api, ticked) == c["going"] == res["processed"] == hist["count"] == hist["scope"]["organised"] == 20,
+          (button_count(api, ticked), c, res["processed"], hist))
+    check("the result says it was a scope of 23 ticked of 71", res["scope"] == {"ticked": 23, "of": 71, "organised": 20}, res["scope"])
+    check("20 files in the destination, none unticked or excluded",
+          {Path(f).name for f in files_in(dest3)} == {api.scanner.clip(i)["name"] for i in normal[:20]})
+    check("the catalogue and Resolve CSVs have 20 rows each",
+          csv_rows(res["exports"]["catalogue"]) == 20 and csv_rows(res["exports"]["resolve"]) == 20,
+          (csv_rows(res["exports"]["catalogue"]), csv_rows(res["exports"]["resolve"])))
+    check("the run changed no clip's excluded flag", state(api) == flags)
+
+    print("\nMove with a scope: only the ticked clips move, undo puts them back")
+    ticked = set(normal[:5]) | misfire_ids | set(six[:2])   # 5 normal + 2 misfires + 2 excluded
     dest2 = TMP / "dest-move"
     dest2.mkdir()
-    c = counts(api, dest2)
+    c = counts(api, dest2, ticked)
+    p = api.preview({"destination": str(dest2)}, sorted(ticked))
     src_before = files_in(src)
-    res = run(api, dest2, "move")
-    check(f"button {button_count(api)}, preview {c['going']}, run moved {res['processed']}",
-          button_count(api) == c["going"] == res["processed"] == 7, (button_count(api), c, res["processed"]))
-    check("64 files still in the source (every excluded clip stayed)", len(files_in(src)) == 64, len(files_in(src)))
+    res = run(api, dest2, "move", ticked)
+    hist = api.history(str(dest2))[0]
+    check(f"Move confirmation {p['count']}, button {button_count(api, ticked)}, run moved {res['processed']}, history {hist['count']}",
+          p["count"] == button_count(api, ticked) == c["going"] == res["processed"] == hist["scope"]["organised"] == 7,
+          (p["count"], button_count(api, ticked), c, res["processed"], hist))
+    check("the 2 ticked excluded clips were skipped, not moved", c["excluded"] == 2)
+    check("64 files still in the source (every unticked and excluded clip stayed)", len(files_in(src)) == 64, len(files_in(src)))
+    check("both misfires went to _Review / Misfires", len([f for f in files_in(dest2) if f.startswith("_Review")]) == 2)
     u = api.undo(res["manifest"])
     check("undo restores every moved file", u["ok"] and files_in(src) == src_before, u)
+    check("history shows the run as undone, still with its scope",
+          api.history(str(dest2))[0]["undone"] and api.history(str(dest2))[0]["scope"]["organised"] == 7)
 
     print("\nExclusion is only a flag")
     set_excluded(api, ids, False)

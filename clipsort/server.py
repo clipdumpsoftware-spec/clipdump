@@ -64,6 +64,7 @@ DEFAULT_SETTINGS = {
     "player_muted": False,
     "preview_hint_seen": False,      # the one-time "Hover to scrub · Space to play" tip has been shown
     "inspector_width": None,         # Review inspector width in px after you drag its edge; None = the standard size
+    "inspector_collapsed": False,    # Review inspector folded down to a slim strip, for more room for the clips
 }
 INSPECTOR_WIDTH_RANGE = (280, 560)  # the same limits as INS_MIN / INS_MAX in app.js
 RECENT_LIMIT = 8  # how many recent Clients and Projects to offer
@@ -137,6 +138,8 @@ class Api:
                     v = max(INSPECTOR_WIDTH_RANGE[0], min(INSPECTOR_WIDTH_RANGE[1], int(v)))
                 except (TypeError, ValueError):
                     v = None
+            if k == "inspector_collapsed":
+                v = bool(v)
             if k in DEFAULT_SETTINGS or k == "job_levels_added":
                 self.settings[k] = v
         save_settings(self.settings)
@@ -537,21 +540,30 @@ class Api:
                 rest = [r for r in self.settings.get(key, []) if r.casefold() != value.casefold()]
                 self.settings[key] = [value] + rest[: RECENT_LIMIT - 1]
 
-    def preview(self, config: dict):
+    @staticmethod
+    def _scope(scope) -> set[str] | None:
+        """The clips ticked in Review, as a set of ids, or None to organise every included clip.
+        It's only ever read: it never changes a clip's excluded flag or anything on disk."""
+        if not isinstance(scope, list) or not scope:
+            return None
+        return {str(i) for i in scope}
+
+    def preview(self, config: dict, scope: list | None = None):
         cfg = self._config(config)
         if not cfg.get("destination"):
             return {"ok": False, "message": "Choose a destination folder."}
         problem = self._destination_problem(cfg["destination"])
         if problem:
             return {"ok": False, "message": problem}
-        plan = organiser.build_plan(self.scanner.clips, self.scanner.sessions, cfg)
+        plan = organiser.build_plan(self.scanner.clips, self.scanner.sessions, cfg, self._scope(scope))
         examples = plan["items"][:400]
         return {"ok": True, "tree": plan["tree"], "count": len(plan["items"]), "skipped": plan["skipped"],
+                "scope": plan["scope"],
                 "total_bytes": plan["total_bytes"], "destination": plan["destination"],
                 "examples": [{"name": Path(i["dst"]).name, "rel": i["rel"], "id": i["id"],
                               "original": i["original_name"]} for i in examples]}
 
-    def organise(self, config: dict):
+    def organise(self, config: dict, scope: list | None = None):
         lists = ("recent_sources", "recent_clients", "recent_projects")  # kept up to date in self.settings
         self.save_settings({k: v for k, v in (config or {}).items() if k in DEFAULT_SETTINGS and k not in lists})
         cfg = self._config(config, fresh=True)
@@ -566,9 +578,10 @@ class Api:
         problem = self._destination_problem(cfg["destination"])
         if problem:
             return {"ok": False, "message": problem}
-        plan = organiser.build_plan(self.scanner.clips, self.scanner.sessions, cfg)
+        plan = organiser.build_plan(self.scanner.clips, self.scanner.sessions, cfg, self._scope(scope))
         if not plan["items"]:
-            return {"ok": False, "message": "Nothing to organise — every clip is excluded or a duplicate."}
+            which = "selected clip" if plan["scope"] else "clip"
+            return {"ok": False, "message": f"Nothing to organise — every {which} is excluded or a duplicate."}
         # The footage's own drive was unplugged since the scan: every file would fail, so say so now
         drives = {Path(i["src"]).parts[:3] for i in plan["items"]}  # ("/", "Volumes", "T7") for clips on the T7
         unplugged = sorted(filter(None, (missing_drive(Path(*d, "x")) for d in drives)))
@@ -632,7 +645,8 @@ class Api:
                     preset = d.get("preset") if isinstance(d.get("preset"), dict) else {}
                     out.append({"manifest": str(f), "created": d["created"], "action": d["action"],
                                 "count": sum(1 for e in d["entries"] if not e.get("sidecar")), "undone": d.get("undone", False),
-                                "preset": str(preset.get("name") or "")[:80], "preset_modified": bool(preset.get("modified"))})
+                                "preset": str(preset.get("name") or "")[:80], "preset_modified": bool(preset.get("modified")),
+                                "scope": d.get("scope") if isinstance(d.get("scope"), dict) else None})
                 except Exception:
                     continue
         return out

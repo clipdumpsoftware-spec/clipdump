@@ -324,13 +324,19 @@ function pollScan() {
   tick();
 }
 
-async function loadResults(data) {
+// keepTicks: a regroup or an undone Move reloads the same clips, so the ticks (the scope for
+// Organise) stay, minus any clip that's gone. A new scan (or opening ClipSort) starts afresh.
+async function loadResults(data, keepTicks = false) {
   const r = data || (await api("results"));
   playerUnload();
   S.clips = r.clips; S.sessions = r.sessions;
   S.byId = new Map(S.clips.map((c) => [c.id, c]));
   S.sessById = new Map(S.sessions.map((s) => [s.id, s]));
-  S.selected.clear(); S.active = null; S.filters = {};
+  S.selected = keepTicks ? new Set([...S.selected].filter((id) => S.byId.has(id))) : new Set();
+  if (!keepTicks) { ANCHOR.last = null; gridScroll.scrollTop = 0; }  // a new scan starts at the top
+  // The same clips again (a regroup, an undone Move): the clip you were viewing stays active
+  S.active = keepTicks && S.byId.has(S.active) ? S.active : null;
+  S.filters = {};
   enableSteps(S.clips.length > 0);
   $("#step-review-sub").textContent = S.clips.length ? plural(S.clips.length, "file") : "Check categories";
   renderReview();
@@ -399,7 +405,7 @@ $("#grid").addEventListener("click", (e) => {
   S.filters = {}; S.search = ""; $("#search").value = "";
   renderReview();
 });
-$("#zoom").addEventListener("input", (e) => document.documentElement.style.setProperty("--card-w", e.target.value + "px"));
+$("#zoom").addEventListener("input", (e) => anchored(() => document.documentElement.style.setProperty("--card-w", e.target.value + "px")));
 
 /* ------------------------------------------------------------------ review: grid */
 function renderSummary() {
@@ -467,8 +473,11 @@ function renderGrid() {
   }).join("");
 }
 
+// Redraws the whole Review screen: only when the clips shown change (a scan, a filter or search,
+// regrouping, turning auto-tagging on). Clicking a clip never comes here; it only updates classes
+// and the inspector (renderSelection). Your place in the grid is kept (see anchored()).
 function renderReview() {
-  renderSummary(); renderFacets(); renderGrid(); renderSelection();
+  anchored(() => { renderSummary(); renderFacets(); renderGrid(); renderSelection(); });
 }
 
 function refreshCards(ids) {
@@ -574,12 +583,7 @@ function renderSelection() {
     lastAnnounced = n;
   }
 
-  // Keep only selected: only offered while something is selected
-  const keep = $('#sel-row [data-bulk="keep"]');
-  keep.classList.toggle("hidden", !n);
-  const keepChange = keepOnlyChanges();
-  if (!keepChange.exclude.length && !keepChange.include.length) setBarButton(keep, false, "Only the selected clips are included already");
-  else setBarButton(keep, true, "Exclude every clip that isn't selected, so only these go to Organise (asks first)");
+  renderSkipNote();
   // Select all excluded: only offered while some clips are excluded
   const exclTotal = S.clips.filter((c) => c.excluded).length;
   const selEx = $('#sel-row [data-bulk="excluded"]');
@@ -640,7 +644,7 @@ function tickClip(id, range) {
 function setActive(id) {
   if (!S.byId.has(id)) return;
   S.active = id; S.anchor = id;
-  renderSelection();
+  anchored(renderSelection);
   // Screen readers hear which clip is now showing, and how it relates to the ticked clips
   const n = S.selected.size;
   $("#sel-live").textContent = `Viewing ${S.byId.get(id).name}`
@@ -650,17 +654,17 @@ function setActive(id) {
 // Closes the inspector (its close button, a click on empty space, the first Esc). The ticks stay.
 function clearActive() {
   if (!S.active) return;
-  S.active = null;
-  renderSelection();
+  anchored(() => { S.active = null; renderSelection(); });
 }
 
 // Keeps the bar tidy however narrow the window is. The hint can wrap onto two lines; beyond that
 // it takes these steps in order until nothing is cut off:
 //   no key hints (the tooltips still give them), a shorter hint, Whole shoot and Invert move into
-//   a More menu, no hint, and then the other buttons move into More too, lowest data-fold first.
+//   a More menu, no hint, "3 excluded will be skipped" becomes "3 skipped", and then the other
+//   buttons move into More too, lowest data-fold first.
 // The hint stays as long as it can, because it's what tells new users the actions exist.
 // A-Roll / B-Roll never move.
-const FIT_STEPS = ["no-kbd", "short-hint", "fold", "fold", "no-hint"];
+const FIT_STEPS = ["no-kbd", "short-hint", "fold", "fold", "no-hint", "short-skip"];
 const SELMENU = { menu: null, trigger: null };  // the selection-bar menu that's open, and the button that opened it
 function fitSelbar() {
   const bar = $("#selbar"), row = $("#sel-row"), more = $("#btn-sel-more"), hint = $("#sel-hint");
@@ -670,7 +674,7 @@ function fitSelbar() {
   const foldable = $$("#sel-row [data-fold]").filter((b) => !b.classList.contains("hidden"))
     .sort((a, b) => a.dataset.fold - b.dataset.fold);
   // Start from everything showing, then give way one step at a time
-  bar.classList.remove("no-kbd", "short-hint", "no-hint", "compact");
+  bar.classList.remove("no-kbd", "short-hint", "no-hint", "short-skip", "compact");
   foldable.forEach((b) => b.classList.remove("folded"));
   more.classList.add("hidden");
   const foldNext = () => {
@@ -703,24 +707,68 @@ $("#sel-master").addEventListener("change", () => {
   } else selectAll();
 });
 
-// How many clips Organise will take, counted the same way build_plan() does: every clip that isn't
-// excluded, less duplicates when "Skip duplicates" is on. The selection plays no part in it.
-function organiseCounts() {
-  const total = S.clips.length;
-  const excluded = S.clips.filter((c) => c.excluded).length;
-  const dups = S.settings.skip_duplicates ? S.clips.filter((c) => !c.excluded && c.duplicate_of).length : 0;
-  return { total, excluded, dups, going: total - excluded - dups };
+// The scope: the clips ticked in Review, which are all Organise takes while any are ticked.
+// null when nothing is ticked (then every included clip goes). It's sent with each preview and
+// run; it never changes a clip's excluded flag, and the active (viewed) clip plays no part in it.
+function scopeIds() {
+  if (!S.selected.size) return null;
+  return [...S.selected].filter((id) => S.byId.has(id));
 }
 
-// The Continue button says how many clips will go to Organise: "Continue with 65 of 71 clips".
-// Pressing it never changes which clips are excluded.
-function renderContinue() {
-  const { total, excluded, dups, going } = organiseCounts();
-  $("#btn-to-organise-label").textContent = !total ? "Continue"
-    : going === total ? `Continue with ${plural(total, "clip")}` : `Continue with ${going} of ${plural(total, "clip")}`;
-  const left = [excluded && `${excluded} excluded`, dups && plural(dups, "duplicate")].filter(Boolean);
-  $("#btn-to-organise").title = left.length ? `Go to Organise. Left out: ${left.join(", ")}.` : "Go to Organise with every clip";
+// How many clips Organise will take, counted the same way build_plan() does: of the ticked clips
+// (or every clip when none are ticked), those that aren't excluded, less duplicates when
+// "Skip duplicates" is on. Misfires still go, into _Review when "Set aside misfires" is on.
+function organiseCounts() {
+  const total = S.clips.length;
+  const scope = scopeIds();
+  const pool = scope ? scope.map((id) => S.byId.get(id)) : S.clips;
+  const excluded = pool.filter((c) => c.excluded).length;
+  const dups = S.settings.skip_duplicates ? pool.filter((c) => !c.excluded && c.duplicate_of).length : 0;
+  return { total, scoped: !!scope, ticked: pool.length, excluded, dups, going: pool.length - excluded - dups };
 }
+
+// "3 excluded and 2 duplicates": the clips Organise leaves out (of the ticked ones, while ticked)
+function leftOutText({ excluded, dups }) {
+  return [excluded && `${excluded} excluded`, dups && plural(dups, "duplicate")].filter(Boolean).join(" and ");
+}
+
+// The Continue button says what goes to Organise: "Continue with 65 of 71 clips", or with clips
+// ticked "Continue with 68 selected". In a narrow window it shortens to "Continue · 68".
+// Pressing it never changes which clips are excluded; it just opens Organise.
+function renderContinue() {
+  const k = organiseCounts();
+  const { total, going } = k;
+  const left = leftOutText(k);
+  let long, short, label;
+  if (!total) { long = short = label = "Continue"; }
+  else if (k.scoped) {
+    long = `Continue with ${going} selected`;
+    short = `Continue · ${going}`;
+    label = `Continue to Organise with the ${plural(going, "selected clip")}` + (left ? `. ${left} will be skipped.` : "");
+  } else {
+    long = going === total ? `Continue with ${plural(total, "clip")}` : `Continue with ${going} of ${plural(total, "clip")}`;
+    short = going === total ? `Continue · ${total}` : `Continue · ${going} of ${total}`;
+    label = `Continue to Organise with ${going} of ${plural(total, "clip")}` + (left ? `. Left out: ${left}.` : "");
+  }
+  $("#btn-to-organise-label").innerHTML = `<span class="long">${esc(long)}</span><span class="short">${esc(short)}</span>`;
+  $("#btn-to-organise").setAttribute("aria-label", label);
+  $("#btn-to-organise").title = label;
+}
+
+// In the selection bar, while ticked clips include some Organise would skip: "3 excluded will be
+// skipped. Include them". Include them brings the ticked excluded clips back (with Undo).
+function renderSkipNote() {
+  const k = organiseCounts();
+  const left = k.scoped ? leftOutText(k) : "";
+  const skipped = k.excluded + k.dups;
+  $("#sel-skip").classList.toggle("hidden", !left);
+  $("#sel-skip").title = left ? `Of the ticked clips, ${left} won't be organised.` : "";
+  $("#sel-skip-text").innerHTML = left ? `<span class="long">${esc(left)} will be skipped.</span><span class="short">${skipped} skipped.</span>` : "";
+  $("#btn-include-them").classList.toggle("hidden", !(k.scoped && k.excluded));
+}
+$("#btn-include-them").addEventListener("click", () => {
+  setExcluded((scopeIds() || []).filter((id) => S.byId.get(id).excluded), false);
+});
 
 // Select all excluded: selects every excluded clip in the scan, so Include brings them all back at once
 function selectExcluded() {
@@ -732,30 +780,6 @@ function selectExcluded() {
   const visible = new Set(visibleClips().map((c) => c.id));
   const hidden = ids.filter((id) => !visible.has(id)).length;
   if (hidden) toast(`Selected ${plural(ids.length, "excluded clip")}. ${hidden} of them ${noun(hidden, "is", "are")} hidden by your filters or search.`);
-}
-
-// What Keep only selected would change: the other clips that are still included get excluded,
-// and any selected clip that's excluded gets included, so only the selection goes to Organise.
-function keepOnlyChanges() {
-  const exclude = S.clips.filter((c) => !S.selected.has(c.id) && !c.excluded).map((c) => c.id);
-  const include = S.clips.filter((c) => S.selected.has(c.id) && c.excluded).map((c) => c.id);
-  return { exclude, include };
-}
-
-// Keep only selected: asks first ("Exclude the other 59 clips?"), then excludes them. The message
-// that follows has Undo, which puts back exactly the excluded state every clip had before.
-async function keepOnlySelected() {
-  const n = S.selected.size;
-  const { exclude, include } = keepOnlyChanges();
-  if (!n || (!exclude.length && !include.length)) return;
-  const title = exclude.length ? `Exclude the other ${plural(exclude.length, "clip")}?` : `Include the ${plural(include.length, "selected clip")}?`;
-  const body = `Only the ${plural(n, "selected clip")} will go to Organise.`
-    + (exclude.length && include.length ? ` ${plural(include.length, "selected clip")} that ${noun(include.length, "is", "are")} excluded now will be included.` : "")
-    + " Nothing is moved or deleted, and you can undo this.";
-  if (!(await confirmModal(title, body, exclude.length ? `Exclude ${plural(exclude.length, "clip")}` : "Include"))) return;
-  const apply = () => Promise.all([updateClips(exclude, { excluded: true }), updateClips(include, { excluded: false })]);
-  const message = `Kept ${plural(n, "selected clip")}` + (exclude.length ? `, excluded ${plural(exclude.length, "other")}` : "");
-  return undoable([...exclude, ...include], "excluded", message, apply);
 }
 
 // Every clip you can currently see becomes selected, and the ones that were selected aren't any more
@@ -948,7 +972,6 @@ function runBulk(a) {
   if (a === "A-Roll" || a === "B-Roll") return setRoll(ids, a);
   if (a === "exclude") return setExcluded(ids, true);
   if (a === "include") return setExcluded(ids, false);
-  if (a === "keep") return keepOnlySelected();
   if (a === "excluded") return selectExcluded();
   if (a === "all") return selectAll();
   if (a === "invert") return invertSelection();
@@ -1074,18 +1097,82 @@ function inspectorContent(c) {
 // line may break, after "_" / "-" / "/" and before the "." of an extension.
 const breakable = (s) => esc(s).replace(/([_\-/])/g, "$1<wbr>").replace(/\./g, "<wbr>.");
 
-// The inspector closes by sliding its width to zero (see .inspector.closed in styles.css), so the
-// grid takes the space back smoothly. Its old content stays in place while it slides out.
-function closeInspector() {
+/* The inspector is a permanent column on the right, so the grid keeps its width when you click a
+   clip (a changing width would reflow the cards and move the one you clicked). With no clip
+   active it shows a short empty state. It can be collapsed to a slim strip (the toggle in its
+   header, the strip's button, or I) for more room for the clips; that choice is the
+   inspector_collapsed setting.
+   In a small window (S.insNarrow: the clips would get less than GRID_ROOM with the column open)
+   it's automatic instead: it opens when a clip becomes active and folds back to the strip when
+   you close it. The toggle still works there, for as long as the window stays that small.
+   While collapsed, the active clip stays loaded in the hidden inspector, so Space and Enter can
+   open it in the larger preview. */
+const GRID_ROOM = 480;  // px the clips need beside an open inspector: two cards at the standard size
+S.insNarrow = false;
+S.insNarrowOpen = null;  // small window only: true / false after you toggle, null = automatic
+
+function insCollapsed() {
+  if (S.settings.inspector_collapsed) return true;
+  if (!S.insNarrow) return false;
+  return S.insNarrowOpen != null ? !S.insNarrowOpen : !S.active;
+}
+
+// The toggle in the inspector's header, the strip's button and the I key
+function toggleInspector() {
+  const expand = insCollapsed();
+  const hadFocus = !!document.activeElement?.closest("[data-ins-toggle]");
+  if (expand && S.settings.inspector_collapsed) saveInspectorCollapsed(false);
+  if (S.insNarrow) S.insNarrowOpen = expand;  // only for this small window; the setting stays as it was
+  else if (!expand) saveInspectorCollapsed(true);
+  if (!expand) { stopShuttle(); video.pause(); }  // nothing plays where you can't see it
+  anchored(renderInspector);
+  if (hadFocus) $(expand ? "#ins-main [data-ins-toggle]" : "#ins-strip [data-ins-toggle]")?.focus();
+  $("#sel-live").textContent = expand ? "Inspector shown" : "Inspector collapsed";
+}
+function saveInspectorCollapsed(on) {
+  S.settings.inspector_collapsed = on;
+  api("save_settings", { settings: { inspector_collapsed: on } }).catch(() => {});
+}
+document.addEventListener("click", (e) => { if (e.target.closest("#inspector [data-ins-toggle]")) toggleInspector(); });
+
+// Is the window too small for an open inspector beside the clips? Checked whenever Review's size changes.
+function updateInsNarrow() {
+  const body = $("#view-review .review-body").getBoundingClientRect().width;
+  if (!body) return;  // Review isn't on screen
+  const narrow = body - $("#view-review .facets").getBoundingClientRect().width - INS_MIN < GRID_ROOM;
+  if (narrow === S.insNarrow) return;
+  S.insNarrow = narrow;
+  S.insNarrowOpen = null;  // a new window size starts automatic again
+  renderInspector();
+}
+
+// The button that collapses the inspector, in its header (the strip has the one that opens it)
+const insCollapseButton = () => `<button class="btn ghost icon-only sm" data-ins-toggle aria-controls="inspector" aria-expanded="true"
+  aria-label="Collapse the inspector" title="Collapse the inspector (I)">${icon("panel", "sm")}</button>`;
+
+// No clip active: a calm note saying what the column is for. Nothing is loaded in the player.
+function renderInsEmpty() {
   const ins = $("#inspector");
-  if (ins.contains(document.activeElement)) document.activeElement.blur();  // don't leave focus on something hidden
-  ins.classList.add("closed");
-  if (PL.id) playerUnload();  // closing the inspector stops playback
+  if (ins.contains(document.activeElement) && !document.activeElement.closest("[data-ins-toggle]")) document.activeElement.blur();
+  if (PL.id) playerUnload();  // the clip that was showing stops
+  if (ins.dataset.id === "empty") return;
+  ins.dataset.id = "empty";
+  $("#ins-main").innerHTML = `<div class="ins-body ins-empty">
+    <div class="ins-top"><h4>Inspector</h4>${insCollapseButton()}</div>
+    <div class="ins-empty-msg">
+      <span class="ins-empty-icon">${icon("play")}</span>
+      <p class="ins-empty-t">Select a clip to preview</p>
+      <p class="hint">Click a clip to see it here. <kbd>Space</kbd> plays it, and <kbd>←</kbd> <kbd>→</kbd> move to the next one.</p>
+    </div></div>`;
 }
 
 function renderInspector() {
   const ins = $("#inspector");
-  const c = S.active && S.byId.get(S.active); if (!c) return closeInspector();
+  const collapsed = insCollapsed();
+  ins.classList.toggle("collapsed", collapsed);
+  $("#ins-strip [data-ins-toggle]").setAttribute("aria-expanded", "false");
+  placeInsResize();
+  const c = S.active && S.byId.get(S.active); if (!c) return renderInsEmpty();
   const s = S.sessById.get(c.session_id) || {};
   const r = roll(c), sp = Math.round((c.speech_ratio || 0) * 100);
   const kv = [
@@ -1097,9 +1184,9 @@ function renderInspector() {
   // The player at the top is only rebuilt when a different clip is selected, so changing the roll
   // or profile of the clip that's playing doesn't interrupt it. Everything under it is redrawn.
   if (ins.dataset.id !== c.id || PL.id !== c.id) {
-    ins.innerHTML = `<div class="ins-body">
+    $("#ins-main").innerHTML = `<div class="ins-body">
       <div class="ins-top"><h4 id="ins-title">Selected clip</h4>
-        <button class="btn ghost icon-only sm" id="ins-close">${icon("x", "sm")}</button></div>
+        <span class="ins-top-r">${insCollapseButton()}<button class="btn ghost icon-only sm" id="ins-close">${icon("x", "sm")}</button></span></div>
       ${inspectorPlayerHtml(c)}
       <div id="ins-info"></div></div>`;
     ins.dataset.id = c.id;
@@ -1110,8 +1197,8 @@ function renderInspector() {
   // The title says how this clip relates to the ticked ones, since the bar acts on those
   const n = S.selected.size;
   $("#ins-title").textContent = !n ? "This clip" : S.selected.has(c.id) ? `1 of ${n} selected` : "Viewing (not selected)";
-  $("#ins-close").title = n ? "Close (Esc). Your ticked clips stay ticked" : "Close (Esc)";
-  $("#ins-close").setAttribute("aria-label", "Close the inspector");
+  $("#ins-close").title = n ? "Close this clip (Esc). Your ticked clips stay ticked" : "Close this clip (Esc)";
+  $("#ins-close").setAttribute("aria-label", "Close this clip");
   $("#ins-info").innerHTML = `
     <div class="ins-name" title="${esc(c.name)}">${breakable(c.name)}</div><div class="ins-path" title="${esc(c.folder)}">${breakable(c.folder)}</div>
     ${c.error ? `<p class="hint is-err">Couldn't fully read this file: ${esc(c.error)}</p>` : ""}
@@ -1133,7 +1220,6 @@ function renderInspector() {
       <button class="btn sm" id="ins-open">${icon("open", "sm")}Open in default app</button>
       <button class="btn sm" id="ins-exclude">${icon("exclude", "sm")}${c.excluded ? "Include" : "Exclude"}</button>
     </div>`;
-  ins.classList.remove("closed");
   renderPlayerInfo();
   $("#ins-open").addEventListener("click", () => openExternally(c.id));
   $("#ins-roll")?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setRoll([c.id], b.dataset.roll); });
@@ -1176,7 +1262,7 @@ function applyInspectorWidth() {
 // Keeps the handle over the inspector's left edge, and only shows it while the inspector is open
 function placeInsResize() {
   const ins = $("#inspector");
-  const open = !ins.classList.contains("closed") && ins.offsetWidth > 0;
+  const open = !ins.classList.contains("collapsed") && ins.offsetWidth > 0;
   insResize.classList.toggle("hidden", !open);
   if (!open) return;
   insResize.style.left = `${ins.offsetLeft - insResize.offsetWidth / 2}px`;
@@ -1232,7 +1318,114 @@ insResize.addEventListener("keydown", (e) => {
   }
 });
 new ResizeObserver(() => placeInsResize()).observe($("#inspector"));
-new ResizeObserver(() => applyInspectorWidth()).observe($("#view-review .review-body"));
+new ResizeObserver(() => { applyInspectorWidth(); updateInsNarrow(); }).observe($("#view-review .review-body"));
+
+/* keeping your place in the grid */
+// WebKit (the engine in the Mac app) has no CSS scroll anchoring, so when the grid's layout changes
+// (the inspector collapsing or opening, the thumbnail slider, a window resize, a filter, a regroup)
+// the cards reflow and the one you were looking at would slide away. ClipSort keeps it still itself:
+//   ANCHOR.last is the card to hold still and how far it was from the top of the scroll area.
+//   It's the active clip's card while that's on screen, otherwise the first card you can see.
+//   It's taken again whenever you scroll, and kept while the layout changes.
+//   anchored(change) takes it fresh, makes a change that's done at once (a redraw), and puts the
+//   card back in the same frame, before anything is painted, so nothing flickers.
+//   Changes that take a while (the inspector sliding, a window being resized, the selection bar
+//   growing) are caught by ResizeObservers on the scroll area and the grid, which put it back
+//   on every frame of the change.
+//   If the card can't go back to the same place (near the top or bottom of the list), the active
+//   clip is at least kept fully in view (scrollIntoView, block "nearest").
+const gridScroll = $("#grid-scroll");
+// ours: the scroll position ClipSort itself just set. activeOffset: where the active clip's card
+// last was, so it can go back there if a filter hides it and then shows it again.
+const ANCHOR = { last: null, ours: null, activeOffset: null };
+
+const cardEl = (id) => gridScroll.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+
+// The first card whose bottom edge is below the top of the scroll area. The cards are in reading
+// order, so their bottoms only ever go down the list: a binary search finds it in a few steps,
+// even with thousands of clips.
+function firstVisibleCard(top) {
+  const cards = gridScroll.querySelectorAll(".card");
+  let lo = 0, hi = cards.length - 1, found = null;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (cards[mid].getBoundingClientRect().bottom > top) { found = cards[mid]; hi = mid - 1; } else lo = mid + 1;
+  }
+  return found;
+}
+
+function captureAnchor() {
+  if (!gridScroll.clientHeight) return ANCHOR.last;  // Review isn't on screen: keep what we had
+  const box = gridScroll.getBoundingClientRect();
+  const act = S.active ? cardEl(S.active) : null;
+  const r = act?.getBoundingClientRect();
+  const actOnScreen = r && r.bottom > box.top && r.top < box.bottom;
+  const el = actOnScreen ? act : firstVisibleCard(box.top);
+  if (!el) return null;
+  const offset = el.getBoundingClientRect().top - box.top;
+  if (actOnScreen) ANCHOR.activeOffset = offset;
+  return { id: el.dataset.id, offset, active: !!actOnScreen };
+}
+
+// The card to hold still once the anchor's own card has gone (a filter hid it): the next clip
+// after it, in grid order, that's still shown. Clips are in grid order in S.clips (shoots are
+// consecutive runs of time-sorted clips).
+function nextShownCard(id) {
+  const shown = new Set([...gridScroll.querySelectorAll(".card")].map((el) => el.dataset.id));
+  const from = S.clips.findIndex((c) => c.id === id);
+  if (from < 0) return null;
+  for (let i = from; i < S.clips.length; i++) if (shown.has(S.clips[i].id)) return cardEl(S.clips[i].id);
+  for (let i = from - 1; i >= 0; i--) if (shown.has(S.clips[i].id)) return cardEl(S.clips[i].id);
+  return null;
+}
+
+function restoreAnchor(a) {
+  if (!a || !gridScroll.clientHeight) return;
+  let el = cardEl(a.id);
+  if (!el) {  // a filter hid it: hold the next clip that's still shown in its place instead
+    el = nextShownCard(a.id);
+    if (!el) return;
+    a = { id: el.dataset.id, offset: a.offset, active: false };
+    ANCHOR.last = a;
+  }
+  const box = gridScroll.getBoundingClientRect();
+  const drift = el.getBoundingClientRect().top - box.top - a.offset;
+  if (Math.abs(drift) >= 1) gridScroll.scrollTop += drift;
+  if (a.active) {
+    const r = el.getBoundingClientRect();
+    const header = el.closest(".shoot")?.querySelector(".shoot-h")?.offsetHeight || 0;  // sticks to the top, over the cards
+    if (r.top < box.top + header - 1 || r.bottom > box.bottom + 1) revealCard(el);
+  }
+  ANCHOR.ours = gridScroll.scrollTop;
+}
+
+// Scrolls just enough to show the whole card (block "nearest"), below its shoot's sticky header.
+// The header's height changes when it wraps onto two lines, so it's measured each time.
+function revealCard(el) {
+  if (!el) return;
+  gridScroll.style.scrollPaddingTop = `${el.closest(".shoot")?.querySelector(".shoot-h")?.offsetHeight || 0}px`;
+  el.scrollIntoView({ block: "nearest" });
+}
+
+function anchored(change) {
+  ANCHOR.last = captureAnchor();
+  const activeShown = !!(S.active && cardEl(S.active));
+  change();
+  // The active clip has just come back (a filter that hid it was cleared): put it back where it was
+  if (!activeShown && S.active && cardEl(S.active) && ANCHOR.activeOffset != null) {
+    ANCHOR.last = { id: S.active, offset: ANCHOR.activeOffset, active: true };
+  }
+  restoreAnchor(ANCHOR.last);
+}
+
+gridScroll.addEventListener("scroll", () => {
+  if (gridScroll.scrollTop === ANCHOR.ours) return;  // our own correction, not you scrolling
+  ANCHOR.ours = null;
+  ANCHOR.last = captureAnchor();
+}, { passive: true });
+const keepPlace = new ResizeObserver(() => restoreAnchor(ANCHOR.last));
+keepPlace.observe(gridScroll);
+keepPlace.observe($("#grid"));
 
 /* keyboard */
 document.addEventListener("keydown", (e) => {
@@ -1262,9 +1455,12 @@ document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && k === "i") { e.preventDefault(); return invertSelection(); }
   if ((e.metaKey || e.ctrlKey) && k === "z" && !e.shiftKey) { if (undoFromKeyboard()) e.preventDefault(); return; }
   if (e.metaKey || e.ctrlKey) return;
-  // Space plays or pauses the clip in the inspector; Enter opens the larger preview
+  if (k === "i" && !e.altKey) { e.preventDefault(); return toggleInspector(); }
+  // Space plays or pauses the clip in the inspector; Enter opens the larger preview.
+  // With the inspector collapsed there's nowhere to play it, so Space opens the larger preview too.
   if (k === " ") {
     e.preventDefault();  // never scroll the grid
+    if (previewId && insCollapsed()) return openBig(previewId);
     if (previewId && previewId !== S.active) setActive(previewId);
     if (previewId) return togglePlay();
     if (S.selected.size) toast("Click a clip to play it.");
@@ -1289,7 +1485,7 @@ document.addEventListener("keydown", (e) => {
     if (n <= CONTENT_TAGS.length) return setContent(ids, CONTENT_TAGS[n - 1]);
   }
   // J K L shuttle, , and . step a frame, M mutes: for the clip in the inspector
-  if (S.active && playerKey(e, k)) return;
+  if (S.active && !insCollapsed() && playerKey(e, k)) return;
   // ← → move the active clip through the clips you can see, without touching the ticks.
   // Shift-← → also ticks the clip you leave and the one you arrive at, to grow a run of ticks.
   if (k === "arrowright" || k === "arrowleft") {
@@ -1301,7 +1497,7 @@ document.addEventListener("keydown", (e) => {
     if (!next) return;
     if (e.shiftKey) { if (cur >= 0) S.selected.add(order[cur]); S.selected.add(next); }
     setActive(next);
-    $(`.card[data-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
+    revealCard(cardEl(next));
   }
 });
 
@@ -1756,7 +1952,7 @@ function openBig(id) {
   if (c.media_type === "photo") playerLoad(id);  // reloads the stage with the full photo
   mountStage();
   renderBigInfo(c);
-  $(`.card[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
+  revealCard(cardEl(id));
   // Like Quick Look, it plays straight away
   if (playable(c) && !PL.started) playerStart(true);
   else if (playable(c) && !wasPlaying && !stage.classList.contains("waiting")) video.play().catch(() => {});
@@ -1804,7 +2000,7 @@ function nextClip(dir) {
   const next = order[order.indexOf(PL.id) + dir];
   if (!next) return;
   setActive(next);  // loads it into the player
-  $(`.card[data-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
+  revealCard(cardEl(next));
   if (playable(S.byId.get(next))) playerStart(true);
 }
 
@@ -1952,7 +2148,7 @@ function renderOrganise() {
 // Before there's a preview (no destination yet) it counts the clips itself, the same way
 // build_plan() does; once the preview arrives it uses the preview's numbers, which match the run.
 function renderOrgSummary(p = null) {
-  let { total, excluded: exc, dups: dup, going } = organiseCounts();
+  let { total, scoped, excluded: exc, dups: dup, going } = organiseCounts();
   let other = 0;
   if (p) {
     const count = (r) => p.skipped.filter((s) => s.reason === r).length;
@@ -1960,15 +2156,39 @@ function renderOrgSummary(p = null) {
     other = p.skipped.length - exc - dup;  // e.g. "Path too long", already shown under the preview
   }
   const parts = [exc && `${exc} excluded`, dup && plural(dup, "duplicate"), other && `${other} other`].filter(Boolean);
-  $("#org-summary").innerHTML = `<span class="org-sum">Organising <b>${going}</b> of <b>${total}</b> ${noun(total, "clip")}.${parts.length ? " " + parts.join(", ") : ""}</span>`
+  const box = $("#org-summary");
+  box.classList.toggle("scoped", scoped);
+  if (scoped) {
+    // Only the ticked clips go: say so plainly, with the way back to every included clip
+    box.innerHTML = `<span class="org-sum">Organising <b>${going}</b> selected ${noun(going, "clip")} of <b>${total}</b>.`
+      + `${parts.length ? ` ${parts.join(", ")} skipped.` : ""}</span>`
+      + `<button class="link" id="btn-use-all">Use all included clips instead</button>`;
+    return;
+  }
+  box.innerHTML = `<span class="org-sum">Organising <b>${going}</b> of <b>${total}</b> ${noun(total, "clip")}.${parts.length ? " " + parts.join(", ") : ""}</span>`
     + (exc ? `<button class="link" id="btn-review-excluded">Review excluded</button>` : "");
+}
+
+// Use all included clips: unticks every clip, so Organise takes every included clip again.
+// Unticking is the whole scope, so there's no hidden state left behind. The message has Undo.
+function useAllIncluded() {
+  const before = [...S.selected];
+  S.selected.clear();
+  renderSelection();
+  renderOrganise();
+  toast(`Organising every included clip. Unticked ${plural(before.length, "clip")}.`, false, false, { label: "Undo", run: () => {
+    S.selected = new Set(before.filter((id) => S.byId.has(id)));
+    renderSelection();
+    if (S.view === "organise") renderOrganise();
+  } });
 }
 
 // Back to Review, showing only the excluded clips, so they're easy to check or include again
 $("#org-summary").addEventListener("click", (e) => {
-  if (!e.target.closest("#btn-review-excluded")) return;
+  if (e.target.closest("#btn-use-all")) return useAllIncluded();
+  if (!e.target.closest("#btn-review-excluded")) return;  // only offered with nothing ticked
   S.filters = { flags: new Set(["Excluded"]) };
-  S.selected.clear(); S.active = null;
+  S.active = null;
   show("review");
   renderReview();
 });
@@ -2135,7 +2355,7 @@ async function renderPreview() {
     $("#preview-stats").textContent = ""; $("#skipped").innerHTML = ""; btn.disabled = true; return;
   }
   let p;
-  try { p = await api("preview", { config: jobConfig() }); } catch (e) { return toast(e.message, true); }
+  try { p = await api("preview", { config: jobConfig(), scope: scopeIds() }); } catch (e) { return toast(e.message, true); }
   if (!p.ok) {
     // e.g. the destination's drive is unplugged: say why, and clear the figures from the last preview
     $("#tree").innerHTML = `<div class="empty">${esc(p.message)}</div>`;
@@ -2433,6 +2653,13 @@ function presetImportToast(info) {
   else toast(`Kept your unsaved changes to “${info.current}”, so your default preset for new imports (“${info.name}”) wasn't applied.`, false, true);
 }
 
+// "1 excluded", "2 duplicates and 1 excluded": what a preview leaves out, by reason
+function skippedText(skipped) {
+  const count = (r) => skipped.filter((s) => s.reason === r).length;
+  const dup = count("Duplicate"), exc = count("Excluded"), other = skipped.length - dup - exc;
+  return [dup && plural(dup, "duplicate"), exc && `${exc} excluded`, other && `${other} that can't be placed`].filter(Boolean).join(" and ");
+}
+
 let runStarting = false;  // the Organise button was pressed and the run hasn't started yet
 $("#btn-run").addEventListener("click", async () => {
   if (runStarting) return;
@@ -2443,19 +2670,22 @@ async function startRun() {
   if (S.settings.action === "move") {
     // Ask the engine for a fresh count first, so the number in the question is the one that runs
     let p;
-    try { p = await api("preview", { config: jobConfig() }); } catch (e) { return toast(e.message, true); }
+    try { p = await api("preview", { config: jobConfig(), scope: scopeIds() }); } catch (e) { return toast(e.message, true); }
     if (!p.ok) return toast(p.message, true);
     const files = plural(p.count, "file");
     const left = p.skipped.length;
-    const ok = await confirmModal(`Move ${files}?`,
-      `<b>${files}</b> will be moved out of where they are now and into <span class="mono">${esc(p.destination)}</span>.`
-      + (left ? ` The other ${left} (excluded, duplicates and anything that can't be placed) stay where they are.` : "")
+    // With clips ticked, only those go: the question says so, and that the rest aren't touched
+    const unticked = p.scope ? p.scope.of - p.scope.ticked : 0;
+    const ok = await confirmModal(p.scope ? `Move ${p.count} selected ${noun(p.count, "file")}?` : `Move ${files}?`,
+      `<b>${p.scope ? `${p.count} selected ${noun(p.count, "file")}` : files}</b> will be moved out of where they are now and into <span class="mono">${esc(p.destination)}</span>.`
+      + (unticked ? ` The ${plural(unticked, "clip")} you haven't ticked stay where they are.` : "")
+      + (left ? ` ${p.scope ? "Of the ticked clips, " : ""}${skippedText(p.skipped)} ${noun(left, "stays where it is", "stay where they are")}.` : "")
       + " You can undo this afterwards from the results screen or Settings › History.", `Move ${files}`);
     if (!ok) return;
   }
   let r;
   takeJobPending();  // organise saves the job fields itself (jobConfig already has the latest typing)
-  try { r = await api("organise", { config: jobConfig() }); } catch (e) { return toast(e.message, true); }
+  try { r = await api("organise", { config: jobConfig(), scope: scopeIds() }); } catch (e) { return toast(e.message, true); }
   if (!r.ok) return toast(r.message, true);
   $("#run-overlay").classList.remove("hidden");
   $("#run-overlay").setAttribute("aria-labelledby", "run-title");
@@ -2513,6 +2743,9 @@ function errorsHtml(errors) {
 
 function showDone(res) {
   S.lastResult = res;
+  // A scope is only for the next run: once a run finishes (not stopped early), the ticks go,
+  // so the next Organise takes every included clip unless you tick clips again.
+  if (res.scope && !res.cancelled) { S.selected.clear(); renderSelection(); renderOrgSummary(); schedulePreview(0); }
   const skipped = res.skipped.length;
   const moved = res.action === "move";
   $("#run-progress").classList.add("hidden");
@@ -2520,7 +2753,7 @@ function showDone(res) {
   d.classList.remove("hidden");
   d.innerHTML = `<div class="done-icon ${res.errors.length ? "has-errors" : ""}">${icon(res.errors.length ? "warn" : "check")}</div>
     <h2 id="run-done-title">${res.cancelled ? "Stopped early" : res.errors.length ? "Done, with a few problems" : "Library organised"}</h2>
-    <p class="muted">${moved ? "Moved" : "Copied"} into <span class="mono">${esc(res.destination)}</span>${res.preset ? ` with the “${esc(res.preset.name)}” preset${res.preset.modified ? " (modified)" : ""}` : ""}</p>
+    <p class="muted">${res.scope ? `${esc(plural(res.scope.organised, "selected clip"))} · ` : ""}${moved ? "Moved" : "Copied"} into <span class="mono">${esc(res.destination)}</span>${res.preset ? ` with the “${esc(res.preset.name)}” preset${res.preset.modified ? " (modified)" : ""}` : ""}</p>
     <div class="stats">
       <div class="stat"><b>${res.processed}</b><span>${moved ? "moved" : "copied"}</span></div>
       <div class="stat"><b>${skipped + res.already_there}</b><span>skipped${res.already_there ? ` (${res.already_there} already there)` : ""}</span></div>
@@ -2572,7 +2805,7 @@ async function renderSettings() {
     : `<span class="is-warn">ExifTool couldn't start.</span> It needs the Perl that ships with macOS (<span class="mono">/usr/bin/perl</span>). ClipSort still works, with less detail.`;
   try {
     const h = await api("history", {});
-    $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${plural(r.count, "file")}${r.preset ? ` · ${esc(r.preset)}${r.preset_modified ? " (modified)" : ""}` : ""}</span>
+    $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${plural(r.count, "file")}${r.scope ? ` · ${plural(r.scope.organised, "selected clip")}` : ""}${r.preset ? ` · ${esc(r.preset)}${r.preset_modified ? " (modified)" : ""}` : ""}</span>
       ${r.undone ? `<span class="muted small">Undone</span>` : `<button class="btn sm" data-undo="${esc(r.manifest)}" data-action="${r.action}">${icon("undo", "sm")}Undo</button>`}</div>`).join("")
       : `<p class="hint">No runs yet in ${st.destination ? `<span class="mono">${esc(st.destination)}</span>` : "your destination"}.</p>`;
   } catch (e) { /* ignore */ }
@@ -2596,7 +2829,7 @@ $("#gap").addEventListener("input", (e) => ($("#gap-val").textContent = `${e.tar
 $("#gap").addEventListener("change", async (e) => {
   S.settings.gap_hours = +e.target.value;
   try {
-    if (S.clips.length) { const r = await api("regroup", { gap_hours: +e.target.value }); await loadResults(r); toast(`Regrouped into ${plural(S.sessions.length, "shoot")}`); }
+    if (S.clips.length) { const r = await api("regroup", { gap_hours: +e.target.value }); await loadResults(r, true); toast(`Regrouped into ${plural(S.sessions.length, "shoot")}`); }
     else await api("save_settings", { settings: { gap_hours: +e.target.value } });
   } catch (err) { toast(err.message, true); }
 });
@@ -2661,7 +2894,7 @@ $("#history").addEventListener("click", async (e) => {
   try { u = await api("undo", { manifest: b.dataset.undo }); } catch (err) { return toast(err.message, true); }
   toast(u.ok ? (moved ? `Restored ${plural(u.restored, "file")}` : `Removed ${plural(u.removed, "copy", "copies")}`)
     + (u.problems?.length ? ` · ${u.problems.length} ${noun(u.problems.length, "needs", "need")} attention` : "") : u.message, !u.ok);
-  if (moved && S.clips.length) await loadResults();
+  if (moved && S.clips.length) await loadResults(null, true);
   renderSettings();
 });
 

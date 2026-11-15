@@ -447,6 +447,10 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .org-sum b { color: var(--text); font-weight: var(--w-medium); }
 .summary .link { margin-left: var(--s-3); color: var(--link); font-family: var(--font); }
 .summary .link:hover { color: var(--text); }
+/* With clips ticked, the line takes the ticked cards' coral tint, so it reads as "only those" */
+.org-summary.scoped { align-self: start; justify-self: start; padding: var(--s-2) var(--s-3); border-radius: var(--r-2); background: var(--accent-soft); color: var(--text-2); }
+/* Continue: the full label, or "Continue · 68" in a narrow window (the count always shows) */
+#btn-to-organise-label .short { display: none; }
 /* Review's placeholders (search, "Add location") use the muted token, not the browser's grey, so they pass 4.5:1 */
 #view-review ::placeholder { color: var(--muted); opacity: 1; }
 .search {
@@ -655,21 +659,30 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .empty p { margin: 0 0 var(--s-3); }
 
 /* inspector */
-/* Open/close slides the width, so the card grid takes the space back smoothly instead of jumping.
-   .ins-body keeps a fixed width, so the content slides out rather than squashing.
-   visibility waits until the slide has finished before hiding (and un-hides at once on open),
-   which also keeps a closed inspector's buttons out of the Tab order. */
+/* A permanent column: it keeps its width whether or not a clip is active, so the grid never reflows
+   when you click one. Collapsing to a slim strip (and back) happens in one step, not a slide: app.js
+   (anchored()) then puts the card you were looking at back in the same frame, before anything is
+   painted. A slide would reflow the cards on every frame and could lose your place part-way.
+   .ins-body keeps a fixed width, so its content never squashes. */
 /* --ins-w-user is set on #view-review only after you drag the edge (app.js, applyInspectorWidth);
    without it the inspector keeps its standard width. */
 .inspector {
   width: var(--ins-w-user, var(--inspector-w)); overflow-x: hidden; overflow-y: auto;
   border-left: var(--bw) solid var(--line); background: var(--bg-2);
-  transition: width var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), visibility 0s;
 }
-.inspector.closed {
-  width: 0; border-left-color: transparent; visibility: hidden;
-  transition: width var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), visibility 0s linear var(--dur-2);
+.inspector.collapsed { width: calc(var(--h-lg) + var(--bw)); overflow: hidden; }
+.inspector.collapsed #ins-main { display: none; }   /* still loaded, so Space / Enter can open the larger preview */
+.ins-strip { display: none; justify-content: center; padding-top: var(--s-3); }
+.inspector.collapsed .ins-strip { display: flex; }
+.ins-top-r { display: flex; gap: var(--s-1); }
+/* No clip active: a quiet note in the middle of the column */
+.ins-empty-msg { margin-top: var(--s-7); padding: 0 var(--s-3); text-align: center; color: var(--muted); }
+.ins-empty-icon {
+  display: inline-grid; place-items: center; width: var(--h-lg); height: var(--h-lg);
+  border: var(--bw) solid var(--line); border-radius: var(--r-round); color: var(--muted);
 }
+.ins-empty-t { margin: var(--s-3) 0 var(--s-1); color: var(--text-2); font-weight: var(--w-medium); }
+.ins-empty-msg .hint { margin: 0; }
 .ins-body { width: calc(var(--ins-w-user, var(--inspector-w)) - var(--bw)); padding: var(--s-4) var(--s-5) var(--s-7); }
 /* Title row with the close button. The button's right edge lines up with the content's. */
 /* The drag handle sits over the inspector's left border (app.js keeps its position in step).
@@ -682,8 +695,6 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .ins-resize:hover::after, .ins-resize.dragging::after { background: var(--accent); }
 .ins-resize:focus-visible { outline: none; }
 .ins-resize:focus-visible::after { width: calc(var(--bw) * 2); background: var(--accent); }
-/* While dragging, the width follows the pointer straight away instead of sliding */
-.review-body.resizing .inspector { transition: none; }
 .review-body.resizing { cursor: col-resize; user-select: none; }
 .ins-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-2); }
 .ins-top h4 { margin: 0; }
@@ -739,6 +750,12 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .selbar.single .sel-word { color: var(--text-2); font-size: var(--t-md); line-height: var(--lh-md); }
 .sel-note { margin-left: var(--s-3); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); white-space: nowrap; }
 .selbar.compact .sel-note { display: none; }
+/* "3 excluded will be skipped. Include them": some ticked clips won't go to Organise */
+.sel-skip { margin-left: var(--s-3); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); white-space: nowrap; }
+.sel-skip .link { color: var(--link); }
+.sel-skip .link:hover { color: var(--text); }
+.sel-skip .short, .selbar.short-skip .sel-skip .long { display: none; }
+.selbar.short-skip .sel-skip .short { display: inline; }
 
 /* With nothing selected, the hint is an instruction to read, so it's body text, not a muted footnote */
 .sel-hint { display: block; color: var(--text-2); font-size: var(--t-md); line-height: var(--lh-md); max-height: calc(var(--lh-md) * 2); overflow: hidden; }
@@ -1104,6 +1121,8 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 }
 @media (max-width: 1140px) {
   #view-review .summary { display: none; }
+  #btn-to-organise-label .long { display: none; }
+  #btn-to-organise-label .short { display: inline; }
   .size-ctl { display: none; }
   .app { grid-template-columns: var(--rail-w-narrow) 1fr; }
   .theme-seg button { width: var(--h-sm); }

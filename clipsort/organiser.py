@@ -267,8 +267,13 @@ def used_numbers(pattern: re.Pattern | None, names) -> int:
     return best
 
 
-def build_plan(clips: list[dict], sessions: list[dict], config: dict) -> dict:
+def build_plan(clips: list[dict], sessions: list[dict], config: dict, only_ids=None) -> dict:
     """Work out where every clip will go. Pure function: writes nothing to disk.
+
+    only_ids: the clips ticked in Review (a "scope"), or None for every clip. Clips outside the
+      scope aren't considered at all: they aren't planned and aren't listed as skipped. Ticked
+      clips that are excluded or duplicates are still skipped as usual. The clips themselves
+      are never changed, so a scope can't touch anyone's excluded flag.
 
     Inputs from `config` (all optional apart from destination):
       levels, autotag, skip_duplicates, separate_misfires, tag_filenames: as before
@@ -302,6 +307,12 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict) -> dict:
     base = dest / root if root else dest
 
     # 1. Which clips go, and into which folder
+    scope_info = None
+    if only_ids is not None:
+        wanted = set(only_ids)
+        clips_total = len(clips)
+        clips = [c for c in clips if c["id"] in wanted]
+        scope_info = {"ticked": len(clips), "of": clips_total}  # ticked clips found in this scan
     planned, skipped = [], []
     for c in clips:
         if c.get("excluded"):
@@ -383,6 +394,9 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict) -> dict:
                       "rel": "/".join(rel_parts), "sidecars": sidecars,
                       "original_name": original_name(c), "renamed": rename, "already": already})
 
+    if scope_info is not None:  # how many of the ticked clips this plan organises ("68 selected clips")
+        scope_info["organised"] = len(items)
+
     # Folder tree summary for the preview
     tree: dict = {}
     for it in items:
@@ -400,6 +414,7 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict) -> dict:
         "levels": levels,
         "job": job,
         "renamed": rename,
+        "scope": scope_info,
         "naming": {"template": template, "seq_scope": "folder" if per_folder else "job", "root_folder": root} if rename or root else None,
     }
 
@@ -463,6 +478,8 @@ class Organiser:
                     "destination": str(dest), "entries": [], "undone": False}
         if config.get("preset"):  # which preset was used, for Settings › History. Undo never reads it.
             manifest["preset"] = config["preset"]
+        if plan.get("scope"):  # only the clips ticked in Review were organised ("68 selected clips")
+            manifest["scope"] = plan["scope"]
         if plan.get("naming"):  # how files were named, so the run can be understood later
             manifest["naming"] = plan["naming"] | {"job": plan.get("job")}
 
@@ -547,6 +564,7 @@ class Organiser:
             "exports": exports,
             "cancelled": self._cancel,
             "preset": config.get("preset"),
+            "scope": plan.get("scope"),
         }
         self._set(state="done", current="", result=result)
 

@@ -120,6 +120,8 @@
                 <span class="sel-count" id="sel-count"><b id="sel-n">0</b><span class="sel-word" id="sel-word">selected</span></span>
                 <!-- Shown when clips are ticked and the inspector shows a different one: the ticked clips are what change -->
                 <span class="sel-note hidden" id="sel-note">Not the clip you're viewing</span>
+                <!-- Shown when some ticked clips won't be organised (excluded or duplicates) -->
+                <span class="sel-skip hidden" id="sel-skip"><span id="sel-skip-text"></span> <button class="link" id="btn-include-them">Include them</button></span>
                 <span class="sel-hint" id="sel-hint">
                   <span class="long">Click a clip to view it. Tick clips to change several at once. <kbd>Shift</kbd>-click for a range, <kbd>⌘A</kbd> for all.</span>
                   <span class="short"><span>Tick clips to edit them.</span> <span><kbd>⌘A</kbd> selects all.</span></span>
@@ -137,8 +139,6 @@
                 <!-- Exclude and Include fold last of all, so bringing clips back is always one click away -->
                 <button class="btn" data-bulk="exclude" data-fold="10" data-label="Exclude"><kbd>X</kbd>Exclude</button>
                 <button class="btn" data-bulk="include" data-fold="9" data-label="Include"><kbd>⇧X</kbd>Include</button>
-                <!-- Only shown while something is selected; asks before excluding the other clips -->
-                <button class="btn hidden" data-bulk="keep" data-fold="6" data-label="Keep only selected…">Keep only selected</button>
               </div>
               <div class="sel-tools">
                 <button class="btn sm ghost" data-bulk="all" data-fold="5" data-label="Select all"><kbd>⌘A</kbd> Select all</button>
@@ -163,7 +163,15 @@
         <div class="ins-resize hidden" id="ins-resize" role="separator" aria-orientation="vertical" tabindex="0"
           aria-label="Inspector width" aria-controls="inspector"
           title="Drag to resize the inspector. Double-click for the standard size. ← → also resize it"></div>
-        <aside class="inspector closed" id="inspector"></aside>
+        <!-- Always there, so the grid keeps its width when you click a clip (app.js, renderInspector).
+             Collapsed, only the strip with its open button shows. -->
+        <aside class="inspector" id="inspector" aria-label="Inspector">
+          <div class="ins-strip" id="ins-strip">
+            <button class="btn ghost icon-only sm" data-ins-toggle aria-controls="inspector" aria-expanded="false"
+              aria-label="Show the inspector" title="Show the inspector (I)"><svg class="i sm"><use href="#i-panel"/></svg></button>
+          </div>
+          <div id="ins-main"></div>
+        </aside>
       </div>
 
       <!-- The larger preview (Quick Look style): double-click a card, press Enter, or use the button
@@ -384,7 +392,8 @@
             <span><kbd>⇧</kbd> / <kbd>⌘</kbd> click</span><span>Tick a range / tick or untick one clip</span>
             <span>Tick box</span><span>Tick a clip or untick it, without changing the clip you're viewing. <kbd>⇧</kbd>-click ticks a range</span>
             <span><kbd>Space</kbd> on a tick box</span><span>Tick or untick it (instead of playing)</span>
-            <span><kbd>Esc</kbd></span><span>Close the inspector (stops playback). Press again to untick everything</span>
+            <span><kbd>I</kbd></span><span>Collapse the inspector to a slim strip for more room, or show it again (remembered)</span>
+            <span><kbd>Esc</kbd></span><span>Close the clip you're viewing (stops playback; the inspector stays). Press again to untick everything</span>
             <span><kbd>⌘</kbd> <kbd>Z</kbd></span><span>Undo the last change to several clips (while its message is showing)</span>
           </div>
           <div class="shortcuts hidden" id="content-keys"></div>
@@ -392,7 +401,7 @@
         <div class="panel">
           <div class="panel-h"><span>Keyboard shortcuts (player)</span></div>
           <div class="shortcuts">
-            <span><kbd>Space</kbd></span><span>Play / pause the clip in the inspector (with none showing: the only ticked clip)</span>
+            <span><kbd>Space</kbd></span><span>Play / pause the clip in the inspector (with none showing: the only ticked clip). With the inspector collapsed, opens the larger preview</span>
             <span><kbd>,</kbd> <kbd>.</kbd></span><span>Step one frame back / forward</span>
             <span><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></span><span>Play backwards / pause / play forwards (press J or L again to go faster), as in DaVinci Resolve</span>
             <span>hold <kbd>K</kbd> + <kbd>J</kbd> / <kbd>L</kbd></span><span>Step one frame</span>
@@ -478,6 +487,7 @@
     <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4.75v10.5 M13 4.75v10.5"/></symbol>  <!-- Pause -->
     <symbol id="i-sound" viewBox="0 0 20 20"><path d="M3.25 7.75h3l4.5-3.5v11.5l-4.5-3.5h-3z M13.25 7.25a3.75 3.75 0 0 1 0 5.5 M14.75 5.25a6.5 6.5 0 0 1 0 9.5"/></symbol>  <!-- Speaker: sound on -->
     <symbol id="i-mute" viewBox="0 0 20 20"><path d="M3.25 7.75h3l4.5-3.5v11.5l-4.5-3.5h-3z M13.25 7.75l4 4.5 M17.25 7.75l-4 4.5"/></symbol>  <!-- Speaker struck out: muted -->
+    <symbol id="i-panel" viewBox="0 0 20 20"><path d="M3.25 4.25h13.5v11.5h-13.5z M12.25 4.25v11.5"/></symbol>  <!-- Window with a side column: show or collapse the inspector -->
     <symbol id="i-expand" viewBox="0 0 20 20"><path d="M11.75 3.25h5v5 M16.75 3.25l-5.5 5.5 M8.25 16.75h-5v-5 M3.25 16.75l5.5-5.5"/></symbol>  <!-- Corners pulled out: larger preview -->
     <symbol id="i-open" viewBox="0 0 20 20"><path d="M8.75 4.25h-4.5v11.5h11.5v-4.5 M11.75 3.25h5v5 M16.75 3.25l-7 7"/></symbol>  <!-- Out of the box: open in another app -->
     <symbol id="i-slowmo" viewBox="0 0 20 20"><path d="M3.25 14.25a6.75 6.75 0 0 1 13.5 0 M10 14.25l-2.75-4.25 M10 5.25v1.5 M2.75 17.25h14.5"/></symbol>  <!-- Speed dial set low: slow motion -->
