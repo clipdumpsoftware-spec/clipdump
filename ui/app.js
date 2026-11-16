@@ -219,6 +219,7 @@ function show(view) {
   $$(".rail-link").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   if (view === "organise") renderOrganise();
   if (view === "settings") renderSettings();
+  if (view === "import") refreshCardList();
   if (view === "review") { renderContinue(); maybeShowPreviewHint(); }  // "Skip duplicates" may have changed in Organise
 }
 function enableSteps(on) {
@@ -257,8 +258,7 @@ async function startScan(path) {
   } catch (e) { return toast(e.message, true); }
   finally { scanStarting = false; }
   show("import");
-  $("#import-idle").classList.add("hidden");
-  $("#import-scanning").classList.remove("hidden");
+  importPane("import-scanning");
   pollScan();
 }
 
@@ -341,6 +341,294 @@ async function loadResults(data, keepTicks = false) {
   $("#step-review-sub").textContent = S.clips.length ? plural(S.clips.length, "file") : "Check categories";
   renderReview();
 }
+
+/* ------------------------------------------------------------------ card offload
+   Offload first, sort second: copy a card to a primary drive (and optionally a backup drive),
+   check every copy, then scan the copy on the primary drive. The work is all in
+   clipsort/offload.py. Import lists the cards plugged in (checked every 2 s while its first screen
+   shows); "Offload this card" opens the setup, then the progress, then the result. */
+const OFF = { source: null, name: "", cardsKey: null, seq: 0, nameTouched: false, ejected: false, polling: false };
+// What a drive's status is called on screen (offload.py: destinations → status)
+const DRIVE_STATUS = { verified: "Verified", pending: "Back up later", stopped: "Stopped", cancelled: "Stopped",
+  copying: "Not finished", verifying: "Not finished", undone: "Undone" };
+
+// Which part of the Import screen shows: the start, a scan, or one of the offload screens
+function importPane(id) {
+  ["import-idle", "import-scanning", "offload-setup", "offload-running", "offload-done"]
+    .forEach((p) => $("#" + p).classList.toggle("hidden", p !== id));
+  if (id === "import-idle") refreshCardList();
+}
+
+async function refreshCardList() {
+  if (S.view !== "import" || $("#import-idle").classList.contains("hidden")) return;
+  let cards;
+  try { cards = await api("list_cards"); } catch (e) { return; }
+  const key = JSON.stringify(cards);
+  if (key === OFF.cardsKey) return;  // nothing changed: don't rebuild under the pointer
+  OFF.cardsKey = key;
+  const meta = (c) => c.files == null ? "ClipSort can't read this card yet"
+    : [plural(c.files, "file"), fmtBytes(c.bytes), c.clips ? plural(c.clips, "clip") : ""].filter(Boolean).join(" · ");
+  $("#cards").innerHTML = cards.length
+    ? cards.map((c) => `<div class="sd-card">${icon("card")}<span class="sd-text"><span class="sd-name">${esc(c.name)}</span><span class="sd-meta">${esc(meta(c))}</span></span>
+        <button class="btn primary" data-offload="${esc(c.path)}" data-name="${esc(c.name)}">Offload this card</button></div>`).join("")
+      + `<p class="cards-empty">Or <button class="link" data-offload-folder>offload a folder</button></p>`
+    : `<p class="cards-empty">${icon("card", "sm")}Put a card in to offload it, or <button class="link" data-offload-folder>offload a folder</button></p>`;
+  // With a card in, offloading it is the first thing to do, so the folder button steps back
+  $("#btn-choose-source").classList.toggle("primary", !cards.length);
+}
+setInterval(refreshCardList, 2000);
+$("#cards").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-offload]");
+  if (b) return openOffload(b.dataset.offload, b.dataset.name);
+  if (e.target.closest("[data-offload-folder]")) {
+    const p = await chooseFolder();
+    if (p) openOffload(p, p.split("/").filter(Boolean).pop());
+  }
+});
+
+/* setup */
+async function openOffload(path, name) {
+  OFF.source = path; OFF.name = name; OFF.nameTouched = false;
+  $("#off-title").textContent = `Offload “${name}”`;
+  $("#off-lead").textContent = "Checking the card…";
+  $("#off-primary").value = S.settings.offload_primary || "";
+  $("#off-backup").value = S.settings.offload_backup || "";
+  $("#off-later").checked = false; OFF.laterAuto = false;
+  $("#off-name").value = "";
+  importPane("offload-setup");
+  await checkOffload();
+  ($("#off-primary").value ? $("#btn-off-start") : $("#off-primary")).focus();
+}
+
+function setMsg(id, text, kind = "") {
+  const el = $("#" + id);
+  el.innerHTML = text; el.className = "off-msg" + (kind ? " " + kind : "");
+}
+
+// Ask the engine whether this offload can start, and show each problem under its own box
+async function checkOffload() {
+  const seq = ++OFF.seq;
+  const primary = $("#off-primary").value.trim(), backup = $("#off-backup").value.trim(), later = $("#off-later").checked;
+  let r;
+  try {
+    r = await api("offload_preflight", { source: OFF.source, primary, backup: backup || null,
+      name: $("#off-name").value.trim() || null, backup_later: later });
+  } catch (e) { return toast(e.message, true); }
+  if (seq !== OFF.seq) return;  // a newer check is on its way
+  // The backup drive isn't plugged in: back it up later instead, and say so. If ClipSort turned
+  // "Back up later" on itself and the drive is now there, it turns it off again.
+  if (!later && r.backup_missing) { $("#off-later").checked = true; OFF.laterAuto = true; return checkOffload(); }
+  if (later && OFF.laterAuto && backup && !r.backup_missing) { $("#off-later").checked = false; OFF.laterAuto = false; return checkOffload(); }
+  const f = r.fields || {};
+  const folderName = (p) => p ? p.split("/").pop() : "";
+  $("#off-lead").textContent = f.source ? "" : `${plural(r.files, "file")} · ${fmtBytes(r.bytes)}. ClipSort copies everything, checks every copy, and never changes the card.`
+    + (r.skipped?.length ? ` ${plural(r.skipped.length, "shortcut")} on the card will be skipped.` : "");
+  $("#off-source-msg").textContent = f.source || "";
+  $("#off-source-msg").classList.toggle("hidden", !f.source);
+  if (!primary) setMsg("off-primary-msg", "Where the card is copied first. You'll scan and sort this copy.");
+  else if (f.primary) setMsg("off-primary-msg", esc(f.primary), "err");
+  else setMsg("off-primary-msg", `New folder: <span class="mono">${esc(r.folders.primary || "")}</span>`);
+  if (later) setMsg("off-backup-msg", backup
+    ? esc(r.backup_missing ? `“${backup.split("/")[2] || backup}” isn't connected, so it'll be backed up later, from the primary drive.` : "It'll be backed up later, from the primary drive.")
+    : "Choose the backup drive now, or when you sync later.", r.backup_missing ? "warn" : "");
+  else if (!backup) setMsg("off-backup-msg", "A second copy on another drive keeps the footage safe if one drive fails.");
+  else if (f.backup) setMsg("off-backup-msg", esc(f.backup), "err");
+  else setMsg("off-backup-msg", `New folder: <span class="mono">${esc(r.folders.backup || "")}</span>`);
+  $("#off-name").placeholder = r.name || "";
+  const made = folderName(r.folders.primary);
+  setMsg("off-folders", made && made !== r.name ? `“${esc(r.name)}” is taken, so the folder will be called “${esc(made)}”.` : "");
+  $("#btn-off-start").disabled = !r.ok;
+  $("#btn-off-start").textContent = r.ok ? `Start offload · ${fmtBytes(r.bytes)}` : "Start offload";
+}
+let offCheckTimer;
+const recheckSoon = () => { clearTimeout(offCheckTimer); offCheckTimer = setTimeout(checkOffload, 350); };
+["off-primary", "off-backup", "off-name"].forEach((id) => $("#" + id).addEventListener("input", recheckSoon));
+$("#off-later").addEventListener("change", () => { OFF.laterAuto = false; checkOffload(); });
+$("#offload-setup").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-choose]"); if (!b) return;
+  const p = await chooseFolder();
+  if (p) { $("#" + b.dataset.choose).value = p; if (b.dataset.choose === "off-backup") $("#off-later").checked = false; checkOffload(); }
+});
+$("#btn-off-back").addEventListener("click", () => importPane("import-idle"));
+
+$("#btn-off-start").addEventListener("click", async () => {
+  const b = $("#btn-off-start");
+  if (b.disabled) return;
+  b.disabled = true;
+  const primary = $("#off-primary").value.trim(), backup = $("#off-backup").value.trim();
+  let r;
+  try {
+    r = await api("start_offload", { source: OFF.source, primary, backup: backup || null,
+      name: $("#off-name").value.trim() || null, backup_later: $("#off-later").checked });
+  } catch (e) { b.disabled = false; return toast(e.message, true); }
+  if (!r.ok) { toast(r.message, true); return checkOffload(); }
+  S.settings.offload_primary = primary; S.settings.offload_backup = backup;
+  watchOffload();
+});
+
+/* progress */
+function watchOffload() {
+  OFF.ejected = false;
+  importPane("offload-running");
+  $("#off-drives").innerHTML = "";
+  if (OFF.polling) return;
+  OFF.polling = true;
+  let failures = 0;
+  const tick = async () => {
+    let p;
+    try { p = await api("offload_progress"); failures = 0; } catch (e) {
+      if (++failures < MAX_POLL_FAILURES) return setTimeout(tick, 800);
+      OFF.polling = false;
+      return toast(e.message, true);
+    }
+    renderOffloadProgress(p);
+    if (p.state === "running") return setTimeout(tick, 300);
+    OFF.polling = false;
+    if (p.result) showOffloadDone(p.result);
+    else importPane("import-idle");
+  };
+  tick();
+}
+
+function renderOffloadProgress(p) {
+  const verifying = p.phase === "Verifying", checking = p.phase === "Checking earlier copies";
+  const drives = Object.entries(p.drives || {});
+  const total = verifying ? p.verify_total : p.bytes_total;
+  // Copying: what's been read from the card. Verifying: the slowest drive's check.
+  const done = verifying ? Math.min(...drives.map(([, d]) => d.verified_bytes || 0)) : p.bytes_done;
+  const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  $("#off-ring").style.strokeDashoffset = 326.7 * (1 - pct / 100);
+  $("#off-pct").textContent = checking ? "…" : pct + "%";
+  $("#off-count").textContent = verifying ? `${fmtBytes(done)} / ${fmtBytes(total)}` : `${p.files_done} / ${plural(p.files_total, "file")}`;
+  $("#off-step").textContent = checking ? "Before copying" : `Step ${verifying ? 2 : 1} of 2`;
+  $("#off-phase").textContent = (checking ? "Checking the earlier copies" : verifying ? "Checking every copy" : p.phase === "Copying" ? "Copying the card" : "Getting ready") + "…";
+  $("#off-eta").textContent = p.phase === "Starting" ? "" : p.eta == null ? "Working out the time left…" : fmtLeft(p.eta);
+  $("#off-elapsed").textContent = p.elapsed != null ? `${fmtDur(p.elapsed)} elapsed` : "";
+  $("#off-drives").innerHTML = drives.map(([, d]) => {
+    const n = verifying ? d.verified_bytes || 0 : d.copied_bytes || 0;
+    const w = total ? Math.min(100, (n / total) * 100) : 0;
+    return `<div class="off-drive"><div class="off-drive-h"><b>${esc(d.label)}</b><span>${fmtBytes(n)} ${verifying ? "checked" : "copied"}</span></div>
+      <div class="bar"><div class="bar-fg" style="width:${w.toFixed(1)}%"></div></div></div>`;
+  }).join("");
+  $("#off-current").textContent = [p.speed ? `${fmtBytes(p.speed)}/s` : "", p.current || ""].filter(Boolean).join(" · ");
+}
+$("#btn-off-cancel").addEventListener("click", async () => {
+  if (!(await confirmModal("Stop the offload?", "Nothing half-copied is kept, and the card isn't changed. You can carry on later with Resume.", "Stop offload", true))) return;
+  api("cancel_offload").catch((e) => toast(e.message, true));
+});
+
+/* result */
+function showOffloadDone(res) {
+  const s = res.summary;
+  importPane("offload-done");
+  const ok = res.state === "done";
+  const roles = Object.entries(s.drives);
+  const verifiedOn = roles.filter(([, d]) => d.status === "verified").map(([, d]) => `“${esc(d.label)}”`);
+  const problems = res.problems || [];
+  const statusHtml = (d) => d.status === "verified" ? `<span class="is-ok">${icon("check", "sm")} Verified</span>`
+    : d.status === "pending" ? `<span class="is-warn">Back up later</span>`
+    : `<span class="is-bad">${icon("warn", "sm")} ${esc(DRIVE_STATUS[d.status] || d.status)}</span>`;
+  const backup = s.drives.backup;
+  // The backup drive went away: offer to finish on the primary alone and back up later
+  const stoppedBackup = backup && ["stopped", "cancelled"].includes(backup.status) && !backup.connected;
+  const d = $("#offload-done");
+  d.innerHTML = `<div class="done-icon ${ok ? "" : "has-errors"}">${icon(ok ? "check" : "warn")}</div>
+    <h2 class="off-title" id="off-done-title">${ok ? (res.backup_pending ? "Copied and verified" : "Card offloaded") : res.state === "cancelled" ? "Offload stopped" : "The offload stopped"}</h2>
+    <p class="${ok ? "muted" : ""}">${ok ? `All ${plural(s.files, "file")} copied and checked on ${verifiedOn.join(" and ")}. The card hasn't been changed.` : esc(res.message)}</p>
+    <div class="stats">
+      <div class="stat"><b>${s.files}</b><span>${noun(s.files, "file")}</span></div>
+      <div class="stat"><b>${esc(fmtBytes(s.bytes))}</b><span>from “${esc(s.source)}”</span></div>
+      <div class="stat"><b>${problems.length}</b><span>${noun(problems.length, "problem")}</span></div>
+    </div>
+    <div class="off-rds">${roles.map(([role, dr]) => `<div class="off-rd"><b>${esc(dr.label || "Backup drive")}</b>${statusHtml(dr)}
+      <span class="grow" title="${esc(dr.folder || "")}">${esc(dr.folder || (role !== "backup" ? "" : dr.label ? "Its folder is made when you sync" : "Choose the drive when you sync"))}</span>
+      ${dr.folder && dr.connected ? `<button class="btn sm" data-reveal="${esc(dr.folder)}">${icon("folder", "sm")}Show</button>` : ""}</div>`).join("")}</div>
+    ${res.backup_pending && ok ? `<p class="off-note">Only one drive has a copy so far. Keep the card safe, and don't format it, until you've synced the backup.</p>` : ""}
+    ${problems.length ? `<div class="errs" tabindex="0" aria-label="Problems">${problems.map((x) => `<div class="err-row"><b>${esc(x.path)}</b>: ${esc(x.error)}</div>`).join("")}</div>` : ""}
+    <div class="done-actions">
+      ${ok ? `<button class="btn primary" data-off="scan">${icon("arrow", "sm")}Scan this offload</button>` : `<button class="btn primary" data-off="resume">Resume</button>`}
+      ${stoppedBackup ? `<button class="btn" data-off="without">Continue without the backup</button>` : ""}
+      ${ok && s.can_sync && backup?.connected ? `<button class="btn" data-off="sync">Sync backup now</button>` : ""}
+      ${s.card && s.card_connected && !OFF.ejected && roles.some(([, dr]) => dr.verified === s.files) ? `<button class="btn" data-off="eject">${icon("eject", "sm")}Eject card</button>` : ""}
+      <button class="btn ghost" data-off="close">Done</button>
+    </div>`;
+  d.querySelector("[data-off]").focus();
+  d.onclick = async (e) => {
+    const r = e.target.closest("[data-reveal]");
+    if (r) return revealPath(r.dataset.reveal, "That folder");
+    const b = e.target.closest("[data-off]"); if (!b) return;
+    const act = b.dataset.off;
+    if (act === "close") return importPane("import-idle");
+    if (act === "scan") return startScan(s.drives.primary.folder);
+    if (act === "eject") {
+      let j;
+      try { j = await api("eject_card", { manifest: s.manifest }); } catch (err) { return toast(err.message, true); }
+      if (!j.ok) return toast(j.message, true);
+      OFF.ejected = true; b.remove();
+      return toast([j.message, j.warning].filter(Boolean).join(" "), false, !!j.warning);
+    }
+    offloadAction(act, s.manifest);
+  };
+}
+
+// Resume, carry on without the backup, or sync the backup: from the result screen or History
+async function offloadAction(act, manifest) {
+  let r;
+  try {
+    if (act === "sync") r = await api("sync_backup", { manifest });
+    else r = await api("resume_offload", { manifest, backup_later: act === "without" });
+  } catch (e) { return toast(e.message, true); }
+  if (!r.ok) return toast(r.message, true);
+  show("import");
+  watchOffload();
+}
+
+/* Settings › History: the card offloads, with what can be done with each one now */
+function offloadHistoryRow(r) {
+  const drives = Object.values(r.drives).map((d) => `${esc(d.label || "Backup")}: ${esc((DRIVE_STATUS[d.status] || d.status).toLowerCase())}`).join(" · ");
+  const acts = [
+    r.can_resume ? `<button class="btn sm" data-off-hist="resume">Resume</button>` : "",
+    r.can_sync ? `<button class="btn sm" data-off-hist="sync">Sync backup</button>` : "",
+    r.can_scan ? `<button class="btn sm" data-off-hist="scan">Scan</button>` : "",
+    r.can_undo ? `<button class="btn sm" data-off-hist="undo">${icon("undo", "sm")}Undo</button>` : `<span class="muted small">Undone</span>`,
+  ].join("");
+  return `<div class="hist" data-manifest="${esc(r.manifest)}" data-folder="${esc(r.drives.primary?.folder || "")}">
+    <span class="grow">${esc((r.drives.primary?.folder || "").split("/").pop() || r.name)} · ${plural(r.files, "file")} · ${esc(fmtBytes(r.bytes))}<br><span class="muted">${esc(r.created.slice(0, 16).replace("T", " "))} · ${drives}</span></span>
+    <span class="hist-acts">${acts}</span></div>`;
+}
+async function renderOffloadHistory() {
+  try {
+    const h = await api("offload_history");
+    $("#offload-history").innerHTML = h.length ? h.map(offloadHistoryRow).join("") : `<p class="hint">Cards you offload will appear here.</p>`;
+  } catch (e) { /* ignore */ }
+}
+$("#offload-history").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-off-hist]"); if (!b) return;
+  const row = b.closest("[data-manifest]"), manifest = row.dataset.manifest, act = b.dataset.offHist;
+  if (act === "scan") return startScan(row.dataset.folder);
+  if (act !== "undo") return offloadAction(act, manifest);
+  if (row.dataset.busy) return;  // already undoing: a second click must not start another
+  row.dataset.busy = "1";
+  const btns = [...row.querySelectorAll("button")];
+  btns.forEach((x) => (x.disabled = true));
+  let w;
+  try { w = await api("undo_offload", { manifest }); } catch (err) { delete row.dataset.busy; btns.forEach((x) => (x.disabled = false)); return toast(err.message, true); }
+  if (!w.needs_confirmation || !(await confirmModal("Undo this offload?", esc(w.message), "Undo offload", true))) {
+    delete row.dataset.busy; btns.forEach((x) => (x.disabled = false));
+    return w.needs_confirmation ? undefined : toast(w.message, !w.ok);
+  }
+  // Every copy is re-checked against its checksum before it's removed, which takes a while for a
+  // big card (seconds on an SSD, minutes on a hard drive), so say what's happening.
+  b.innerHTML = `<span class="spin" aria-hidden="true"></span>Undoing…`;
+  row.setAttribute("aria-busy", "true");
+  row.querySelector(".grow").insertAdjacentHTML("beforeend", `<br><span class="muted" role="status">Checking each copy is unchanged before removing it. On a hard drive this can take a few minutes.</span>`);
+  let u;
+  try { u = await api("undo_offload", { manifest, confirm: true }); } catch (err) { renderOffloadHistory(); return toast(err.message, true); }
+  if (!u.ok) { renderOffloadHistory(); return toast(u.message, true); }
+  const extra = [...(u.problems || []), ...(u.kept?.length ? [`${plural(u.kept.length, "file")} left alone because ${noun(u.kept.length, "it", "they")} changed since the offload.`] : [])];
+  toast([u.message, ...extra].join(" "), !u.ok, !!extra.length);
+  renderOffloadHistory();
+});
 
 /* ------------------------------------------------------------------ review: facets */
 const FACETS = [
@@ -2809,6 +3097,7 @@ async function renderSettings() {
       ${r.undone ? `<span class="muted small">Undone</span>` : `<button class="btn sm" data-undo="${esc(r.manifest)}" data-action="${r.action}">${icon("undo", "sm")}Undo</button>`}</div>`).join("")
       : `<p class="hint">No runs yet in ${st.destination ? `<span class="mono">${esc(st.destination)}</span>` : "your destination"}.</p>`;
   } catch (e) { /* ignore */ }
+  renderOffloadHistory();
 }
 /* Settings › Previews: the 720p preview copies made for clips that can't play directly */
 async function renderPreviewCache() {
@@ -2953,6 +3242,9 @@ $("#btn-licence-files").addEventListener("click", () => api("reveal_licences").t
     $("#rail-foot").innerHTML = `ClipSort v${esc(st.version)}${st.exiftool?.available ? ` · ExifTool ${esc(st.exiftool.version)}` : ""}`;
     renderRecents();
     if (st.has_results) { await loadResults(); show("review"); }
+    else refreshCardList();
+    // An offload still running (the page was reloaded): show its progress again
+    if ((await api("offload_progress")).state === "running") { show("import"); watchOffload(); }
   } catch (e) {
     toast(e.message, true);
   }

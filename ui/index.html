@@ -57,6 +57,8 @@
       <header class="toolbar"><div class="tb-left"><h2 class="view-title">Import</h2></div></header>
       <div class="import-wrap">
         <div class="import" id="import-idle">
+          <!-- Cards plugged in now (offload.list_cards), checked every 2 s while this screen shows -->
+          <div class="sd-cards" id="cards" aria-live="polite"></div>
           <p class="lead">Point ClipSort at a card, a dump folder or your SSD. It sorts every clip by roll, orientation, camera, format, colour profile and shoot.</p>
           <div class="import-actions">
             <button class="btn primary lg" id="btn-choose-source"><svg class="i sm"><use href="#i-folder"/></svg>Choose footage folder</button>
@@ -84,6 +86,55 @@
           <p class="muted mono small ellipsis" id="scan-current"></p>
           <button class="btn" id="btn-cancel-scan">Cancel</button>
         </div>
+
+        <!-- Card offload: setup, progress and result. The work is in clipsort/offload.py -->
+        <div class="offload hidden" id="offload-setup">
+          <p class="scan-step">Offload</p>
+          <h2 class="off-title" id="off-title">Offload a card</h2>
+          <p class="lead" id="off-lead"></p>
+          <p class="off-msg err hidden" id="off-source-msg" role="alert"></p>
+          <div class="off-field">
+            <label for="off-primary">Primary drive</label>
+            <div class="dest-row">
+              <input id="off-primary" class="input mono" placeholder="Choose a folder, e.g. /Volumes/T7/Footage" spellcheck="false">
+              <button class="btn" data-choose="off-primary"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
+            </div>
+            <p class="off-msg" id="off-primary-msg"></p>
+          </div>
+          <div class="off-field">
+            <label for="off-backup">Backup drive <span class="muted">(optional)</span></label>
+            <div class="dest-row">
+              <input id="off-backup" class="input mono" placeholder="A second drive, e.g. /Volumes/Backup" spellcheck="false">
+              <button class="btn" data-choose="off-backup"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
+            </div>
+            <p class="off-msg" id="off-backup-msg"></p>
+            <label class="tgl"><input type="checkbox" id="off-later"><span class="sw"></span><span><b>Back up later</b><small>Copy to the backup drive another time, from the primary drive. The card won't be needed.</small></span></label>
+          </div>
+          <div class="off-field">
+            <label for="off-name">Folder name</label>
+            <input id="off-name" class="input" spellcheck="false">
+            <p class="off-msg" id="off-folders"></p>
+          </div>
+          <div class="off-actions">
+            <button class="btn primary lg" id="btn-off-start" disabled>Start offload</button>
+            <button class="btn ghost" id="btn-off-back">Back</button>
+          </div>
+        </div>
+
+        <div class="offload scanning hidden" id="offload-running">
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg" id="off-ring"/></svg>
+            <div class="ring-label"><b id="off-pct">0%</b><small id="off-count">0 / 0</small></div>
+          </div>
+          <p class="scan-step" id="off-step"></p>
+          <h2 id="off-phase">Starting…</h2>
+          <p class="scan-eta"><span id="off-eta"></span><span class="mono" id="off-elapsed"></span></p>
+          <div class="off-drives" id="off-drives"></div>
+          <p class="muted mono small ellipsis" id="off-current"></p>
+          <button class="btn" id="btn-off-cancel">Cancel</button>
+        </div>
+
+        <div class="offload hidden" id="offload-done"></div>
       </div>
     </section>
 
@@ -377,6 +428,8 @@
         <div class="panel">
           <div class="panel-h"><span>History</span></div>
           <div id="history"><p class="hint">Runs in your destination folder will appear here.</p></div>
+          <div class="section-label hist-label">Card offloads</div>
+          <div id="offload-history"><p class="hint">Cards you offload will appear here.</p></div>
         </div>
         <div class="panel">
           <div class="panel-h"><span>Keyboard shortcuts (Review)</span></div>
@@ -471,6 +524,7 @@
     <symbol id="i-chev" viewBox="0 0 20 20"><path d="M5.75 8l4.25 4.25 4.25-4.25"/></symbol>  <!-- Opens a menu -->
     <symbol id="i-settings" viewBox="0 0 20 20"><path d="M2.75 6h6.5 M13.25 6h4 M9.25 4h4v4h-4z M2.75 14h2.5 M9.25 14h8 M5.25 12h4v4h-4z"/></symbol>  <!-- Two faders: settings -->
     <symbol id="i-undo" viewBox="0 0 20 20"><path d="M6.5 4.25l-3.5 3.5 3.5 3.5 M3 7.75h8.75a4.25 4.25 0 0 1 0 8.5h-3.5"/></symbol>  <!-- Undo a run -->
+    <symbol id="i-eject" viewBox="0 0 20 20"><path d="M10 4.75l5.25 6.5h-10.5z M4.75 15.25h10.5"/></symbol>  <!-- Eject: take the card out -->
     <symbol id="i-card" viewBox="0 0 20 20"><path d="M5.25 2.75h7.25l3.25 3.25v11.25h-10.5z M8.25 5.25v2.5 M11 5.25v2.5"/></symbol>  <!-- Memory card: your originals -->
     <symbol id="i-device" viewBox="0 0 20 20"><path d="M5.75 5.75h8.5v8.5h-8.5z M8.25 2.75v3 M11.75 2.75v3 M8.25 14.25v3 M11.75 14.25v3 M2.75 8.25h3 M2.75 11.75h3 M14.25 8.25h3 M14.25 11.75h3"/></symbol>  <!-- Chip: runs on this Mac -->
     <symbol id="i-organise" viewBox="0 0 20 20"><path d="M2.75 4.75h14.5 M2.75 9.75h8 M2.75 14.75h4.5 M15.25 8.75v8 M12.75 14.5l2.5 2.5 2.5-2.5"/></symbol>  <!-- Sort into order -->

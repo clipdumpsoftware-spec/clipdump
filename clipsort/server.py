@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, organiser, presets, preview
+from . import __version__, offload, organiser, presets, preview
 from .errors import missing_drive, plain_error
 from .paths import app_support_dir, resource_path, thumbs_dir
 from .scanner import Scanner
@@ -65,6 +65,10 @@ DEFAULT_SETTINGS = {
     "preview_hint_seen": False,      # the one-time "Hover to scrub · Space to play" tip has been shown
     "inspector_width": None,         # Review inspector width in px after you drag its edge; None = the standard size
     "inspector_collapsed": False,    # Review inspector folded down to a slim strip, for more room for the clips
+    # Card offload: the drives last used, and every primary folder used (for Settings › History)
+    "offload_primary": "",
+    "offload_backup": "",
+    "offload_roots": [],
 }
 INSPECTOR_WIDTH_RANGE = (280, 560)  # the same limits as INS_MIN / INS_MAX in app.js
 RECENT_LIMIT = 8  # how many recent Clients and Projects to offer
@@ -105,6 +109,7 @@ class Api:
     def __init__(self):
         self.scanner = Scanner()
         self.organiser = organiser.Organiser()
+        self.offloader = offload.Offloader()
         self.settings = load_settings()
         # Move is a choice you make for each run, never something ClipSort starts up in
         self.settings["action"] = "copy"
@@ -387,6 +392,8 @@ class Api:
             return {"ok": False, "message": self._folder_problem(source, "scan")}
         if self.scanner.progress.get("state") == "scanning":
             return {"ok": False, "message": "A scan is already running."}
+        if self.offloader.busy():
+            return {"ok": False, "message": "Wait for the card offload to finish, then scan the copy."}
         recents = [r for r in self.settings.get("recent_sources", []) if r != str(p)]
         self.settings["recent_sources"] = [str(p)] + recents[:5]
         save_settings(self.settings)
@@ -650,6 +657,49 @@ class Api:
                 except Exception:
                     continue
         return out
+
+    # ---------------------------------------------------------------- card offload
+    # Copy a card to a primary (and optional backup) drive and verify every copy, before scanning.
+    # The work is all in offload.py; these just pass the calls through.
+    def offload_preflight(self, source: str, primary: str, backup: str | None = None, name: str | None = None,
+                          backup_later: bool = False):
+        return self.offloader.preflight(source, primary, backup, name, backup_later)
+
+    def start_offload(self, source: str, primary: str, backup: str | None = None, name: str | None = None,
+                      backup_later: bool = False):
+        if self.scanner.progress.get("state") == "scanning" or self.organiser.progress.get("state") == "running":
+            return {"ok": False, "message": "Wait for the scan or organise to finish before offloading a card."}
+        started = self.offloader.start(source, primary, backup, name, backup_later)
+        if started.get("ok"):  # remember the drives for next time, and where to look for History
+            roots = [r for r in self.settings.get("offload_roots", []) if r != primary]
+            self.save_settings({"offload_primary": primary, "offload_backup": backup or "",
+                                "offload_roots": [primary] + roots[:9]})
+        return started
+
+    def list_cards(self):
+        return offload.list_cards()
+
+    def offload_history(self):
+        return offload.history(self.settings.get("offload_roots", []))
+
+    def offload_progress(self):
+        return self.offloader.snapshot()
+
+    def cancel_offload(self):
+        self.offloader.cancel()
+        return True
+
+    def resume_offload(self, manifest: str, backup_later: bool = False):
+        return self.offloader.resume(manifest, backup_later)
+
+    def sync_backup(self, manifest: str, backup: str | None = None):
+        return self.offloader.sync_backup(manifest, backup)
+
+    def undo_offload(self, manifest: str, confirm: bool = False):
+        return self.offloader.undo(manifest, confirm)
+
+    def eject_card(self, manifest: str):
+        return self.offloader.eject(manifest)
 
     # ---------------------------------------------------------------- previewer
     # The player in the Review inspector and the larger preview. Clips are always asked for by their

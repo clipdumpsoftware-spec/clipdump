@@ -513,6 +513,51 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .scan-eta span:empty + .mono::before { content: ""; }
 .scanning .btn { margin-top: var(--s-5); }
 
+/* Card offload (Import): the card rows, then the setup, progress and result screens */
+.sd-cards { display: flex; flex-direction: column; gap: var(--s-2); margin: 0 0 var(--s-5); }
+.sd-cards:empty { display: none; }
+.sd-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border: var(--bw) solid var(--line-2); border-radius: var(--r-2); background: var(--panel); }
+.sd-card > .i { color: var(--text-2); flex: none; }
+.sd-text { flex: 1; min-width: 0; }
+.sd-name { display: block; font-weight: var(--w-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-meta { display: block; font: var(--t-sm)/var(--lh-sm) var(--mono); color: var(--muted); }
+.cards-empty { display: flex; align-items: center; gap: var(--s-2); margin: 0; color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.cards-empty .link { text-decoration: underline; text-underline-offset: var(--ring-w); }
+.offload { max-width: var(--content-w); }
+.off-title { margin: 0 0 var(--s-1); font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); overflow-wrap: anywhere; }
+.offload .lead { margin-bottom: var(--s-4); }
+.off-field { margin-top: var(--s-4); }
+.off-field > label:first-child { display: block; color: var(--text-2); margin-bottom: var(--s-2); }
+.off-field .tgl { margin-top: var(--s-1); }
+.off-field > .input { width: 100%; }
+.off-msg { margin: var(--s-1) 0 0; color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
+.off-msg:empty { display: none; }
+.off-msg.err { color: var(--danger); }
+.off-msg.warn { color: var(--warn); }
+.off-actions { display: flex; gap: var(--s-2); margin-top: var(--s-5); }
+.off-drives { display: grid; gap: var(--s-3); margin: var(--s-4) 0 var(--s-2); }
+.off-drive-h { display: flex; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-1); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.off-drive-h b { font-weight: var(--w-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.off-drive-h span { font-family: var(--mono); color: var(--text-2); white-space: nowrap; }
+.off-drive.stopped .bar-fg { background: var(--danger); }
+.off-drive.stopped .off-drive-h span { color: var(--danger); }
+.offload .stats { margin-top: var(--s-3); }
+.offload .done-icon.has-errors .i { stroke-dasharray: none; animation: none; }   /* the tick's draw-in would cut the warning sign short */
+.off-rds { margin: 0 0 var(--s-4); }
+.off-rd { display: flex; align-items: center; gap: var(--s-2); min-height: var(--h-md); border-top: var(--bw) solid var(--line); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.off-rd:last-child { border-bottom: var(--bw) solid var(--line); }
+.off-rd b { font-weight: var(--w-medium); white-space: nowrap; }
+.off-rd .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); color: var(--muted); }
+.off-rd .is-ok, .off-rd .is-warn, .off-rd .is-bad { flex: none; white-space: nowrap; }
+.is-bad { color: var(--danger); }
+.off-note { margin: 0 0 var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-2); background: var(--panel-2); color: var(--text-2); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.hist-label { margin-top: var(--s-5); }
+.hist-acts { display: flex; gap: var(--s-1); flex: none; }
+/* A small spinner inside a button while it works (Undo in History) */
+.spin { display: inline-block; width: var(--i-sm); height: var(--i-sm); border: var(--bw) solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin var(--dur-spin) linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; border-right-color: currentColor; opacity: 0.5; } }
+
 /* ------------------------------------------------------------------ review */
 /* Facet headings, checkboxes, the toolbar title and the cards all start 24px in */
 .review-body { flex: 1; display: grid; grid-template-columns: var(--facets-w) 1fr auto; min-height: 0; position: relative; }
