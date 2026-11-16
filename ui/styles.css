@@ -899,6 +899,18 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
    so the framed Preview beside it reads as the result. */
 .org-config > .panel { background: none; border: 0; border-top: var(--bw) solid var(--line); border-radius: var(--r-0); padding: var(--s-5) 0; }
 .org-config > .panel:first-child { border-top: 0; padding-top: 0; }
+/* Numbered sections, filled in from the top: the same round number as the sidebar's steps,
+   in its neutral state (coral stays for the active step), beside a section title */
+.org-config { counter-reset: org-section; }
+.org-config > .panel > .panel-h { font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); }
+.org-config > .panel > .panel-h > span:first-child { display: flex; align-items: center; gap: var(--s-3); }
+.org-config > .panel > .panel-h > span:first-child::before {
+  counter-increment: org-section; content: counter(org-section);
+  width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-round); display: grid; place-items: center; flex: none;
+  font: var(--w-medium) var(--t-xs)/1 var(--mono); letter-spacing: 0; background: var(--panel-2); border: var(--bw) solid var(--line-2); color: var(--text-2);
+}
+/* Everything under a section title starts at the title's text, not at its number */
+.org-config > .panel > :not(.panel-h) { margin-left: calc(var(--h-sm) + var(--s-3)); }
 /* "+ Date", "+ Month" …: quiet text buttons rather than ten outlined chips */
 #add-levels { gap: 0 var(--s-1); }
 #add-levels .chip { border-color: transparent; padding: 0 var(--s-1); color: var(--muted); }
@@ -1034,12 +1046,24 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   min-height: 0; margin-bottom: var(--s-1); font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--mono);
   text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--muted);
 }
+/* What the library will hold, as a row of shelf labels: a big figure over a small caps label,
+   split by hairlines. No accent: these are facts to check, not actions. */
+/* The hairlines are the line colour showing through a 1px grid gap, so they stay right whether
+   the four figures sit in one row or, in a narrower window, two */
 .preview-figure {
-  display: flex; align-items: baseline; gap: var(--s-3); margin-bottom: var(--s-4); padding-bottom: var(--s-4);
-  border-bottom: var(--bw) solid var(--line); font: var(--t-sm)/var(--lh-sm) var(--mono); color: var(--muted);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--bw);
+  margin: var(--s-2) 0 var(--s-4); border-block: var(--bw) solid var(--line); background: var(--line);
 }
 .preview-figure:empty { display: none; }
-.preview-figure b { font: var(--w-medium) var(--t-xl)/var(--lh-xl) var(--mono); color: var(--text); }
+.pf-stat { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) var(--s-4); min-width: 0; background: var(--panel); }
+.pf-stat:first-child { padding-left: 0; }   /* the first figure lines up with the label above */
+@media (max-width: 1320px) {
+  .preview-figure { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-stat:nth-child(3) { padding-left: 0; }
+}
+.pf-stat b { font: var(--w-medium) var(--t-xl)/var(--lh-xl) var(--mono); color: var(--text); white-space: nowrap; }
+.pf-stat b small { margin-left: var(--s-1); font: var(--t-sm)/var(--lh-sm) var(--mono); color: var(--text-2); }
+.pf-stat > span { font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--mono); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--muted); }
 .tree { flex: 1; overflow: auto; padding: var(--s-1) 0; }
 /* Each level indents by one icon plus its gap, so a child's folder sits under its parent's name */
 .trow {
@@ -1050,10 +1074,15 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .trow .i { color: var(--muted); }
 .trow .tn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .trow .tc { margin-left: auto; font: var(--t-xs)/var(--lh-xs) var(--mono); color: var(--muted); padding-left: var(--s-3); }
-.trow.root { font: var(--t-sm)/var(--lh-sm) var(--mono); color: var(--text-2); margin-bottom: var(--s-1); }
+/* The destination is the shelf itself: a rail-coloured bar the folders hang from */
+.trow.root { height: var(--h-md); font: var(--t-sm)/var(--lh-sm) var(--mono); color: var(--text-2); background: var(--bg-2); margin-bottom: var(--s-2); }
+.trow.root:hover { background: var(--bg-2); }
+/* Each top folder (usually a shoot) is a labelled section of the shelf, split by a hairline */
 .trow.top { font-weight: var(--w-bold); color: var(--text); }
-.trow.top:not(:nth-child(2)) { margin-top: var(--s-2); }   /* a little air between shoots */
+.trow.top:not(:nth-child(2)) { margin-top: var(--s-3); position: relative; }
+.trow.top:not(:nth-child(2))::before { content: ""; position: absolute; inset: calc(-1 * var(--s-2)) 0 auto; border-top: var(--bw) solid var(--line); }
 .trow.top .i, .trow.top .tc { color: var(--text-2); }
+.trow .tc { min-width: var(--s-6); text-align: right; }
 .skipped { border-top: var(--bw) solid var(--line); margin-top: var(--s-3); padding-top: var(--s-3); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .skipped:empty { display: none; }
 

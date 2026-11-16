@@ -2777,8 +2777,14 @@ async function renderPreview() {
   const rows = [`<div class="trow root">${icon("folder", "sm")}<span class="tn">${esc(p.destination)}</span><span class="tc">${p.count}</span></div>`];
   treeRows(p.tree, 1, rows);
   $("#tree").innerHTML = rows.join("");
-  // The headline figure: how many files the library will hold, and their total size
-  $("#preview-stats").innerHTML = `<b>${esc(plural(p.count, "file"))}</b><span>${esc(fmtBytes(p.total_bytes))}</span>`;
+  // The headline figures: what the library will hold. The size's unit is set smaller than its number.
+  const folders = (n) => Object.entries(n).filter(([k]) => k !== "__files__").reduce((a, [, v]) => a + 1 + folders(v), 0);
+  const [size, unit = ""] = fmtBytes(p.total_bytes).split(" ");
+  const stat = (figure, label) => `<div class="pf-stat"><b>${figure}</b><span>${esc(label)}</span></div>`;
+  $("#preview-stats").innerHTML = stat(p.count, p.count === 1 ? "File" : "Files")
+    + stat(`${esc(size)}<small>${esc(unit)}</small>`, "Size")
+    + stat(p.shoots, p.shoots === 1 ? "Shoot" : "Shoots")
+    + stat(folders(p.tree), "Folders");
   renderOrgSummary(p);
   const count = (r) => p.skipped.filter((s) => s.reason === r).length;
   const dup = count("Duplicate"), exc = count("Excluded"), long = count("Path too long");
