@@ -205,6 +205,7 @@ class Scanner:
         self._started = 0.0
         self.clips: list[dict] = []
         self.sessions: list[dict] = []
+        self.dropped_titles: list[str] = []  # shoot titles the last regroup had nowhere to put
         self.source: str | None = None
         self._cancel = False
 
@@ -537,7 +538,13 @@ class Scanner:
 
     # ------------------------------------------------------------------ shoots
     def regroup(self, gap_hours: float, use_geocode: bool = True) -> None:
-        """Split clips into shoots wherever there's a gap longer than `gap_hours`."""
+        """Split clips into shoots wherever there's a gap longer than `gap_hours`.
+
+        Each shoot has a `date` (its first clip's capture date, so a shoot that runs past midnight
+        keeps the day it started) and an optional `title` you type. A title (and a location you
+        typed) only carries over to a new shoot that starts with the same first clip, which is
+        what happens after a rescan of the same folder or a regroup that leaves that shoot alone.
+        Titles that had nowhere to go are listed in self.dropped_titles ("2026-11-07 Cars & Coffee")."""
         old_names = {s["first_id"]: s for s in self.sessions if s.get("custom")}
         sessions: list[dict] = []
         current: list[dict] = []
@@ -579,29 +586,48 @@ class Scanner:
                 "gps": centre,
                 "location": location,
                 "gps_shared": bool(gps) and len(gps) < len(members),
-                "custom": False,
+                "custom": False,  # you typed a title or a location
+                "title": "",
             }
             prev = old_names.get(s["first_id"])
             if prev:
-                s["name"], s["location"], s["custom"] = prev["name"], prev.get("location"), True
-            else:
-                s["name"] = None
+                s["title"], s["location"], s["custom"] = prev.get("title", ""), prev.get("location"), True
             out.append(s)
 
-        # Default names: "2026-11-02 South Bank" or "2026-11-02 Shoot 2"
+        # What a shoot is called without a title: "2026-11-02 South Bank" (the place, when it was
+        # found) or "2026-11-02 Shoot", numbered "Shoot 1", "Shoot 2" when a date has several
         day_index = defaultdict(int)
         for s in out:
             day_index[s["date"]] += 1
-            if s["name"]:
-                continue
-            short_loc = (s["location"] or "").split(",")[0].strip() if s["location"] and not s["location"][0].isdigit() and not s["location"][0] == "-" else ""
+            loc = s["location"] or ""
+            short_loc = loc.split(",")[0].strip() if loc and not loc[0].isdigit() and loc[0] != "-" else ""
             if short_loc:
-                s["name"] = f"{s['date']} {short_loc}"
+                s["auto_name"] = short_loc
             elif per_day[s["date"]] > 1:
-                s["name"] = f"{s['date']} Shoot {day_index[s['date']]}"
+                s["auto_name"] = f"Shoot {day_index[s['date']]}"
             else:
-                s["name"] = f"{s['date']} Shoot"
+                s["auto_name"] = "Shoot"
+        kept = {s["first_id"] for s in out}
+        self.dropped_titles = [s["name"] for s in old_names.values() if s.get("title") and s["first_id"] not in kept]
         self.sessions = out
+        self._name_sessions()
+
+    def _name_sessions(self) -> None:
+        """Builds every shoot's final `name`, the one used for its folder, the {shoot} token, the CSVs
+        and the run history: "{date} {title}", or "{date} {auto_name}" with no title. When two
+        shoots would get the same name (macOS ignores upper/lower case), the later ones get " 2",
+        " 3"… in date order, so the same shoots always get the same numbers; `name_suffix` says
+        which number was added (0 = none)."""
+        from .organiser import name_key, safe_name  # organiser imports this module, so not at the top
+        used: set[str] = set()
+        for s in self.sessions:
+            base = f"{s['date']} {s.get('title') or safe_name(s.get('auto_name') or 'Shoot')}"
+            name, n = base, 1
+            while name_key(name) in used:
+                n += 1
+                name = f"{base} {n}"
+            used.add(name_key(name))
+            s["name"], s["name_suffix"] = name, (n if n > 1 else 0)
 
     # ------------------------------------------------------------------ edits from the UI
     def clip(self, cid: str) -> dict | None:
@@ -615,14 +641,17 @@ class Scanner:
                     if k in allowed:
                         c[k] = v
 
-    def update_session(self, sid: str, name: str | None = None, location: str | None = None) -> None:
+    def update_session(self, sid: str, title: str | None = None, location: str | None = None) -> None:
+        """A shoot's title (already made safe by organiser.clean_title; "" = the automatic name)
+        or its location. The date is never typed: it always comes from the clips."""
         for s in self.sessions:
             if s["id"] == sid:
-                if name is not None:
-                    s["name"] = name.strip() or s["name"]
+                if title is not None:
+                    s["title"] = title
                 if location is not None:
                     s["location"] = location.strip() or None
                 s["custom"] = True
+        self._name_sessions()  # another shoot's " 2" may come or go too
 
     def session(self, sid: str) -> dict | None:
         return next((s for s in self.sessions if s["id"] == sid), None)

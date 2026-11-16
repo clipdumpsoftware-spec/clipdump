@@ -330,6 +330,14 @@
             <p class="hint" id="job-hint">Used for the Client and Project folders and in file names. Leave empty to skip them.</p>
           </div>
 
+          <!-- Each shoot's folder is "{date} {title}". Filled in by renderShootRows() in app.js -->
+          <div class="panel">
+            <div class="panel-h"><span>Shoots</span></div>
+            <p class="hint">Each shoot's folder is its date plus a title. Leave a title empty for the automatic name.</p>
+            <div class="shoot-rows" id="shoot-rows"></div>
+            <p class="hint" id="shoots-idle"></p>
+          </div>
+
           <div class="panel">
             <div class="panel-h"><span>Destination</span></div>
             <div class="dest-row">

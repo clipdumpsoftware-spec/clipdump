@@ -751,7 +751,10 @@ function renderGrid() {
     const items = groups.get(s.id);
     return `<section class="shoot" data-sid="${s.id}">
       <div class="shoot-h">
-        <input class="shoot-name" value="${esc(s.name)}" size="${Math.max(10, s.name.length + 1)}" data-sid="${s.id}" title="Rename this shoot" spellcheck="false">
+        <span class="shoot-title-box"><span class="shoot-date">${esc(s.date)}</span>
+          <input class="shoot-title" data-title-sid="${s.id}" value="${esc(s.title || "")}" placeholder="Name this shoot" spellcheck="false" autocomplete="off"
+            aria-label="Title for the shoot on ${esc(s.date)}" title="${esc(shootTitleTip(s))}"></span>
+        <span class="shoot-note${s.name_suffix ? "" : " hidden"}" data-shoot-note="${s.id}">${esc(suffixNote(s))}</span>
         <span class="shoot-loc">${icon("location", "sm")}<input value="${esc(s.location || "")}" placeholder="Add location" data-loc="${s.id}" spellcheck="false"></span>
         <span class="shoot-meta">${fmtTime(s.start)}–${fmtTime(s.end)} · ${items.length !== s.count ? `${items.length} of ${plural(s.count, "file")}` : plural(items.length, "file")}</span>
         <label class="cbx shoot-cbx" title="Tick or untick every clip you can see in this shoot">
@@ -1133,22 +1136,75 @@ $("#grid").addEventListener("change", async (e) => {
     ids.forEach((id) => (all ? S.selected.delete(id) : S.selected.add(id)));
     return renderSelection();
   }
-  const n = e.target.closest(".shoot-name"), l = e.target.closest("[data-loc]");
-  const sid = n ? n.dataset.sid : l ? l.dataset.loc : null;
-  if (!sid) return;
-  const before = S.sessById.get(sid)?.name;
-  let s;
-  try { s = await api("update_session", n ? { id: sid, name: n.value } : { id: sid, location: l.value }); }
+  // The shoot's location (its title is saved as you type: see "shoot titles" below)
+  const l = e.target.closest("[data-loc]");
+  if (!l) return;
+  let r;
+  try { r = await api("update_session", { id: l.dataset.loc, location: l.value }); }
   catch (err) { return toast(err.message, true); }
-  if (!s) return toast("That shoot isn't in the current scan any more. Scan the folder again.", true);
-  Object.assign(S.sessById.get(s.id), s);
-  if (n) {
-    // An empty name isn't saved: the shoot keeps the name it had, so the field shows it again
-    n.value = s.name;
-    renderFacets();
-    if (s.name !== before) toast("Shoot renamed");
-  } else l.value = s.location || "";
+  if (!r) return toast("That shoot isn't in the current scan any more. Scan the folder again.", true);
+  applySessions(r.sessions);
+  l.value = r.session.location || "";
 });
+
+/* shoot titles */
+// A shoot's folder name is its date (from its first clip, never typed) plus an optional title:
+// "2026-11-07 Cars & Coffee". With no title it's the automatic "2026-11-07 Shoot". The engine
+// builds the final name (Scanner._name_sessions); the title box is on each shoot's header in
+// Review and in Organise › Shoots, and both save to the same shoot as you type.
+const suffixNote = (s) => (s.name_suffix ? `Folder ends in “ ${s.name_suffix}”: same name as an earlier shoot` : "");
+const shootTitleTip = (s) => `Folder: ${s.name}. The date comes from the clips; type a title to name the shoot.`;
+
+// New shoot data from the engine: every shoot, since one change can add or remove another's " 2".
+// Updates the Review headers and Organise › Shoots in place (never the box you're typing in),
+// keeps a Shoot filter pointing at a renamed shoot, and refreshes the folder preview.
+function applySessions(list) {
+  const renamed = new Map();
+  list.forEach((n) => {
+    const s = S.sessById.get(n.id); if (!s) return;
+    if (s.name !== n.name) renamed.set(s.name, n.name);
+    Object.assign(s, n);
+  });
+  const f = S.filters.shoot;
+  if (f) renamed.forEach((to, from) => { if (f.delete(from)) f.add(to); });
+  S.sessions.forEach((s) => {
+    $$(`[data-title-sid="${s.id}"]`).forEach((inp) => {
+      if (inp !== document.activeElement) inp.value = s.title || "";
+      if (inp.classList.contains("shoot-title")) inp.title = shootTitleTip(s);
+    });
+    $$(`[data-shoot-note="${s.id}"]`).forEach((el) => { el.textContent = suffixNote(s); el.classList.toggle("hidden", !s.name_suffix); });
+  });
+  if (renamed.size) renderFacets();
+  if (S.view === "organise") { renderShootRows(); schedulePreview(); }
+}
+
+// Saves a title a moment after you stop typing, so the folder preview follows along
+const titleTimers = new Map();
+async function saveTitle(inp) {
+  clearTimeout(titleTimers.get(inp));
+  titleTimers.delete(inp);
+  let r;
+  try { r = await api("update_session", { id: inp.dataset.titleSid, title: inp.value }); }
+  catch (err) { toast(err.message, true); return null; }
+  if (!r) { toast("That shoot isn't in the current scan any more. Scan the folder again.", true); return null; }
+  applySessions(r.sessions);
+  const row = inp.closest(".shoot-row");
+  if (row) setRowNote(row, r.note, r.session);
+  return r;
+}
+document.addEventListener("input", (e) => {
+  const inp = e.target.closest("[data-title-sid]"); if (!inp) return;
+  clearTimeout(titleTimers.get(inp));
+  titleTimers.set(inp, setTimeout(() => saveTitle(inp), 250));
+});
+// Leaving the box (or Return): save now, show the title as it was saved, and say if it had to change
+document.addEventListener("change", async (e) => {
+  const inp = e.target.closest("[data-title-sid]"); if (!inp) return;
+  const r = await saveTitle(inp); if (!r) return;
+  inp.value = r.session.title || "";
+  if (r.note) toast(r.note, false, true);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-title-sid]")) e.target.blur(); });
 $("#grid").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) e.target.blur(); });
 
 // A change to one clip has no Undo toast, so a failure (the engine stopped, say) is reported here
@@ -2427,10 +2483,78 @@ function renderOrganise() {
   $$("#seg-action button").forEach((b) => b.classList.toggle("on", b.dataset.action === (st.action || "copy")));
   OPTIONS.forEach((k) => ($("#opt-" + k).checked = !!st[k]));
   renderJob();
+  renderShootRows();
   renderPresetBar();
   renderOrgSummary();
   schedulePreview(0);
 }
+
+/* Organise › Shoots: every shoot with clips going, its date, a title box and how many clips go.
+   The counts follow the same rule as the Continue button (organiseCounts): the ticked clips when
+   any are ticked, less excluded clips and duplicates. */
+function shootCounts() {
+  const scope = scopeIds();
+  const pool = scope ? scope.map((id) => S.byId.get(id)) : S.clips;
+  const counts = new Map();
+  pool.forEach((c) => {
+    if (c.excluded || (S.settings.skip_duplicates && c.duplicate_of)) return;
+    counts.set(c.session_id, (counts.get(c.session_id) || 0) + 1);
+  });
+  return counts;
+}
+
+function renderShootRows() {
+  const box = $("#shoot-rows"); if (!box) return;
+  const counts = shootCounts();
+  const shown = S.sessions.filter((s) => counts.get(s.id));
+  const idle = S.sessions.length - shown.length;
+  const ids = shown.map((s) => s.id).join();
+  // While you're typing in a row, only its numbers and notes change, so the cursor stays put
+  if (box.dataset.ids === ids && box.contains(document.activeElement)) {
+    shown.forEach((s) => { const row = box.querySelector(`[data-row="${s.id}"]`); if (row) row.querySelector(".sr-count").textContent = counts.get(s.id); });
+    $("#shoots-idle").textContent = idleText(idle);
+    return;
+  }
+  box.dataset.ids = ids;
+  box.innerHTML = shown.map((s) => `<div class="shoot-row" data-row="${s.id}">
+      <span class="sr-date">${esc(s.date)}</span>
+      <input class="input sr-title" data-title-sid="${s.id}" value="${esc(s.title || "")}" placeholder="${esc(s.auto_name || "Shoot")}"
+        spellcheck="false" autocomplete="off" aria-label="Title for the shoot on ${esc(s.date)}, ${plural(counts.get(s.id), "clip")}">
+      <span class="sr-count" title="Clips going from this shoot">${counts.get(s.id)}</span>
+      <button class="btn sm ghost sr-all" data-all-title="${s.id}" title="Use this title for all shoots">Use for all</button>
+      <p class="sr-note" data-shoot-note="${s.id}">${esc(suffixNote(s))}</p>
+    </div>`).join("") || `<p class="hint">No clips are going, so there are no shoots to name.</p>`;
+  $("#shoots-idle").textContent = idleText(idle);
+}
+const idleText = (n) => (n ? `${plural(n, "other shoot")} ${noun(n, "has", "have")} no clips going, so ${noun(n, "isn't", "aren't")} listed.` : "");
+
+// The note under a row: why the title changed as it was saved, or why the folder gets " 2"
+function setRowNote(row, note, s) {
+  const el = row.querySelector(".sr-note");
+  el.textContent = [note, suffixNote(s)].filter(Boolean).join(" ");
+}
+
+// "Use for all": every shoot gets this title (dates stay, and shoots on one date get " 2", " 3").
+// Asks first when other shoots have titles of their own; the message afterwards has Undo.
+$("#shoot-rows").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-all-title]"); if (!b) return;
+  const inp = b.closest(".shoot-row").querySelector("[data-title-sid]");
+  const title = inp.value.trim();
+  if (!title) return toast("Type a title in this row first.");
+  const others = S.sessions.filter((s) => s.id !== b.dataset.allTitle && s.title && s.title !== title);
+  if (others.length && !(await confirmModal(`Use “${title}” for all ${plural(S.sessions.length, "shoot")}?`,
+    `${plural(others.length, "shoot")} already ${noun(others.length, "has", "have")} a different title, which will be replaced. `
+    + "Each shoot keeps its own date, and shoots on the same date get “ 2”, “ 3” so their folders stay apart.", "Use for all"))) return;
+  const before = S.sessions.map((s) => [s.id, s.title || ""]);
+  let r;
+  try { r = await api("set_all_titles", { title }); } catch (err) { return toast(err.message, true); }
+  applySessions(r.sessions);
+  toast(`Named ${plural(S.sessions.length, "shoot")} “${title}”` + (r.note ? `. ${r.note}` : ""), false, false, { label: "Undo", run: async () => {
+    try { for (const [id, t] of before) await api("update_session", { id, title: t }); } catch (err) { return toast(err.message, true); }
+    const res = await api("results"); applySessions(res.sessions);
+    toast("Put the shoot titles back");
+  } });
+});
 
 // "Organising 65 of 71 clips. 6 excluded" at the top of the screen (duplicates too, when there are any).
 // Before there's a preview (no destination yet) it counts the clips itself, the same way
@@ -3033,7 +3157,7 @@ function showDone(res) {
   S.lastResult = res;
   // A scope is only for the next run: once a run finishes (not stopped early), the ticks go,
   // so the next Organise takes every included clip unless you tick clips again.
-  if (res.scope && !res.cancelled) { S.selected.clear(); renderSelection(); renderOrgSummary(); schedulePreview(0); }
+  if (res.scope && !res.cancelled) { S.selected.clear(); renderSelection(); renderOrgSummary(); renderShootRows(); schedulePreview(0); }
   const skipped = res.skipped.length;
   const moved = res.action === "move";
   $("#run-progress").classList.add("hidden");
@@ -3093,7 +3217,7 @@ async function renderSettings() {
     : `<span class="is-warn">ExifTool couldn't start.</span> It needs the Perl that ships with macOS (<span class="mono">/usr/bin/perl</span>). ClipSort still works, with less detail.`;
   try {
     const h = await api("history", {});
-    $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${plural(r.count, "file")}${r.scope ? ` · ${plural(r.scope.organised, "selected clip")}` : ""}${r.preset ? ` · ${esc(r.preset)}${r.preset_modified ? " (modified)" : ""}` : ""}</span>
+    $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${plural(r.count, "file")}${r.scope ? ` · ${plural(r.scope.organised, "selected clip")}` : ""}${r.shoots?.length === 1 ? ` · ${esc(r.shoots[0])}` : r.shoots?.length > 1 ? ` · <span title="${esc(r.shoots.join("\n"))}">${plural(r.shoots.length, "shoot")}</span>` : ""}${r.preset ? ` · ${esc(r.preset)}${r.preset_modified ? " (modified)" : ""}` : ""}</span>
       ${r.undone ? `<span class="muted small">Undone</span>` : `<button class="btn sm" data-undo="${esc(r.manifest)}" data-action="${r.action}">${icon("undo", "sm")}Undo</button>`}</div>`).join("")
       : `<p class="hint">No runs yet in ${st.destination ? `<span class="mono">${esc(st.destination)}</span>` : "your destination"}.</p>`;
   } catch (e) { /* ignore */ }
@@ -3118,7 +3242,14 @@ $("#gap").addEventListener("input", (e) => ($("#gap-val").textContent = `${e.tar
 $("#gap").addEventListener("change", async (e) => {
   S.settings.gap_hours = +e.target.value;
   try {
-    if (S.clips.length) { const r = await api("regroup", { gap_hours: +e.target.value }); await loadResults(r, true); toast(`Regrouped into ${plural(S.sessions.length, "shoot")}`); }
+    if (S.clips.length) {
+      const r = await api("regroup", { gap_hours: +e.target.value });
+      await loadResults(r, true);
+      // A title only stays with a shoot that still starts with the same clip; say which ones didn't
+      const lost = r.dropped_titles || [];
+      if (lost.length) toast(`Regrouped into ${plural(S.sessions.length, "shoot")}. ${lost.length === 1 ? "This title no longer matches" : "These titles no longer match"} a shoot, so ${noun(lost.length, "it was", "they were")} dropped: ${lost.join(", ")}.`, false, true);
+      else toast(`Regrouped into ${plural(S.sessions.length, "shoot")}`);
+    }
     else await api("save_settings", { settings: { gap_hours: +e.target.value } });
   } catch (err) { toast(err.message, true); }
 });

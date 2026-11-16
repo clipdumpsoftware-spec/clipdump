@@ -610,21 +610,26 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap;
   padding: var(--s-3) 0; background: var(--bg);
 }
-/* Editable shoot name: the negative margin cancels padding + border, so the
-   text lines up with the cards' left edge */
-.shoot-name {
+/* Shoot name = a fixed date + a title box that looks like a field (so it's clearly editable).
+   The date lines up with the cards' left edge. */
+.shoot-title-box { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.shoot-date { font: var(--w-bold) var(--t-lg)/var(--lh-lg) var(--font); letter-spacing: var(--tracking-title); color: var(--text); white-space: nowrap; }
+.shoot-title {
   font: var(--w-bold) var(--t-lg)/var(--lh-lg) var(--font); letter-spacing: var(--tracking-title);
-  background: none; border: var(--bw) solid transparent; border-radius: var(--r-1); color: var(--text);
-  padding: 0 var(--s-1); margin-left: calc(-1 * (var(--s-1) + var(--bw)));
-  min-width: calc(var(--s-7) * 2.5); max-width: calc(var(--s-7) * 9); field-sizing: content;
-  text-overflow: ellipsis;  /* a long name ends in "…" until you click to edit it */
+  height: var(--h-md); padding: 0 var(--s-2); border: var(--bw) solid var(--line-2); border-radius: var(--r-1);
+  background: var(--bg-2); color: var(--text);
+  min-width: calc(var(--s-7) * 3); max-width: calc(var(--s-7) * 9); field-sizing: content;
+  text-overflow: ellipsis;  /* a long title ends in "…" until you click into it */
 }
-.shoot-name:hover { border-color: var(--line); }
-.shoot-name:focus { outline: none; border-color: var(--accent); background: var(--bg-2); }
+.shoot-title::placeholder { color: var(--muted); font-weight: var(--w-medium); }
+.shoot-title:hover { border-color: var(--muted); }
+.shoot-title:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 var(--bw) var(--accent); }
+.shoot-note { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .shoot-loc { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .shoot-loc input {
   background: none; border: var(--bw) solid transparent; border-radius: var(--r-1); color: var(--text-2);
-  height: var(--h-sm); padding: 0 var(--s-1); width: calc(var(--s-7) * 4); font: inherit; text-overflow: ellipsis;
+  height: var(--h-sm); padding: 0 var(--s-1); font: inherit; text-overflow: ellipsis;
+  field-sizing: content; min-width: calc(var(--s-7) * 2); max-width: calc(var(--s-7) * 5);  /* as wide as what's in it */
 }
 .shoot-loc input:hover { border-color: var(--line); }
 .shoot-loc input:focus { outline: none; border-color: var(--accent); color: var(--text); }
@@ -880,6 +885,15 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 /* ------------------------------------------------------------------ organise */
 .org-body { flex: 1; display: grid; grid-template-columns: minmax(var(--org-config-min), var(--org-config-max)) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--s-3) var(--s-5); padding: var(--s-5); min-height: 0; overflow: hidden; }
 .org-summary { grid-column: 1 / -1; }   /* spans both columns, above Job and Preview */
+/* Organise › Shoots: date · title · clip count · Use for all, with a note line under each row */
+.shoot-rows { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--s-1) var(--s-2); align-items: center; }
+.shoot-row { display: contents; }
+.sr-date, .sr-count { font: var(--t-sm)/var(--lh-sm) var(--mono); color: var(--text-2); white-space: nowrap; }
+.sr-count { min-width: var(--s-5); text-align: right; color: var(--muted); }
+.sr-title:placeholder-shown ~ .sr-all { visibility: hidden; }   /* "Use for all" needs a title to copy */
+.sr-note { grid-column: 2 / -1; margin: 0 0 var(--s-1); color: var(--muted); font-size: var(--t-xs); line-height: var(--lh-xs); }
+.sr-note:empty { display: none; }
+#shoots-idle:empty { display: none; }
 .org-config { overflow-y: auto; display: flex; flex-direction: column; padding: 0 var(--s-3) var(--s-6) 0; }   /* right padding keeps fields off the scrollbar */
 /* The settings column is a list of sections split by hairlines, not a stack of boxes,
    so the framed Preview beside it reads as the result. */

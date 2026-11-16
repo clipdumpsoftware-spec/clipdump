@@ -12,7 +12,7 @@ A desktop app that sorts creator footage into a clean folder library. Point it a
 | **Resolution** | 8K / 6K / 5K / 4K / 2.7K / 1440p / 1080p / 720p for video, megapixels for photos |
 | **Frame rate** | 24p / 25p / 30p / 50p / 60p / 120p… Anything 48p or above is flagged **Slow-mo** |
 | **Colour profile** | Log curves from every major brand: Panasonic **V-Log / V-Log L**, Sony **S-Log3 / S-Log2**, Canon **C-Log3 / C-Log2 / C-Log**, Fujifilm **F-Log2 / F-Log2 C / F-Log**, Nikon **N-Log**, DJI **D-Log 2 / D-Log M / D-Log**, **Apple Log 2 / Apple Log**, GoPro **GP-Log**, Insta360 **I-Log**, Leica **L-Log**, ARRI **LogC4 / LogC3**, RED **Log3G10**, Z CAM **ZLog2**, **Blackmagic Film**, **Samsung Log**. Also **HLG**, **HDR (PQ)** and **Rec.709**. ClipSort checks maker notes and camera sidecar files (Sony XML, DJI SRT) first, then Apple's own log identifiers and colour tags (Apple Log 2 is written with a BT.2020 matrix and no primaries or transfer). A log curve it doesn't know by name is shown as *Log (other)* rather than filed under the wrong one. If nothing names the profile, it guesses the brand's log for untagged 10-bit clips and flags them as *Profile guessed*. You can change any clip, one at a time or in bulk, and choose *Other…* to type a profile ClipSort doesn't list (it's remembered under *Yours*). |
-| **Shoot** | Clips are grouped by time: a gap of more than 2 hours (adjustable) starts a new shoot |
+| **Shoot** | Clips are grouped by time: a gap of more than 2 hours (adjustable) starts a new shoot. Each shoot's folder is its date plus a title you can type, e.g. *2026-11-07 Cars & Coffee* (see *Naming shoots* below) |
 | **Location** | iPhone/drone GPS is turned into a place name. **Offline by default**: a built-in database of cities and towns gives names like "Camden Town". You can also look up finer neighbourhood names online (e.g. "South Bank"). Other clips from the same shoot share the location, so LUMIX clips get one too. |
 | **Date / Month** | Recording time. When the camera's embedded time and the file time disagree, ClipSort checks one against the other. |
 | **Media type** | Video, Photos (JPG/HEIC/RAW), Audio (mic WAVs etc.) |
@@ -24,6 +24,13 @@ A desktop app that sorts creator footage into a clean folder library. Point it a
 
 **What else it does**
 
+- **Naming shoots:** a shoot's name is its date, taken from its first clip (a shoot that runs past midnight keeps the day it started), plus an optional title: *2026-11-07 Cars & Coffee*. You only ever type the title; the date stays as it is. With no title it's the automatic name, as before: *2026-11-07 Shoot* (*Shoot 1*, *Shoot 2* when a date has several), or the place when ClipSort found one.
+  - Type a title in the box next to the date at the top of each shoot in Review (it says *Name this shoot*), or in the **Shoots** list on the Organise screen, which also shows how many clips from each shoot are going. Both save as you type, and the folder preview follows along.
+  - **Use for all** (on a row with a title) gives every shoot that title. It asks first if other shoots already have their own titles, and the message afterwards has **Undo**.
+  - If two shoots would end up with the same name, the later one gets *2*, *3* and so on (*2026-11-07 Cars & Coffee 2*), always in date order, and a note under it says so.
+  - Titles become safe folder names: `&` and emoji are fine, but `/`, `:` and other characters a Mac can't use in a name become `-`, dots at the start or end are removed, and titles are cut to 60 characters. A note says when anything was changed.
+  - The final name is used everywhere: the shoot folder, the `{shoot}` file-name token, the *Shoot* column of the catalogue CSV, the *Scene* column of the Resolve CSV, and each run's undo log (Settings › History shows the shoots). Presets never store titles, since they change from job to job.
+  - Titles are kept while you go back and forth between Review and Organise, and when you scan the same folder again. Changing the shoot gap keeps a title only on a shoot that still starts with the same clip; any title that no longer fits a shoot is listed in a message so you can type it again. Like exclusions, titles are kept while ClipSort is open, not saved to disk.
 - **Folder structure builder:** drag levels into any order (default `Shoot › A/B Roll › Orientation`; the *Client project* preset puts `Client › Project` on top, skipped until you fill them in) and see a live preview of the folders before anything is touched. An optional top folder such as `{client} - {project}` wraps the whole job.
 - **File names (optional, off by default):** build names from a template of clickable tokens: `{client}`, `{project}`, `{job}`, `{date}`, `{shoot}`, `{roll}`, `{camera}`, `{resolution}`, `{fps}`, `{profile}`, `{original}` (the camera's name) and `{seq}` (a zero-padded number). A live example shows the result as you type.
   - Numbers follow capture time, then the camera name. They restart in each folder or run across the whole job, and continue after the highest number already in the destination, so none is reused.
@@ -180,6 +187,7 @@ ClipSort's own data (settings, thumbnail cache, analysis cache, and the player's
 - **A/B roll is a heuristic.** Talking over B-roll, music or a loud crowd can fool it. That's why every card has an **A | B** toggle and the keyboard shortcuts (`A`, `B`, `X`, arrows) exist.
 - **Colour profile:** some cameras don't record which log curve they used. When that happens ClipSort makes an educated guess, and those clips show up under the *Profile guessed* filter. Select them and fix them in one go with *Colour profile ▾*.
 - **Location:** the LUMIX doesn't write GPS into video. Location comes from your iPhone clips in the same shoot, or you type it into the shoot header.
+- **Shoot names:** the date is always year-month-day (*2026-11-07*), so shoot folders sort by date in Finder. There's no setting for other date styles.
 
 ## Shipping (when you're ready to sell or share)
 

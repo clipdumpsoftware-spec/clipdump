@@ -481,15 +481,31 @@ class Api:
         self.scanner.update_clips(ids, changes)
         return {"profiles": self.profile_groups(), "profile_override": changes.get("profile_override")}
 
-    def update_session(self, id: str, name: str | None = None, location: str | None = None):
-        self.scanner.update_session(id, name, location)
-        return self.scanner.session(id)
+    def update_session(self, id: str, title: str | None = None, location: str | None = None):
+        """A shoot's title or location, from Review or Organise. Returns every shoot, because a
+        change to one name can add or remove another's " 2", plus a note when the title had to
+        be changed to work as a folder name. None if the shoot isn't in the current scan."""
+        if not self.scanner.session(id):
+            return None
+        note = ""
+        if title is not None:
+            title, note = organiser.clean_title(title)
+        self.scanner.update_session(id, title, location)
+        return {"session": self.scanner.session(id), "sessions": self.scanner.sessions, "note": note}
+
+    def set_all_titles(self, title: str):
+        """Organise › Shoots › "Use this title for all shoots"."""
+        title, note = organiser.clean_title(title)
+        for s in self.scanner.sessions:
+            self.scanner.update_session(s["id"], title, None)
+        return {"sessions": self.scanner.sessions, "note": note}
 
     def regroup(self, gap_hours: float):
         self.settings["gap_hours"] = float(gap_hours)
         save_settings(self.settings)
         self.scanner.regroup(float(gap_hours), self.settings.get("geocode", True))
-        return self.results()
+        # Titles that no longer match a shoot (its first clip is now in another one), so the page can say so
+        return self.results() | {"dropped_titles": self.scanner.dropped_titles}
 
     # ---------------------------------------------------------------- organising
     def _config(self, config: dict, fresh: bool = False) -> dict:
@@ -653,7 +669,8 @@ class Api:
                     out.append({"manifest": str(f), "created": d["created"], "action": d["action"],
                                 "count": sum(1 for e in d["entries"] if not e.get("sidecar")), "undone": d.get("undone", False),
                                 "preset": str(preset.get("name") or "")[:80], "preset_modified": bool(preset.get("modified")),
-                                "scope": d.get("scope") if isinstance(d.get("scope"), dict) else None})
+                                "scope": d.get("scope") if isinstance(d.get("scope"), dict) else None,
+                                "shoots": [str(x)[:120] for x in d.get("shoots", []) if isinstance(x, str)][:200]})
                 except Exception:
                     continue
         return out

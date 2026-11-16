@@ -89,6 +89,37 @@ def safe_name(s: str, limit: int = 80) -> str:
     return s or "Untitled"
 
 
+TITLE_MAX = 60          # characters in a shoot title: "2026-11-07 " + 60 + " 2" stays under safe_name()'s 80
+TITLE_MAX_BYTES = 160   # …and under its 240 bytes, however many emoji or accents it has
+
+
+def clean_title(text) -> tuple[str, str]:
+    """A shoot title typed on Review or Organise, made safe to be part of a folder name, plus a
+    plain-English note when anything had to change ("" when nothing did). An empty or unusable
+    title gives "", which means the shoot keeps its automatic name ("2026-11-07 Shoot").
+    The & and emoji are fine; slashes, colons and the like become "-" (the same rule as safe_name())."""
+    typed = " ".join(str(text or "").split())  # trim, and no runs of spaces
+    if not typed:
+        return "", ""
+    title = _UNSAFE.sub("-", typed)
+    title = _EDGES.sub("", title)
+    title = _trim_bytes(title[:TITLE_MAX], TITLE_MAX_BYTES)
+    title = _EDGES.sub("", title)
+    notes = []
+    if _UNSAFE.search(typed):
+        bad = sorted({ch for ch in "".join(_UNSAFE.findall(typed)) if ch.isprintable()})
+        quoted = [f"“{ch}”" for ch in bad]
+        shown = (", ".join(quoted[:-1]) + " and " + quoted[-1]) if len(quoted) > 1 else (quoted[0] if quoted else "Some characters")
+        notes.append(f"{shown} can't be in a folder name on a Mac, so {'it' if len(bad) == 1 else 'they'} became “-”.")
+    if _EDGES.sub("", _UNSAFE.sub("-", typed)) != _UNSAFE.sub("-", typed).strip():
+        notes.append("Dots at the start or end were removed (a dot at the start hides a folder).")
+    if len(_EDGES.sub("", _UNSAFE.sub("-", typed))) > len(title) and title:
+        notes.append(f"Shortened to {TITLE_MAX} characters, to keep folder paths a safe length.")
+    if not title.strip("- "):  # nothing left but dashes, e.g. "///"
+        return "", "That title has nothing a folder name can use, so the shoot keeps its automatic name."
+    return title, " ".join(notes)
+
+
 def name_key(path) -> str:
     """How macOS compares names: "Clip.MOV" and "clip.mov" are the same file, and so are the two
     ways of writing an accented letter. Used to spot collisions before they happen."""
@@ -391,6 +422,7 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict, only_ids=N
         sidecars = [str(p) for p in sidecar_files(Path(c["path"]))] if c.get("media_type") == "video" else []
         rel_parts = ([root] if root else []) + parts
         items.append({"id": c["id"], "src": c["path"], "dst": str(target), "size": c.get("size", 0),
+                      "shoot": session["name"] if session else "",
                       "rel": "/".join(rel_parts), "sidecars": sidecars,
                       "original_name": original_name(c), "renamed": rename, "already": already})
 
@@ -478,6 +510,8 @@ class Organiser:
                     "destination": str(dest), "entries": [], "undone": False}
         if config.get("preset"):  # which preset was used, for Settings › History. Undo never reads it.
             manifest["preset"] = config["preset"]
+        # The final shoot names in this run, in date order, so Settings › History can show them
+        manifest["shoots"] = list(dict.fromkeys(it["shoot"] for it in items if it.get("shoot")))
         if plan.get("scope"):  # only the clips ticked in Review were organised ("68 selected clips")
             manifest["scope"] = plan["scope"]
         if plan.get("naming"):  # how files were named, so the run can be understood later
