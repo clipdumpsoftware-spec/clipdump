@@ -23,164 +23,169 @@
 @font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: swap; src: url("fonts/IBMPlexMono-600.woff2") format("woff2"); }
 
 /* ================================================================== 2. colour tokens */
-/* ---------- Night (default): Studio Graphite, a neutral grey like a grading suite, with a coral accent.
-   Neutral rather than warm or black, so the footage around it is judged as it really is. ---------- */
+/* ---------- Night (default): Charcoal (#1D1D1F) with a blue accent (#0066CC).
+   The surfaces are the charcoal made one even step lighter or darker each time, so they stay
+   neutral grey: a coloured surround would change how the footage looks. ---------- */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #222326;
-  --bg-2: #1b1c1f;
-  --panel: #2a2b2f;
-  --panel-2: #323338;
-  --line: #37383d;
-  --line-2: #45464c;
-  --hover: #36373c;
-  --hover-line: #57585f;
-  --text: #f2f2f3;
-  --text-2: #c5c6ca;
-  --muted: #a3a4aa;
-  --accent: #ff6a4d;
-  --accent-2: #ff8468;
-  --accent-soft: rgba(255, 106, 77, .14);
-  --on-accent: #1a0703;
-  --a-roll: #ffc24d;
-  --a-soft: rgba(255, 194, 77, .14);
-  --b-roll: #5cb6ff;
-  --b-soft: rgba(92, 182, 255, .14);
-  --still: #a78bfa;
-  --still-soft: rgba(167, 139, 250, .15);
-  --audio: #e17ff2;
-  --audio-soft: rgba(225, 127, 242, .14);
-  --warn: #ffcc4d;
-  --danger: #ff7699;
-  --danger-soft: rgba(255, 118, 153, .12);
-  --ok: #4ade80;
-  --link: #ff9077;             /* coral used as text */
-  --ok-soft: rgba(74, 222, 128, .12);
-  --thumb-bg: #121315;
-  --scrim: rgba(10, 11, 13, .7);
+  --bg: #1d1d1f;               /* the main work area */
+  --bg-2: #161618;             /* sidebar, filters, inspector: one step darker */
+  --panel: #252527;            /* cards, panels, dialogs: one step lighter */
+  --panel-2: #2d2d2f;          /* raised faces, secondary buttons: two steps */
+  --line: #323235;             /* hairlines */
+  --line-2: #404042;           /* control edges */
+  --hover: #313133;
+  --hover-line: #515154;
+  --text: #ececee;             /* 11:1 or better on every surface */
+  --text-2: #c5c5c7;
+  --muted: #a5a5a7;            /* still 5.2:1 on the lightest surface */
+  --accent: #0066CC;           /* faces with white text on them: the primary button, the active step */
+  --accent-2: #005abf;         /* primary button hover (white text gets stronger, 6.5:1) */
+  --accent-soft: rgba(0, 102, 204, .18);   /* ticked card, pressed chip */
+  --on-accent: #ffffff;        /* 5.6:1 on the accent */
+  --accent-text: #80b7ff;      /* the accent when it's read: links, playback speed (#0066CC is too dark to read here) */
+  --accent-line: #4292f7;      /* outlines, rings, bars and ticked boxes: 3:1 on every panel */
+  --focus-ring: #6dadff;       /* keyboard focus and the text caret */
+  --a-roll: #ffc140;
+  --a-soft: rgba(255, 193, 64, .14);
+  --b-roll: #00d7e9;           /* cyan, so it's never mistaken for the blue accent */
+  --b-soft: rgba(0, 215, 233, .14);
+  --still: #f88ae2;
+  --still-soft: rgba(248, 138, 226, .15);
+  --audio: #ff9766;
+  --audio-soft: rgba(255, 151, 102, .14);
+  --warn: #ffcc28;
+  --danger: #ff7f8d;
+  --danger-soft: rgba(255, 127, 141, .13);
+  --success: #5edb81;          /* success is green, never the accent */
+  --thumb-bg: #0d0d0f;
+  --scrim: rgba(13, 13, 15, .7);
   --shadow-pop: 0 8px 24px -8px rgba(0, 0, 0, .6);   /* the only shadow: things that float */
-  --scroll: #3f4045;
-  --scroll-hover: #51525a;
-  --toast-err: #ffc4d3;
-  --stage: #0c0d0e;
-  --stage-line: #303136;
-  --on-stage: #f2f2f3;
-  --on-stage-muted: #a3a4aa;
-  --skim-line: #ff6a4d;
-  --content: #3fd3be;          /* content tags (Interview, Talking head, …) */
-  --content-soft: rgba(63, 211, 190, .14);
-  --overlay: rgba(14, 15, 17, .78);   /* chips drawn on top of thumbnails */
-  --on-overlay: #f2f2f3;
+  --scroll: #39393c;
+  --scroll-hover: #4c4c4e;
+  --toast-err: #ffc5c9;
+  --stage: #070709;
+  --stage-line: #2b2b2d;
+  --on-stage: #ececee;
+  --on-stage-muted: #a5a5a7;
+  --skim-line: #0066CC;
+  --content: #c5c5c7;          /* content tags (Interview, Talking head, …): neutral, dashed while suggested */
+  --content-soft: rgba(255, 255, 255, .06);
+  --overlay: rgba(17, 17, 19, .78);   /* chips drawn on top of thumbnails */
+  --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;  /* thumbnail chips are always dark, so these match in both themes */
-  --on-overlay-dup: #b8adff;
-  --on-overlay-slow: #86bcff;
+  --on-overlay-dup: #edacde;
+  --on-overlay-slow: #76e1ed;
   --knob: #ffffff;             /* the dot inside a switch */
 }
 
-/* ---------- Daylight: warm paper with a coral accent ---------- */
+/* ---------- Daylight: white panels on a light grey page (#F5F5F7), charcoal text, the same blue ---------- */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f5f3f0;
-  --bg-2: #ece8e3;
+  --bg: #f5f5f7;
+  --bg-2: #ebebed;
   --panel: #ffffff;
-  --panel-2: #f2eee9;
-  --line: #e3ded7;
-  --line-2: #d3ccc3;
-  --hover: #ebe6e0;
-  --hover-line: #b8afa5;
-  --text: #171311;
-  --text-2: #463e38;
-  --muted: #6a615a;            /* 4.8:1 on the sidebar, so small grey text stays readable */
-  --accent: #c9401f;
-  --accent-2: #b5381a;
-  --accent-soft: rgba(216, 74, 44, .1);
+  --panel-2: #f0f0f2;
+  --line: #e3e3e5;
+  --line-2: #d2d2d4;
+  --hover: #ebebed;
+  --hover-line: #b2b2b4;
+  --text: #1d1d1f;
+  --text-2: #404042;
+  --muted: #5e5e60;            /* 5.4:1 on the sidebar, so small grey text stays readable */
+  --accent: #0066CC;
+  --accent-2: #0056bb;
+  --accent-soft: rgba(0, 102, 204, .11);
   --on-accent: #ffffff;
-  --a-roll: #8f5300;            /* 4.7:1 or better on its own tint, on every Daylight background */
-  --a-soft: rgba(240, 165, 30, .17);
-  --b-roll: #185fb3;
-  --b-soft: rgba(40, 120, 220, .12);
-  --still: #6a4fd6;
-  --still-soft: rgba(110, 80, 220, .11);
-  --audio: #9b33b0;
-  --audio-soft: rgba(155, 51, 176, .1);
-  --warn: #8a5600;
-  --danger: #c21f4e;
-  --danger-soft: rgba(194, 31, 78, .09);
-  --ok: #116b33;
-  --link: #b0381b;             /* darker coral so text passes 4.5:1 on every Daylight background */
-  --ok-soft: rgba(21, 128, 61, .1);
-  --thumb-bg: #e6e1db;
-  --scrim: rgba(23, 19, 17, .28);
-  --shadow-pop: 0 8px 24px -8px rgba(40, 25, 15, .2);
-  --scroll: #d0c9c0;
-  --scroll-hover: #b4aba0;
-  --toast-err: #a8183f;
-  --stage: #100f0e;
-  --stage-line: #2f2b29;
-  --on-stage: #f3efec;
-  --on-stage-muted: #9b938d;
-  --skim-line: #e2502f;
-  --content: #096b5f;
-  --content-soft: rgba(11, 122, 108, .1);
-  --overlay: rgba(14, 12, 11, .74);
-  --on-overlay: #f6f2ed;
+  --accent-text: #005dcd;      /* a touch darker so text passes 4.5:1 on every Daylight background */
+  --accent-line: #0066CC;      /* the accent already passes 3:1 here */
+  --focus-ring: #0066CC;
+  --a-roll: #845b00;           /* 4.5:1 or better on its own tint, on every Daylight background */
+  --a-soft: rgba(243, 176, 29, .2);
+  --b-roll: #006872;
+  --b-soft: rgba(0, 104, 114, .11);
+  --still: #9d358c;
+  --still-soft: rgba(157, 53, 140, .1);
+  --audio: #a63600;
+  --audio-soft: rgba(166, 54, 0, .1);
+  --warn: #806100;
+  --danger: #b22b46;
+  --danger-soft: rgba(178, 43, 70, .09);
+  --success: #006c28;
+  --thumb-bg: #e5e5e7;
+  --scrim: rgba(29, 29, 31, .28);
+  --shadow-pop: 0 8px 24px -8px rgba(29, 29, 31, .2);
+  --scroll: #d0d0d2;
+  --scroll-hover: #b6b6b8;
+  --toast-err: #9d1135;
+  --stage: #0f0f11;
+  --stage-line: #2d2e30;
+  --on-stage: #ececee;
+  --on-stage-muted: #9f9fa1;
+  --skim-line: #0066CC;
+  --content: #404042;
+  --content-soft: rgba(29, 29, 31, .05);
+  --overlay: rgba(17, 17, 19, .76);
+  --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;
-  --on-overlay-dup: #b8adff;
-  --on-overlay-slow: #86bcff;
+  --on-overlay-dup: #edacde;
+  --on-overlay-slow: #76e1ed;
   --knob: #ffffff;
 }
 
-/* ---------- Match Mac: same values as Daylight when macOS is in light mode ---------- */
+/* ---------- Match Mac: same values as Daylight when macOS is in light mode
+   (in dark mode the Night block at the top already applies) ---------- */
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] {
   color-scheme: light;
-  --bg: #f5f3f0;
-  --bg-2: #ece8e3;
+  --bg: #f5f5f7;
+  --bg-2: #ebebed;
   --panel: #ffffff;
-  --panel-2: #f2eee9;
-  --line: #e3ded7;
-  --line-2: #d3ccc3;
-  --hover: #ebe6e0;
-  --hover-line: #b8afa5;
-  --text: #171311;
-  --text-2: #463e38;
-  --muted: #6a615a;
-  --accent: #c9401f;
-  --accent-2: #b5381a;
-  --accent-soft: rgba(216, 74, 44, .1);
+  --panel-2: #f0f0f2;
+  --line: #e3e3e5;
+  --line-2: #d2d2d4;
+  --hover: #ebebed;
+  --hover-line: #b2b2b4;
+  --text: #1d1d1f;
+  --text-2: #404042;
+  --muted: #5e5e60;
+  --accent: #0066CC;
+  --accent-2: #0056bb;
+  --accent-soft: rgba(0, 102, 204, .11);
   --on-accent: #ffffff;
-  --a-roll: #8f5300;            /* 4.7:1 or better on its own tint, on every Daylight background */
-  --a-soft: rgba(240, 165, 30, .17);
-  --b-roll: #185fb3;
-  --b-soft: rgba(40, 120, 220, .12);
-  --still: #6a4fd6;
-  --still-soft: rgba(110, 80, 220, .11);
-  --audio: #9b33b0;
-  --audio-soft: rgba(155, 51, 176, .1);
-  --warn: #8a5600;
-  --danger: #c21f4e;
-  --danger-soft: rgba(194, 31, 78, .09);
-  --ok: #116b33;
-  --link: #b0381b;
-  --ok-soft: rgba(21, 128, 61, .1);
-  --thumb-bg: #e6e1db;
-  --scrim: rgba(23, 19, 17, .28);
-  --shadow-pop: 0 8px 24px -8px rgba(40, 25, 15, .2);
-  --scroll: #d0c9c0;
-  --scroll-hover: #b4aba0;
-  --toast-err: #a8183f;
-  --stage: #100f0e;
-  --stage-line: #2f2b29;
-  --on-stage: #f3efec;
-  --on-stage-muted: #9b938d;
-  --skim-line: #e2502f;
-  --content: #096b5f;
-  --content-soft: rgba(11, 122, 108, .1);
-  --overlay: rgba(14, 12, 11, .74);
-  --on-overlay: #f6f2ed;
+  --accent-text: #005dcd;
+  --accent-line: #0066CC;
+  --focus-ring: #0066CC;
+  --a-roll: #845b00;
+  --a-soft: rgba(243, 176, 29, .2);
+  --b-roll: #006872;
+  --b-soft: rgba(0, 104, 114, .11);
+  --still: #9d358c;
+  --still-soft: rgba(157, 53, 140, .1);
+  --audio: #a63600;
+  --audio-soft: rgba(166, 54, 0, .1);
+  --warn: #806100;
+  --danger: #b22b46;
+  --danger-soft: rgba(178, 43, 70, .09);
+  --success: #006c28;
+  --thumb-bg: #e5e5e7;
+  --scrim: rgba(29, 29, 31, .28);
+  --shadow-pop: 0 8px 24px -8px rgba(29, 29, 31, .2);
+  --scroll: #d0d0d2;
+  --scroll-hover: #b6b6b8;
+  --toast-err: #9d1135;
+  --stage: #0f0f11;
+  --stage-line: #2d2e30;
+  --on-stage: #ececee;
+  --on-stage-muted: #9f9fa1;
+  --skim-line: #0066CC;
+  --content: #404042;
+  --content-soft: rgba(29, 29, 31, .05);
+  --overlay: rgba(17, 17, 19, .76);
+  --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;
-  --on-overlay-dup: #b8adff;
-  --on-overlay-slow: #86bcff;
+  --on-overlay-dup: #edacde;
+  --on-overlay-slow: #76e1ed;
   --knob: #ffffff;
   }
 }
@@ -285,7 +290,7 @@ h1, h2, h3, h4 { font-weight: var(--w-bold); text-wrap: balance; }   /* titles b
 /* Running text: avoid a lone last word, and keep lines to a readable length (about 70 characters) */
 p, .hint, .note, .tgl small, .seg button small, .lic .use { text-wrap: pretty; }
 .lead, .tgl small, .modal p, .settings-body .hint { max-width: 70ch; }
-input, textarea { caret-color: var(--accent); }
+input, textarea { caret-color: var(--focus-ring); }
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
 .small { font-size: var(--t-sm); line-height: var(--lh-sm); }
@@ -298,7 +303,7 @@ kbd {
 }
 
 /* Keyboard focus: one visible ring everywhere, only when using the keyboard */
-:focus-visible { outline: var(--ring-w) solid var(--accent); outline-offset: var(--ring-w); }
+:focus-visible { outline: var(--ring-w) solid var(--focus-ring); outline-offset: var(--ring-w); }
 :focus:not(:focus-visible) { outline: none; }
 
 .note { margin-top: var(--s-2); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
@@ -328,7 +333,7 @@ kbd {
 .logo svg { width: var(--s-5); height: var(--s-5); }
 /* The mark's shapes come from assets/logo.svg (scripts/make_icons.py copies them in); only its colours live here */
 .logo-ink { fill: none; stroke: currentColor; }
-.logo-accent { fill: var(--accent); }
+.logo-accent { fill: var(--accent-line); }   /* the brighter blue, so the mark doesn't sink into the dark sidebar */
 .brand-name { font-weight: var(--w-bold); font-size: var(--t-md); line-height: var(--lh-sm); }
 .brand-sub { color: var(--muted); font-size: var(--t-xs); line-height: var(--lh-xs); }
 
@@ -350,7 +355,7 @@ kbd {
 /* inset shadow instead of a border, so the active step doesn't shift by a pixel */
 .step.active { background: var(--panel); box-shadow: inset 0 0 0 var(--bw) var(--line); }
 .step.active .step-n { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.step.done .step-n { background: transparent; color: var(--text); border-color: var(--accent); }
+.step.done .step-n { background: transparent; color: var(--text); border-color: var(--accent-line); }
 .step:disabled { opacity: var(--o-disabled); cursor: default; }
 .rail-spacer { flex: 1; }
 .rail-link {
@@ -397,10 +402,10 @@ kbd {
   height: var(--h-md); padding: 0 var(--s-3); border-radius: var(--r-1); border: var(--bw) solid var(--line-2);
   background: var(--bg); color: var(--text); min-width: 0; flex: 1;
 }
-.input:focus, .select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 var(--bw) var(--accent); }
+.input:focus, .select:focus { outline: none; border-color: var(--focus-ring); box-shadow: 0 0 0 var(--bw) var(--focus-ring); }
 .select { height: var(--h-md); width: 100%; border-radius: var(--r-1); background: var(--bg); color: var(--text);
   border: var(--bw) solid var(--line-2); padding: 0 var(--s-2); font: inherit; }
-input[type=range] { accent-color: var(--accent); width: var(--range-w); }
+input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 
 /* Segmented controls: one shape for all of them (theme, A/B on cards, inspector roll,
    preview source). A 1px frame with flush buttons and hairline dividers. */
@@ -445,9 +450,9 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 #summary .pill b { font: var(--w-medium) var(--t-lg)/var(--lh-lg) var(--mono); }
 /* Organise: "Organising 65 of 71 clips. 6 excluded, 0 duplicates" + a link back to Review */
 .org-sum b { color: var(--text); font-weight: var(--w-medium); }
-.summary .link { margin-left: var(--s-3); color: var(--link); font-family: var(--font); }
+.summary .link { margin-left: var(--s-3); color: var(--accent-text); font-family: var(--font); }
 .summary .link:hover { color: var(--text); }
-/* With clips ticked, the line takes the ticked cards' coral tint, so it reads as "only those" */
+/* With clips ticked, the line takes the ticked cards' blue tint, so it reads as "only those" */
 .org-summary.scoped { align-self: start; justify-self: start; padding: var(--s-2) var(--s-3); border-radius: var(--r-2); background: var(--accent-soft); color: var(--text-2); }
 /* Continue: the full label, or "Continue · 68" in a narrow window (the count always shows) */
 #btn-to-organise-label .short { display: none; }
@@ -457,7 +462,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   display: flex; align-items: center; gap: var(--s-2); height: var(--h-md); padding: 0 var(--s-2);
   border-radius: var(--r-1); background: var(--panel); border: var(--bw) solid var(--line); color: var(--muted);
 }
-.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 var(--bw) var(--accent); }
+.search:focus-within { border-color: var(--focus-ring); box-shadow: 0 0 0 var(--bw) var(--focus-ring); }
 .search input { background: none; border: 0; outline: none; color: var(--text); width: var(--search-w); padding: 0; }
 .size-ctl { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); }
 
@@ -497,7 +502,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .ring { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 6; }   /* SVG units: 6 of 120 = 7.2px at 144px */
 .ring-bg { stroke: var(--panel-2); }
-.ring-fg { stroke: var(--accent); stroke-linecap: butt; stroke-dasharray: 326.7; stroke-dashoffset: 326.7;
+.ring-fg { stroke: var(--accent-line); stroke-linecap: butt; stroke-dasharray: 326.7; stroke-dashoffset: 326.7;
   transition: stroke-dashoffset var(--dur-2) var(--ease); }
 .ring-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
 .ring-label b { font: var(--w-medium) var(--t-xl)/var(--lh-xl) var(--mono); }
@@ -578,7 +583,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 }
 .qchip b { font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--mono); color: var(--text); }
 .qchip:hover { border-color: var(--hover-line); color: var(--text); }
-.qchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.qchip[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--text); }
 .fopt {
   display: flex; align-items: center; gap: var(--s-2); width: 100%; height: var(--h-sm); padding: 0 var(--s-3); border-radius: var(--r-1);
   background: none; border: 0; cursor: pointer; text-align: left; color: var(--text-2);
@@ -586,7 +591,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 }
 .fopt:hover { background: var(--panel); color: var(--text); }
 .fopt .box { width: var(--i-sm); height: var(--i-sm); border-radius: var(--r-1); border: var(--bw) solid var(--hover-line); display: grid; place-items: center; flex: none; }
-.fopt.on .box { background: var(--accent); border-color: var(--accent); }
+.fopt.on .box { background: var(--accent-line); border-color: var(--accent-line); }
 .fopt.on .box::after {
   content: ""; width: var(--s-2); height: var(--s-1); border: solid var(--on-accent);
   border-width: 0 0 2px 2px; /* optical: a 2px tick reads at 14px; 1px disappears */
@@ -623,7 +628,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 }
 .shoot-title::placeholder { color: var(--muted); font-weight: var(--w-medium); }
 .shoot-title:hover { border-color: var(--muted); }
-.shoot-title:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 var(--bw) var(--accent); }
+.shoot-title:focus { outline: none; border-color: var(--focus-ring); box-shadow: 0 0 0 var(--bw) var(--focus-ring); }
 .shoot-note { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .shoot-loc { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .shoot-loc input {
@@ -632,7 +637,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   field-sizing: content; min-width: calc(var(--s-7) * 2); max-width: calc(var(--s-7) * 5);  /* as wide as what's in it */
 }
 .shoot-loc input:hover { border-color: var(--line); }
-.shoot-loc input:focus { outline: none; border-color: var(--accent); color: var(--text); }
+.shoot-loc input:focus { outline: none; border-color: var(--focus-ring); color: var(--text); }
 .shoot-meta { color: var(--muted); font: var(--t-sm)/var(--lh-sm) var(--mono); }
 .shoot-cbx { margin-left: auto; }
 
@@ -644,9 +649,9 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 }
 .card:hover { border-color: var(--hover-line); }
 /* Two different looks, so they can't be confused:
-   ticked (part of the selection) = a coral border, a faint coral body and a ticked box;
+   ticked (part of the selection) = a blue border, a faint blue body and a ticked box;
    active (the clip the inspector and player show) = a thicker ring in the text colour. A card can be both. */
-.card.sel { border-color: var(--accent); }
+.card.sel { border-color: var(--accent-line); }
 .card.sel .card-b { background: var(--accent-soft); }
 .card.active { border-color: var(--text); box-shadow: 0 0 0 var(--bw) var(--text); }
 /* Excluded: the picture is greyed and faded with an "Excluded" chip on it, and the text steps down
@@ -655,7 +660,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .card.excluded .thumb img { opacity: var(--o-disabled); filter: grayscale(1); }
 .card.excluded .card-name { color: var(--text-2); font-weight: var(--w-medium); }
 .card.excluded .cam { color: var(--muted); }
-/* On a ticked card the grey lines sit on the coral tint, where --muted falls just under 4.5:1, so they step up a shade */
+/* On a ticked card the grey lines sit on the blue tint, where --muted falls just under 4.5:1, so they step up a shade */
 .card.sel .card-sub, .card.sel .cam { color: var(--text-2); }
 .card.excluded .thumb::after {
   content: "Excluded"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -703,7 +708,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font); flex: none; }
 .tag.Stills { background: var(--still-soft); color: var(--still); }
 .tag.Audio { background: var(--audio-soft); color: var(--audio); }
-.edited { width: var(--s-1); height: var(--s-1); border-radius: var(--r-round); background: var(--accent); display: inline-block; margin-right: var(--s-1); vertical-align: middle; }
+.edited { width: var(--s-1); height: var(--s-1); border-radius: var(--r-round); background: var(--accent-line); display: inline-block; margin-right: var(--s-1); vertical-align: middle; }
 
 .empty { color: var(--muted); padding: var(--s-7) var(--s-5); text-align: center; }
 .empty p { margin: 0 0 var(--s-3); }
@@ -742,9 +747,9 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   display: flex; justify-content: center;
 }
 .ins-resize::after { content: ""; width: var(--bw); height: 100%; background: transparent; transition: background-color var(--dur-1) var(--ease); }
-.ins-resize:hover::after, .ins-resize.dragging::after { background: var(--accent); }
+.ins-resize:hover::after, .ins-resize.dragging::after { background: var(--accent-line); }
 .ins-resize:focus-visible { outline: none; }
-.ins-resize:focus-visible::after { width: calc(var(--bw) * 2); background: var(--accent); }
+.ins-resize:focus-visible::after { width: calc(var(--bw) * 2); background: var(--focus-ring); }
 .review-body.resizing { cursor: col-resize; user-select: none; }
 .ins-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-2); }
 .ins-top h4 { margin: 0; }
@@ -763,7 +768,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 /* meters and bars are flat with square ends, like the icon strokes */
 .meter { height: var(--s-1); background: var(--panel-2); position: relative; margin: var(--s-3) 0 var(--s-2); }
 .meter-fg { height: 100%; background: var(--text-2); }
-.meter-fg.plain { background: var(--accent); }
+.meter-fg.plain { background: var(--accent-line); }
 .meter-th { position: absolute; top: calc(-1 * var(--s-1)); width: 2px; height: var(--s-3); background: var(--text); }   /* optical: a 2px tick */
 .ctag-sel { margin-top: 0; }
 .scene-model { margin-top: var(--s-3); padding-top: var(--s-3); border-top: var(--bw) solid var(--line); }
@@ -802,7 +807,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .selbar.compact .sel-note { display: none; }
 /* "3 excluded will be skipped. Include them": some ticked clips won't go to Organise */
 .sel-skip { margin-left: var(--s-3); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); white-space: nowrap; }
-.sel-skip .link { color: var(--link); }
+.sel-skip .link { color: var(--accent-text); }
 .sel-skip .link:hover { color: var(--text); }
 .sel-skip .short, .selbar.short-skip .sel-skip .long { display: none; }
 .selbar.short-skip .sel-skip .short { display: inline; }
@@ -900,7 +905,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .org-config > .panel { background: none; border: 0; border-top: var(--bw) solid var(--line); border-radius: var(--r-0); padding: var(--s-5) 0; }
 .org-config > .panel:first-child { border-top: 0; padding-top: 0; }
 /* Numbered sections, filled in from the top: the same round number as the sidebar's steps,
-   in its neutral state (coral stays for the active step), beside a section title */
+   in its neutral state (the accent stays for the active step), beside a section title */
 .org-config { counter-reset: org-section; }
 .org-config > .panel > .panel-h { font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); }
 .org-config > .panel > .panel-h > span:first-child { display: flex; align-items: center; gap: var(--s-3); }
@@ -929,7 +934,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 }
 .level:active { cursor: grabbing; }
 .level.dragging { opacity: var(--o-disabled); }
-.level.over { border-color: var(--accent); background: var(--accent-soft); }
+.level.over { border-color: var(--accent-line); background: var(--accent-soft); }
 .level .grip { color: var(--muted); display: grid; }
 .level .depth { font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--mono); color: var(--muted); width: var(--s-3); }
 .level .name { flex: 1; font-weight: var(--w-medium); }
@@ -969,7 +974,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease); }
 .seg button b { display: block; font-weight: var(--w-bold); }
 .seg button small { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
-.seg button.on { border-color: var(--accent); background: var(--accent-soft); }
+.seg button.on { border-color: var(--accent-line); background: var(--accent-soft); }
 
 /* Tick boxes (cards, shoot headers, the selection bar). The real checkbox is stretched over the
    whole label but invisible, so every click lands on it and Tab, Space and screen readers work;
@@ -983,14 +988,14 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
 .cbx:hover .box { border-color: var(--text-2); }
-.cbx input:checked + .box, .cbx input:indeterminate + .box { background: var(--accent); border-color: var(--accent); }
+.cbx input:checked + .box, .cbx input:indeterminate + .box { background: var(--accent-line); border-color: var(--accent-line); }
 .cbx input:checked + .box::after {
   content: ""; width: var(--s-2); height: var(--s-1); border: solid var(--on-accent);
   border-width: 0 0 2px 2px; /* optical: a 2px tick reads at this size; 1px disappears */
   transform: translateY(-1px) rotate(-45deg); /* optical: centre the tick */
 }
 .cbx input:indeterminate + .box::after { content: ""; width: var(--s-2); height: 2px; background: var(--on-accent); } /* optical: a 2px dash, as thick as the tick */
-.cbx input:focus-visible + .box { outline: var(--ring-w) solid var(--accent); outline-offset: var(--ring-w); }
+.cbx input:focus-visible + .box { outline: var(--ring-w) solid var(--focus-ring); outline-offset: var(--ring-w); }
 .cbx input:disabled + .box { opacity: var(--o-disabled); }
 .cbx-l { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .cbx:hover .cbx-l { color: var(--text); }
@@ -1008,9 +1013,9 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   opacity: 0; transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 .card-cbx:hover .box { border-color: var(--on-overlay); }
-.card-cbx input:checked + .box { background: var(--accent); border-color: var(--on-accent); }
+.card-cbx input:checked + .box { background: var(--accent-line); border-color: var(--on-accent); }
 .card-cbx input:checked + .box::after { width: var(--s-3); height: calc(var(--s-3) / 2); }
-/* A dark band inside the focus ring keeps it visible on bright and coral-coloured frames */
+/* A dark band inside the focus ring keeps it visible on bright and blue-tinted frames */
 .card-cbx input:focus-visible + .box { box-shadow: 0 0 0 var(--ring-w) var(--overlay); }
 /* Shown on hover, on keyboard focus (focus-visible, so a box you clicked doesn't stay up), and on every card once anything is ticked */
 .card:hover .card-cbx .box, .card-cbx input:focus-visible + .box, .card.sel .card-cbx .box, #grid.ticking .card-cbx .box { opacity: 1; }
@@ -1034,9 +1039,9 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
   content: ""; position: absolute; top: 2px; left: 2px; /* optical: knob inset */
   width: var(--s-4); height: var(--s-4); border-radius: var(--r-round); background: var(--knob); transition: transform var(--dur-1) var(--ease);
 }
-.tgl input:checked + .sw { background: var(--accent); }
+.tgl input:checked + .sw { background: var(--accent-line); }
 .tgl input:checked + .sw::after { transform: translateX(var(--s-3)); }
-.tgl input:focus-visible + .sw { outline: var(--ring-w) solid var(--accent); outline-offset: var(--ring-w); }
+.tgl input:focus-visible + .sw { outline: var(--ring-w) solid var(--focus-ring); outline-offset: var(--ring-w); }
 .tgl input:disabled + .sw { opacity: var(--o-disabled); }
 
 /* The preview is the result, so it is the strongest thing on the page: more room,
@@ -1095,10 +1100,10 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .run-card h2 { margin: 0 0 var(--s-4); font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); }
 .run-card > p { margin: 0; }
 .bar { height: var(--s-1); background: var(--panel-2); overflow: hidden; }
-.bar-fg { height: 100%; width: 0; background: var(--accent); transition: width var(--dur-2) var(--ease); }
+.bar-fg { height: 100%; width: 0; background: var(--accent-line); transition: width var(--dur-2) var(--ease); }
 .run-meta { display: flex; justify-content: space-between; margin: var(--s-3) 0 var(--s-1); font: var(--t-sm)/var(--lh-sm) var(--mono); color: var(--text-2); }
 .run-card .btn { margin-top: var(--s-4); }
-.done-icon { display: block; color: var(--ok); margin-bottom: var(--s-3); }
+.done-icon { display: block; color: var(--success); margin-bottom: var(--s-3); }
 /* The finish moment: the tick draws itself, then the three figures settle into place
    one after another, like files going onto a shelf. Off when Reduce motion is on. */
 .done-icon .i { stroke-dasharray: 20; animation: draw-tick var(--dur-2) var(--ease) both; }
@@ -1133,7 +1138,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .menu.down { top: calc(100% + var(--s-1)); bottom: auto; z-index: 40; }
 .preset-menu { width: calc(var(--menu-w) * 1.5); }
 .preset-menu button { gap: var(--s-2); }
-.preset-menu .pm-check { display: grid; place-items: center; width: var(--i-sm); flex: none; color: var(--link); }
+.preset-menu .pm-check { display: grid; place-items: center; width: var(--i-sm); flex: none; color: var(--accent-text); }
 .preset-menu .pm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preset-menu .pm-tag { flex: none; font: var(--t-xs)/var(--lh-xs) var(--mono); color: var(--muted); }
 .preset-menu .pm-danger { color: var(--danger); }
@@ -1142,7 +1147,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .menu-note { margin: 0; padding: var(--s-1) var(--s-2) var(--s-2) calc(var(--s-2) * 2 + var(--i-sm)); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 /* Job › which fields this preset shows */
 .job-show { display: flex; gap: var(--s-1); font-weight: var(--w-regular); }
-.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+.chip[aria-pressed="true"] { border-color: var(--accent-line); color: var(--text); }
 .dest-remember { margin-top: var(--s-2); padding-bottom: 0; }
 .modal .field { margin-bottom: var(--s-4); }
 .modal .field .input { width: 100%; }
@@ -1175,7 +1180,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .lic .use { grid-column: 1 / -1; color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .modal.wide { width: min(var(--modal-w-wide), 92%); }
 .modal .lic-meta { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: 0 0 var(--s-3); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--text-2); }
-.modal .lic-meta a { color: var(--link); text-decoration: none; cursor: pointer; }
+.modal .lic-meta a { color: var(--accent-text); text-decoration: none; cursor: pointer; }
 .modal .lic-meta a:hover { text-decoration: underline; }
 .lic-text {
   max-height: 56vh; overflow: auto; margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); background: var(--panel-2); border: var(--bw) solid var(--line);
@@ -1336,7 +1341,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 .vw-play:hover { border-color: var(--hover-line); }
 .vw-tc { font-size: var(--t-sm); flex: none; }
 #vw-scrub { flex: 1; width: auto; min-width: calc(var(--s-7) * 2.5); }
-.vw-rate { font-size: var(--t-sm); color: var(--link); min-width: 4ch; text-align: right; flex: none; }
+.vw-rate { font-size: var(--t-sm); color: var(--accent-text); min-width: 4ch; text-align: right; flex: none; }
 .vw-sound { display: flex; align-items: center; gap: var(--s-1); flex: none; }
 #vw-volume { width: var(--range-w); }
 .vw-src button { font: var(--w-medium) var(--t-xs)/1 var(--font); height: calc(var(--h-sm) - 2 * var(--bw)); padding: 0 var(--s-2); }
@@ -1348,7 +1353,7 @@ input[type=range] { accent-color: var(--accent); width: var(--range-w); }
 
 /* Status text colours, used by app.js instead of inline styles.
    Last in the file so they win over .hint and .muted. */
-.is-ok { color: var(--ok); }        /* success is green, never the accent */
+.is-ok { color: var(--success); }        /* success is green, never the accent */
 .is-warn { color: var(--warn); }
 .is-err { color: var(--danger); }
 .is-ok .i, .is-warn .i { vertical-align: -2px; }   /* optical: sit a 14px icon on the text baseline */

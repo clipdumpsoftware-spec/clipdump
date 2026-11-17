@@ -41,7 +41,7 @@ MARK = 640  # the mark's 20-unit grid is drawn 640px wide, centred on the tile (
 
 
 def read_master():
-    """Pull the drawing out of logo.svg: the outline ("ink") and the coral part ("accent")."""
+    """Pull the drawing out of logo.svg: the outline ("ink") and the blue part ("accent")."""
     root = ET.parse(LOGO).getroot()
     groups = {g.get("id"): g for g in root.iter(SVG_NS + "g")}
     for needed in ("ink", "accent"):
@@ -82,7 +82,7 @@ def mark_paths(m, ink, accent):
 def tile_svg(m):
     """The full app icon: a flat dark tile, a hairline edge, and the mark in the middle."""
     tile_bg, edge = night_colour("--bg-2"), night_colour("--line-2")
-    ink, accent = night_colour("--text"), night_colour("--accent")
+    ink, accent = night_colour("--text"), night_colour("--accent-line")  # the brighter blue, as in the sidebar
     start = (CANVAS - TILE) / 2       # 100: where the tile begins
     offset = (CANVAS - MARK) / 2      # 192: where the mark's grid begins
     scale = MARK / 20                 # 32px per grid unit
@@ -98,7 +98,7 @@ def tile_svg(m):
 
 def sidebar_svg(m):
     """The sidebar copy: same shapes, but no colours. CSS colours it with theme tokens:
-    .logo-ink uses the text colour (currentColor), .logo-accent uses var(--accent)."""
+    .logo-ink uses the text colour (currentColor), .logo-accent uses var(--accent-line)."""
     ink = "".join(f'<path d="{d}"/>' for d in m["ink_paths"])
     accent = "".join(f'<path d="{d}"/>' for d in m["accent_paths"])
     return (

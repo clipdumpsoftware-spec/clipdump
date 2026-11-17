@@ -18,7 +18,7 @@ from clipsort.server import Api, make_server
 
 def window_background(theme: str) -> str:
     """Match the native window to the theme so it doesn't flash while loading."""
-    dark, light = "#222326", "#F5F3F0"
+    dark, light = "#1D1D1F", "#F5F5F7"  # --bg in the Night and Daylight blocks of ui/styles.css
     if theme == "dark":
         return dark
     if theme == "light":
