@@ -36,11 +36,13 @@
   --line-2: #404042;           /* control edges */
   --hover: #313133;
   --hover-line: #515154;
+  --press: #3a3a3d;            /* a button while it's held down: one step past hover */
   --text: #ececee;             /* 11:1 or better on every surface */
   --text-2: #c5c5c7;
   --muted: #a5a5a7;            /* still 5.2:1 on the lightest surface */
   --accent: #0066CC;           /* faces with white text on them: the primary button, the active step */
   --accent-2: #005abf;         /* primary button hover (white text gets stronger, 6.5:1) */
+  --accent-3: #004f9f;         /* primary button held down */
   --accent-soft: rgba(0, 102, 204, .18);   /* ticked card, pressed chip */
   --on-accent: #ffffff;        /* 5.6:1 on the accent */
   --accent-text: #80b7ff;      /* the accent when it's read: links, playback speed (#0066CC is too dark to read here) */
@@ -70,7 +72,6 @@
   --on-stage-muted: #a5a5a7;
   --skim-line: #0066CC;
   --content: #c5c5c7;          /* content tags (Interview, Talking head, …): neutral, dashed while suggested */
-  --content-soft: rgba(255, 255, 255, .06);
   --overlay: rgba(17, 17, 19, .78);   /* chips drawn on top of thumbnails */
   --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;  /* thumbnail chips are always dark, so these match in both themes */
@@ -90,11 +91,13 @@
   --line-2: #d2d2d4;
   --hover: #ebebed;
   --hover-line: #b2b2b4;
+  --press: #e2e2e4;
   --text: #1d1d1f;
   --text-2: #404042;
   --muted: #5e5e60;            /* 5.4:1 on the sidebar, so small grey text stays readable */
   --accent: #0066CC;
   --accent-2: #0056bb;
+  --accent-3: #004f9f;
   --accent-soft: rgba(0, 102, 204, .11);
   --on-accent: #ffffff;
   --accent-text: #005dcd;      /* a touch darker so text passes 4.5:1 on every Daylight background */
@@ -124,7 +127,6 @@
   --on-stage-muted: #9f9fa1;
   --skim-line: #0066CC;
   --content: #404042;
-  --content-soft: rgba(29, 29, 31, .05);
   --overlay: rgba(17, 17, 19, .76);
   --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;
@@ -146,11 +148,13 @@
   --line-2: #d2d2d4;
   --hover: #ebebed;
   --hover-line: #b2b2b4;
+  --press: #e2e2e4;
   --text: #1d1d1f;
   --text-2: #404042;
   --muted: #5e5e60;
   --accent: #0066CC;
   --accent-2: #0056bb;
+  --accent-3: #004f9f;
   --accent-soft: rgba(0, 102, 204, .11);
   --on-accent: #ffffff;
   --accent-text: #005dcd;
@@ -180,7 +184,6 @@
   --on-stage-muted: #9f9fa1;
   --skim-line: #0066CC;
   --content: #404042;
-  --content-soft: rgba(29, 29, 31, .05);
   --overlay: rgba(17, 17, 19, .76);
   --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;
@@ -383,12 +386,16 @@ kbd {
   cursor: pointer; font-weight: var(--w-medium); white-space: nowrap;
   transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
-.btn:hover { background: var(--hover); border-color: var(--hover-line); }
+/* Hover and pressed only apply to buttons that can be used, so a faded disabled button stays still */
+.btn:hover:not(:disabled) { background: var(--hover); border-color: var(--hover-line); }
+.btn:active:not(:disabled) { background: var(--press); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--w-bold); }
-.btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
+.btn.primary:hover:not(:disabled) { background: var(--accent-2); border-color: var(--accent-2); }
+.btn.primary:active:not(:disabled) { background: var(--accent-3); border-color: var(--accent-3); }
 .btn:disabled { opacity: var(--o-disabled); cursor: default; }
 .btn.ghost { background: transparent; border-color: transparent; }
-.btn.ghost:hover { background: var(--hover); }
+.btn.ghost:hover:not(:disabled) { background: var(--hover); }
+.btn.ghost:active:not(:disabled) { background: var(--press); }
 .btn.danger { color: var(--danger); }
 .btn.lg { height: var(--h-lg); padding: 0 var(--s-4); }
 .btn.sm { height: var(--h-sm); padding: 0 var(--s-2); font-size: var(--t-sm); gap: var(--s-1); }
@@ -1286,7 +1293,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .pl-wait-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
 /* The stage is dark in both themes, so its buttons use the stage colours */
 .pl-wait .btn { background: transparent; border-color: var(--stage-line); color: var(--on-stage); }
-.pl-wait .btn:hover { background: var(--stage-line); }
+.pl-wait .btn:hover:not(:disabled), .pl-wait .btn:active:not(:disabled) { background: var(--stage-line); border-color: var(--stage-line); }   /* stays dark on the stage in both themes */
 .pl-wait.making .pl-warn, .pl-wait.making #pl-retry, .pl-wait.making #pl-open { display: none; }
 .pl-wait.error .pl-progress, .pl-wait.error #pl-cancel, .pl-wait.error #pl-retry { display: none; }
 .pl-wait.error.retry #pl-retry { display: inline-flex; }
