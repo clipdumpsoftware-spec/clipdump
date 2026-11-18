@@ -57,22 +57,20 @@
       <header class="toolbar"><div class="tb-left"><h2 class="view-title">Import</h2></div></header>
       <div class="import-wrap">
         <div class="import" id="import-idle">
-          <!-- Cards plugged in now (offload.list_cards), checked every 2 s while this screen shows -->
+          <!-- Cards plugged in now (offload.list_cards), checked every 2 s while this screen shows.
+               Only cards go here; the offload hint for when there are none sits in the notes below. -->
           <div class="sd-cards" id="cards" aria-live="polite"></div>
-          <p class="lead">Point ClipSort at a card, a dump folder or your SSD. It sorts every clip by roll, orientation, camera, format, colour profile and shoot.</p>
-          <div class="import-actions">
-            <button class="btn primary lg" id="btn-choose-source"><svg class="i sm"><use href="#i-folder"/></svg>Choose footage folder</button>
-          </div>
+          <p class="lead">Point ClipSort at a card, a dump folder or your SSD, and it sorts every clip it finds.</p>
+          <button class="btn primary lg" id="btn-choose-source"><svg class="i sm"><use href="#i-folder"/></svg>Choose footage folder</button>
           <div class="path-entry">
             <input id="source-path" class="input mono" placeholder="…or paste a folder path, e.g. /Volumes/T7/Footage" spellcheck="false">
             <button class="btn" id="btn-scan-path">Scan</button>
           </div>
           <div class="recents" id="recents"></div>
-          <ul class="promise">
-            <li><svg class="i sm"><use href="#i-card"/></svg>Originals are never touched until you press Organise</li>
-            <li><svg class="i sm"><use href="#i-undo"/></svg>Every run can be undone</li>
-            <li><svg class="i sm"><use href="#i-device"/></svg>Speech detection runs fully offline</li>
-          </ul>
+          <div class="import-notes">
+            <p>Originals aren't touched until you press Organise, every run can be undone, and speech detection runs offline.</p>
+            <p id="offload-hint"></p>
+          </div>
         </div>
 
         <div class="scanning hidden" id="import-scanning">
@@ -89,7 +87,6 @@
 
         <!-- Card offload: setup, progress and result. The work is in clipsort/offload.py -->
         <div class="offload hidden" id="offload-setup">
-          <p class="scan-step">Offload</p>
           <h2 class="off-title" id="off-title">Offload a card</h2>
           <p class="lead" id="off-lead"></p>
           <p class="off-msg err hidden" id="off-source-msg" role="alert"></p>
@@ -345,7 +342,7 @@
               <button class="btn" id="btn-choose-dest"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
             </div>
             <p class="hint" id="dest-hint">A folder on the same drive (e.g. <span class="mono">T7/Library</span>) makes moving instant.</p>
-            <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Saving the preset also saves this destination, and applying it sets it again</small></span></label>
+            <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Saved with the preset and set again when you apply it</small></span></label>
           </div>
 
           <div class="panel">
@@ -363,6 +360,8 @@
           <div class="panel">
             <div class="panel-h"><span>File names</span></div>
             <label class="tgl"><input type="checkbox" id="opt-rename_files"><span class="sw"></span><span><b>Rename files</b><small id="rename-sub">Off: files keep the camera's name</small></span></label>
+            <!-- Only while Rename files is off: with a template, specs come from the "Camera name + specs" template -->
+            <label class="tgl" id="spec-tgl"><input type="checkbox" id="opt-tag_filenames"><span class="sw"></span><span><b>Add specs to the camera's name</b><small>P1000101<span class="mono">_4K_24p_VLog</span>.MOV</small></span></label>
             <div id="naming" class="naming">
               <div class="field">
                 <label for="name-template">Template</label>
@@ -395,7 +394,6 @@
             <div class="toggles">
               <label class="tgl"><input type="checkbox" id="opt-skip_duplicates"><span class="sw"></span><span><b>Skip duplicates</b><small>Identical files found twice are copied once</small></span></label>
               <label class="tgl"><input type="checkbox" id="opt-separate_misfires"><span class="sw"></span><span><b>Set aside misfires</b><small>Clips under 2s go to <span class="mono">_Review</span></small></span></label>
-              <label class="tgl"><input type="checkbox" id="opt-tag_filenames"><span class="sw"></span><span><b>Add specs to filenames</b><small>P1000101<span class="mono">_4K_24p_VLog</span>.MOV</small></span></label>
               <label class="tgl"><input type="checkbox" id="opt-verify"><span class="sw"></span><span><b>Verify copies</b><small>Checksum every file (slower, bulletproof)</small></span></label>
               <label class="tgl"><input type="checkbox" id="opt-export_csv"><span class="sw"></span><span><b>Export catalogue + DaVinci Resolve CSV</b><small>Keywords per clip, ready to import into the Media Pool</small></span></label>
             </div>

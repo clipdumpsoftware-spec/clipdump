@@ -478,7 +478,6 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .import-wrap { flex: 1; padding: var(--s-6) var(--s-5); overflow: auto; }
 .import { max-width: var(--content-w); }
 .lead { color: var(--text-2); margin: 0 0 var(--s-5); }
-.import-actions { display: flex; gap: var(--s-2); }
 .path-entry { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
 .recents { margin-top: var(--s-5); display: flex; flex-direction: column; }
 .recents:empty { display: none; }
@@ -497,12 +496,15 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .recent:hover { background: var(--hover); color: var(--text); }
 .recent .i { color: var(--muted); }
 .recent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.promise {
-  list-style: none; padding: var(--s-4) 0 0; margin: var(--s-6) 0 0; border-top: var(--bw) solid var(--line);
+/* Small print under a hairline: the safety promise, then the way into offloading */
+.import-notes {
+  padding: var(--s-4) 0 0; margin: var(--s-6) 0 0; border-top: var(--bw) solid var(--line);
   display: flex; flex-direction: column; gap: var(--s-2); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm);
 }
-.promise li { display: flex; align-items: center; gap: var(--s-2); }
-.promise .i { color: var(--text-2); }
+.import-notes p { margin: 0; text-wrap: pretty; }
+.import-notes p:empty { display: none; }
+.import-notes .link { color: var(--text-2); text-decoration: underline; text-underline-offset: var(--ring-w); }
+.import-notes .link:hover { color: var(--text); }
 
 .scanning { max-width: var(--content-w); }
 .ring-wrap { position: relative; width: var(--ring-size); height: var(--ring-size); margin: 0 0 var(--s-5); }
@@ -533,8 +535,6 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .sd-text { flex: 1; min-width: 0; }
 .sd-name { display: block; font-weight: var(--w-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-meta { display: block; font: var(--t-sm)/var(--lh-sm) var(--mono); color: var(--muted); }
-.cards-empty { display: flex; align-items: center; gap: var(--s-2); margin: 0; color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
-.cards-empty .link { text-decoration: underline; text-underline-offset: var(--ring-w); }
 .offload { max-width: var(--content-w); }
 .off-title { margin: 0 0 var(--s-1); font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); overflow-wrap: anywhere; }
 .offload .lead { margin-bottom: var(--s-4); }

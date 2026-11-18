@@ -368,16 +368,16 @@ async function refreshCardList() {
   OFF.cardsKey = key;
   const meta = (c) => c.files == null ? "ClipSort can't read this card yet"
     : [plural(c.files, "file"), fmtBytes(c.bytes), c.clips ? plural(c.clips, "clip") : ""].filter(Boolean).join(" · ");
-  $("#cards").innerHTML = cards.length
-    ? cards.map((c) => `<div class="sd-card">${icon("card")}<span class="sd-text"><span class="sd-name">${esc(c.name)}</span><span class="sd-meta">${esc(meta(c))}</span></span>
-        <button class="btn primary" data-offload="${esc(c.path)}" data-name="${esc(c.name)}">Offload this card</button></div>`).join("")
-      + `<p class="cards-empty">Or <button class="link" data-offload-folder>offload a folder</button></p>`
-    : `<p class="cards-empty">${icon("card", "sm")}Put a card in to offload it, or <button class="link" data-offload-folder>offload a folder</button></p>`;
+  $("#cards").innerHTML = cards.map((c) => `<div class="sd-card">${icon("card")}<span class="sd-text"><span class="sd-name">${esc(c.name)}</span><span class="sd-meta">${esc(meta(c))}</span></span>
+        <button class="btn primary" data-offload="${esc(c.path)}" data-name="${esc(c.name)}">Offload this card</button></div>`).join("");
+  $("#offload-hint").innerHTML = cards.length
+    ? `To offload something else, <button class="link" data-offload-folder>offload a folder</button>.`
+    : `Put a card in to offload it to your drives, or <button class="link" data-offload-folder>offload a folder</button>.`;
   // With a card in, offloading it is the first thing to do, so the folder button steps back
   $("#btn-choose-source").classList.toggle("primary", !cards.length);
 }
 setInterval(refreshCardList, 2000);
-$("#cards").addEventListener("click", async (e) => {
+$("#import-idle").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-offload]");
   if (b) return openOffload(b.dataset.offload, b.dataset.name);
   if (e.target.closest("[data-offload-folder]")) {
@@ -2442,7 +2442,7 @@ $("#btn-to-organise").addEventListener("click", () => show("organise"));
 const DEFAULT_LEVELS = ["client", "project", "shoot", "roll", "orientation"];
 const OPTIONS = ["skip_duplicates", "separate_misfires", "tag_filenames", "verify", "export_csv", "rename_files", "remember_destination"];
 const JOB_FIELDS = ["client", "project", "job_ref"];  // the job fields a preset can show or hide
-// Common file-name templates. "Camera name + specs" is the template version of the "Add specs to filenames" switch.
+// Common file-name templates. "Camera name + specs" is the template version of the "Add specs to the camera's name" switch.
 const NAME_PRESETS = [
   ["{client}_{project}_{date}_{original}", "Client, project, date, camera name"],
   ["{date}_{client}_{project}_{seq}", "Date, client, project, number"],
@@ -2638,12 +2638,9 @@ function renderJob() {
   const on = !!st.rename_files;
   $("#naming").classList.toggle("hidden", !on);
   $("#rename-sub").textContent = on ? "On: names are built from the template below" : "Off: files keep the camera's name";
-  // "Add specs to filenames" is the old way to change names; with a template it's the "Camera name + specs" preset
-  const spec = $("#opt-tag_filenames");
-  spec.disabled = on;
-  spec.closest(".tgl").querySelector("small").innerHTML = on
-    ? `Off while Rename files is on. Use the <i>Camera name + specs</i> template instead.`
-    : `P1000101<span class="mono">_4K_24p_VLog</span>.MOV`;
+  // Specs on the camera's name only apply without a template (the engine ignores them while renaming),
+  // so the switch goes away rather than sitting there greyed out
+  $("#spec-tgl").classList.toggle("hidden", on);
   $$("#seg-seq button").forEach((b) => b.classList.toggle("on", b.dataset.scope === (st.seq_scope || "folder")));
   renderNameWarnings();
 }
@@ -2787,9 +2784,10 @@ async function renderPreview() {
     + stat(folders(p.tree), "Folders");
   renderOrgSummary(p);
   const count = (r) => p.skipped.filter((s) => s.reason === r).length;
-  const dup = count("Duplicate"), exc = count("Excluded"), long = count("Path too long");
-  $("#skipped").innerHTML = dup || exc ? `Skipping ${[dup && plural(dup, "duplicate"), exc && `${exc} excluded`].filter(Boolean).join(" and ")}.` : "";
-  if (long) $("#skipped").innerHTML += ` <span class="is-warn">${icon("warn", "sm")} ${plural(long, "file")} would have a path too long for macOS. Shorten the destination or the template.</span>`;
+  const long = count("Path too long");
+  // Excluded and duplicate counts are in the summary above the settings; only the path warning lives here
+  $("#skipped").innerHTML = "";
+  if (long) $("#skipped").innerHTML = `<span class="is-warn">${icon("warn", "sm")} ${plural(long, "file")} would have a path too long for macOS. Shorten the destination or the template.</span>`;
   renderNameExample(p);
   const verb = S.settings.action === "move" ? "Move" : "Copy";
   $("#btn-run-label").textContent = `${verb} ${plural(p.count, "file")}`;
@@ -2811,7 +2809,7 @@ function renderNameExample(p) {
 const currentPreset = () => S.presets?.presets.find((p) => p.id === S.presets.current) || null;
 const PRESET_LABELS = {
   levels: "folder structure", job_fields: "job fields shown", root_folder: "top folder", rename_files: "Rename files",
-  name_template: "file-name template", seq_scope: "numbering", tag_filenames: "Add specs to filenames",
+  name_template: "file-name template", seq_scope: "numbering", tag_filenames: "Add specs to the camera's name",
   skip_duplicates: "Skip duplicates", separate_misfires: "Set aside misfires", verify: "Verify copies",
   export_csv: "CSV export", remember_destination: "Remember with preset", destination: "destination",
 };
