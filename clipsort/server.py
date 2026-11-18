@@ -76,7 +76,7 @@ RECENT_LIMIT = 8  # how many recent Clients and Projects to offer
 CLIP_FIELDS = (
     "id", "name", "path", "folder", "ext", "size", "media_type", "duration", "width", "height", "fps",
     "fps_label", "codec", "bit_depth", "chroma", "camera", "orientation", "resolution", "profile", "profile_source",
-    "profile_override", "roll_auto", "roll_confidence", "roll_override", "created", "gps", "thumb",
+    "profile_override", "roll_auto", "roll_confidence", "roll_needs_check", "roll_override", "created", "gps", "thumb",
     "session_id", "misfire", "duplicate_of", "excluded", "has_audio", "error", "strip",
     "autotag", "tag_override",
 )

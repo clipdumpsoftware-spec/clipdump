@@ -8,9 +8,9 @@ How it works:
    least ~0.45 s after bridging tiny gaps.
 4. The share of the clip that is sustained speech is the "speech ratio".
 
-Measurements only (nothing below decides A-Roll / B-Roll yet): the same frames also get a
-loudness each, so we can see what separates a person talking to camera from crowd chatter.
-Talkers pause and their loudness swings; a crowd is a steady wall of sound. See _features().
+5. The same frames also get a loudness each (_features()). Talkers pause and their loudness
+   swings; a crowd is a steady wall of sound. classify_roll() uses that to stop crowd chatter
+   being called A-Roll, and flags clips it isn't sure about for a check.
 """
 
 from __future__ import annotations
@@ -27,6 +27,16 @@ FRAME_BYTES = int(SAMPLE_RATE * FRAME_MS / 1000) * 2  # 16-bit mono
 
 A_ROLL_RATIO = 0.30       # >= 30% sustained speech ...
 A_ROLL_MIN_SECONDS = 2.5  # ... and at least 2.5 s of it
+
+# Foreground-speech check: only for clips the two rules above call A-Roll. Chosen from 27 real clips
+# (10 interview, 10 crowd, 7 quiet B-roll) and checked on 17 park B-roll clips, whose wind and traffic
+# make pauses, so a flat level alone marks background sound. See tools/roll_report.py to measure more.
+AMBIENT_MAX_VARIATION_DB = 5.0       # loudness that stays within ~5 dB sounds like background -> B-Roll, needs a check
+FOREGROUND_MIN_PAUSE = 0.12          # someone talking: pauses in at least 12% of frames,
+FOREGROUND_MIN_VARIATION_DB = 7.0    # loudness that swings by at least 7 dB,
+FOREGROUND_MIN_GAP_DB = 10.0         # and speech at least 10 dB above the pauses -> A-Roll, confident
+FOREGROUND_MAX_CONFIDENCE = 0.9      # speech alone never makes ClipSort fully sure
+CHECK_MAX_CONFIDENCE = 0.5           # a clip that needs a check is shown as a coin toss at best
 
 SILENCE_DB = -100.0       # a frame of pure digital silence counts as -100 dBFS (log of 0 is undefined)
 MIN_GAP_FRAMES = 10       # fewer non-speech frames than this (0.3 s) means "no real gaps": speech_gap_db is None
@@ -194,7 +204,8 @@ def _features(flags: list[bool], frame_db: list[float], boundaries: tuple[int, .
 def analyse(path: str, duration: float | None, has_audio: bool) -> dict:
     """Return {'speech_ratio', 'speech_seconds', 'silent'} plus the measurements in FEATURE_KEYS.
 
-    Only speech_ratio and speech_seconds feed classify_roll(); the rest are recorded for study."""
+    classify_roll() uses speech_ratio, speech_seconds, pause_share, speech_level_variation_db and
+    speech_gap_db; the other measurements are recorded for study."""
     if not has_audio:
         return {"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": True, **dict.fromkeys(FEATURE_KEYS)}
     frames = 0
@@ -229,16 +240,33 @@ def analyse(path: str, duration: float | None, has_audio: bool) -> dict:
     }
 
 
-def classify_roll(media_type: str, speech: dict) -> tuple[str, float]:
-    """Return (roll, confidence 0-1)."""
+def classify_roll(media_type: str, speech: dict) -> tuple[str, float, bool]:
+    """Return (roll, confidence 0-1, needs_check).
+
+    Photos, audio and clips with little speech are decided exactly as before, and never need a
+    check. A clip with enough speech to be A-Roll is then sorted three ways by the measurements:
+      foreground speech (pauses, a swinging level, speech standing out)  -> A-Roll, confident
+      ambient speech (a flat level, like a crowd or wind)                 -> B-Roll, needs a check
+      anything in between                                               -> A-Roll, needs a check
+    """
     if media_type == "photo":
-        return "Stills", 1.0
+        return "Stills", 1.0, False
     if media_type == "audio":
-        return "Audio", 1.0
+        return "Audio", 1.0, False
     r = speech.get("speech_ratio", 0.0)
     secs = speech.get("speech_seconds", 0.0)
-    if r >= A_ROLL_RATIO and secs >= A_ROLL_MIN_SECONDS:
-        conf = min(1.0, 0.6 + (r - A_ROLL_RATIO))
-        return "A-Roll", round(conf, 2)
-    conf = min(1.0, 0.6 + (A_ROLL_RATIO - r))
-    return "B-Roll", round(conf, 2)
+    if not (r >= A_ROLL_RATIO and secs >= A_ROLL_MIN_SECONDS):
+        # How far below the speech threshold it is. A short clip can be full of speech and still be
+        # B-Roll (under A_ROLL_MIN_SECONDS), which would push this below 0, so it stops at 0.
+        conf = max(0.0, min(1.0, 0.6 + (A_ROLL_RATIO - r)))
+        return "B-Roll", round(conf, 2), False
+    conf = min(1.0, 0.6 + (r - A_ROLL_RATIO))
+    pause = speech.get("pause_share")
+    spread = speech.get("speech_level_variation_db")
+    gap = speech.get("speech_gap_db")
+    if spread is not None and spread < AMBIENT_MAX_VARIATION_DB:
+        return "B-Roll", CHECK_MAX_CONFIDENCE, True
+    if (pause is not None and spread is not None and gap is not None and pause >= FOREGROUND_MIN_PAUSE
+            and spread >= FOREGROUND_MIN_VARIATION_DB and gap >= FOREGROUND_MIN_GAP_DB):
+        return "A-Roll", round(min(conf, FOREGROUND_MAX_CONFIDENCE), 2), False
+    return "A-Roll", round(min(conf, CHECK_MAX_CONFIDENCE), 2), True

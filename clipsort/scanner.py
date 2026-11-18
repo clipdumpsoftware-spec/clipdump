@@ -138,6 +138,15 @@ def _recheck_profile(entry: dict) -> bool:
     return True
 
 
+def _decide_roll(clip: dict) -> None:
+    """Set roll_auto, roll_confidence and roll_needs_check from the clip's saved speech measurements.
+
+    It reads no file, so cached clips are re-decided on every scan: changing the thresholds in
+    speech.py takes effect without re-analysing (the same idea as content tags in autotag.decide)."""
+    clip["roll_auto"], clip["roll_confidence"], clip["roll_needs_check"] = speech.classify_roll(
+        clip["media_type"], clip.get("speech") or {})
+
+
 def _load_cache() -> dict:
     try:
         data = json.loads(_CACHE_FILE.read_text())
@@ -365,7 +374,7 @@ class Scanner:
                 info["speech"] = speech.analyse(info["path"], info["duration"], info["has_audio"])
             else:
                 info["speech"] = {"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": True}
-            info["roll_auto"], info["roll_confidence"] = speech.classify_roll(info["media_type"], info["speech"])
+            _decide_roll(info)
             info["thumb"] = thumbs.make_thumb(info["path"], key, info["media_type"], info["duration"])
             return info
 
@@ -394,6 +403,9 @@ class Scanner:
 
         clips = sorted(results.values(), key=lambda c: (c["created"], c["name"]))
         clips = [dict(c) for c in clips]
+        for c in clips:  # cached clips too: the roll rule may have changed since they were analysed
+            if not c.get("error"):
+                _decide_roll(c)
         # Rescanning keeps your exclusions: a clip excluded in the last scan stays excluded when it's
         # found again. The id comes from the file's path, size and date, so it's the same file.
         # (Only kept in memory, for as long as ClipSort is open.)
@@ -514,7 +526,7 @@ class Scanner:
             "created": datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%dT%H:%M:%S"),
             "camera": "Unknown camera", "orientation": None, "resolution": None, "fps_label": None,
             "profile": None, "duration": None, "gps": None, "thumb": None, "roll_auto": "B-Roll",
-            "roll_confidence": 0, "speech": {}, "error": err,
+            "roll_confidence": 0, "roll_needs_check": False, "speech": {}, "error": err,
         }
 
     def _find_duplicates(self, clips: list[dict]) -> None:

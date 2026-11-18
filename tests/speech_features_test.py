@@ -10,8 +10,9 @@ Part 1 (no files): speech._features() with hand-made flag and loudness lists.
   - _sustained() still counts exactly what the old code counted (old code kept here as a reference)
 Part 2 (no files): frame loudness in dBFS, with and without numpy.
 Part 3 (synthetic clips made with ffmpeg in a temporary folder, deleted at the end):
-  - speech_ratio, speech_seconds, silent, roll_auto and roll_confidence are IDENTICAL to what the
-    code gave before the measurements were added (values recorded from commit 58eb84b)
+  - speech_ratio, speech_seconds and silent are IDENTICAL to what the code gave before the
+    measurements were added (values recorded from commit 58eb84b)
+  - the roll each clip gets now (the foreground-speech check; see tests/roll_check_test.py)
   - every new measurement is present
   - how long analyse() takes on a 5-minute clip, and how much of that the new measurements cost
 
@@ -172,21 +173,21 @@ def part2():
 
 # ----------------------------------------------------------------------------- part 3
 GATE = "volume='if(lt(mod(t,1),0.6),1,0)':eval=frame"
-CLIPS = {  # name: (ffmpeg input args, duration, what the code gave BEFORE this change)
+CLIPS = {  # name: (ffmpeg input args, duration, (speech keys before the measurements, roll now))
     "silence.wav": (["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "10"], 10,
-                    ({"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": True}, ("B-Roll", 0.9))),
+                    ({"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": True}, ("B-Roll", 0.9, False))),
     "noise.wav": (["-f", "lavfi", "-i", "anoisesrc=d=20:c=white:a=0.3:seed=42"], 20,
-                  ({"speech_ratio": 1.0, "speech_seconds": 20.0, "silent": False}, ("A-Roll", 1.0))),
+                  ({"speech_ratio": 1.0, "speech_seconds": 20.0, "silent": False}, ("B-Roll", 0.5, True))),  # was A-Roll 1.0: ambient
     "quiet_noise.wav": (["-f", "lavfi", "-i", "anoisesrc=d=20:c=pink:a=0.02:seed=7"], 20,
-                        ({"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": False}, ("B-Roll", 0.9))),
+                        ({"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": False}, ("B-Roll", 0.9, False))),
     "tone_bursts.wav": (["-f", "lavfi", "-i", "sine=f=220:d=20", "-af", GATE], 20,
-                        ({"speech_ratio": 0.727, "speech_seconds": 14.5, "silent": False}, ("A-Roll", 1.0))),
+                        ({"speech_ratio": 0.727, "speech_seconds": 14.5, "silent": False}, ("A-Roll", 0.9, False))),  # was 1.0: capped
     "long_mixed.mp4": (["-f", "lavfi", "-i", "testsrc=s=160x90:r=10:d=300",
                         "-f", "lavfi", "-i", "sine=f=180:d=300",
                         "-f", "lavfi", "-i", "anoisesrc=d=300:c=pink:a=0.05:seed=3",
                         "-filter_complex", f"[1]{GATE}[s];[s][2]amix=inputs=2[a]", "-map", "0:v", "-map", "[a]",
                         "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-shortest"], 300,
-                       ({"speech_ratio": 0.721, "speech_seconds": 43.2, "silent": False}, ("A-Roll", 1.0))),
+                       ({"speech_ratio": 0.721, "speech_seconds": 43.2, "silent": False}, ("A-Roll", 0.5, True))),  # was 1.0: borderline
 }
 
 
@@ -199,7 +200,7 @@ def part3():
         got = speech.analyse(str(path), dur, True)
         roll = speech.classify_roll("video", got)
         check(f"{name}: speech_ratio / speech_seconds / silent unchanged", {k: got[k] for k in old} == old, got)
-        check(f"{name}: roll and confidence unchanged {old_roll}", roll == old_roll, roll)
+        check(f"{name}: roll, confidence and check are {old_roll}", roll == old_roll, roll)
         check(f"{name}: all new measurements present", all(k in got for k in speech.FEATURE_KEYS), got)
     no_audio = speech.analyse(str(TMP / "silence.wav"), 10, False)
     check("no audio track: old keys unchanged, new ones None",

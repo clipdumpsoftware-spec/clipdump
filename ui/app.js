@@ -63,6 +63,11 @@ applyTheme(document.documentElement.dataset.theme);
 const noun = (n, word, many = word + "s") => (n === 1 ? word : many);
 const plural = (n, word, many) => `${n} ${noun(n, word, many)}`;
 const roll = (c) => c.roll_override || c.roll_auto || "B-Roll";
+// The engine wasn't sure about this clip's roll (speech.classify_roll). Once you pick A or B yourself, it's settled.
+const needsRollCheck = (c) => c.media_type === "video" && !c.roll_override && !!c.roll_needs_check;
+const rollCheckReason = (c) => c.roll_auto === "B-Roll"
+  ? "Lots of speech, but it sounds like background crowd rather than someone talking to camera"
+  : "Some speech, but it's not clear whether someone is talking to camera or it's background chatter";
 const profile = (c) => c.profile_override || c.profile;
 
 /* content tags (auto-tagging). Off by default; everything below hides itself when it's off. */
@@ -644,6 +649,7 @@ const FACETS = [
   { key: "shoot", label: "Shoot", get: (c) => S.sessById.get(c.session_id)?.name },
   { key: "flags", label: "Flags", multi: (c) => [c.misfire && "Misfire", c.duplicate_of && "Duplicate", (c.fps || 0) >= 48 && "Slow-mo", c.excluded && "Excluded", (c.roll_override || c.profile_override || (autotagOn() && c.tag_override != null)) && "Edited",
     c.media_type === "video" && !c.profile_override && c.profile_source === "guess" && "Profile guessed",
+    needsRollCheck(c) && "Check roll",
     autotagOn() && tagIsSuggested(c) && "Tag suggested"].filter(Boolean) },
 ];
 const facetOn = (f) => !f.when || f.when();
@@ -715,6 +721,7 @@ function cardHtml(c) {
   if (orientIcon(c.orientation) && c.orientation !== "Horizontal") badges.push(`<span class="badge">${icon(orientIcon(c.orientation), "sm")}${c.orientation === "Vertical" ? "9:16" : c.orientation === "Square" ? "1:1" : "16:9"}</span>`);
   if ((c.fps || 0) >= 48) badges.push(`<span class="badge slow" title="High frame rate">${icon("slowmo", "sm")}Slow-mo</span>`);
   if (c.misfire) badges.push(`<span class="badge warn" title="Shorter than 2 seconds">${icon("warn", "sm")}Misfire</span>`);
+  if (needsRollCheck(c)) badges.push(`<span class="badge warn" title="${esc(rollCheckReason(c))}">${icon("warn", "sm")}Check roll</span>`);
   if (c.duplicate_of) badges.push(`<span class="badge dup" title="Identical file found elsewhere">${icon("dup", "sm")}Dup</span>`);
   const manual = c.roll_override ? '<span class="edited" title="Changed by you"></span>' : "";
   const rollCtl = c.media_type === "video"
@@ -1282,8 +1289,9 @@ function renderContentMenu() {
 function setRoll(ids, r, message) {
   ids = ids.filter((id) => S.byId.get(id).media_type === "video");
   if (!ids.length) return;
-  // Setting it back to what the detector said clears the manual override
-  const per = ids.map((id) => [id, S.byId.get(id).roll_auto === r ? null : r]);
+  // Setting it back to what the detector said clears the manual override. Not when the detector
+  // asked for a check, though: then picking the same roll is you confirming it, so it's kept as yours.
+  const per = ids.map((id) => { const c = S.byId.get(id); return [id, c.roll_auto === r && !c.roll_needs_check ? null : r]; });
   const toAuto = per.filter(([, v]) => v === null).map(([id]) => id);
   const toManual = per.filter(([, v]) => v !== null).map(([id]) => id);
   const apply = () => Promise.all([
@@ -1550,7 +1558,8 @@ function renderInspector() {
     <div class="ins-sec"><h4>Roll</h4>
       <div class="seg-sm" id="ins-roll"><button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}">A-Roll</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}">B-Roll</button></div>
       <div class="meter"><div class="meter-fg" style="width:${sp}%"></div><div class="meter-th" style="left:30%" title="A-Roll threshold"></div></div>
-      <div class="muted small">${sp}% sustained speech · ${c.roll_override ? "set by you" : "auto-detected"}</div></div>
+      <div class="muted small">${sp}% sustained speech · ${c.roll_override ? "set by you" : "auto-detected"}</div>
+      ${needsRollCheck(c) ? `<div class="note is-warn">${icon("warn", "sm")} ${esc(rollCheckReason(c))}. Pick A-Roll or B-Roll to confirm.</div>` : ""}</div>
     <div class="ins-sec"><h4>Colour profile</h4>
       <select class="select" id="ins-profile"><option value="">Auto (${esc(c.profile)})</option>
         ${Object.entries(PROFILE_GROUPS).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((p) =>
