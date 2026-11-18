@@ -17,7 +17,7 @@ from . import autotag, geocode, logprofiles, metadata, preview, scenes, speech, 
 from .errors import missing_drive, plain_error
 from .paths import app_support_dir, thumbs_dir
 
-CACHE_VERSION = 7  # bumped: scene tagging adds each clip's image embedding ("scene")
+CACHE_VERSION = 8  # bumped: speech.analyse() records crowd-vs-talker measurements (speech.FEATURE_KEYS)
 # Colour-profile rule changes do NOT bump this (that would redo speech, thumbnails and tags for
 # every clip). They bump logprofiles.RULES_VERSION instead: see _recheck_profile().
 _CACHE_FILE = app_support_dir() / "analysis_cache.json"

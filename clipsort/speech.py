@@ -7,12 +7,17 @@ How it works:
 3. Short blips (wind, clicks, traffic) are removed by only counting speech that lasts at
    least ~0.45 s after bridging tiny gaps.
 4. The share of the clip that is sustained speech is the "speech ratio".
+
+Measurements only (nothing below decides A-Roll / B-Roll yet): the same frames also get a
+loudness each, so we can see what separates a person talking to camera from crowd chatter.
+Talkers pause and their loudness swings; a crowd is a steady wall of sound. See _features().
 """
 
 from __future__ import annotations
 
 import array
 import math
+import statistics
 
 from .tools import ffmpeg_exe, run
 
@@ -22,6 +27,11 @@ FRAME_BYTES = int(SAMPLE_RATE * FRAME_MS / 1000) * 2  # 16-bit mono
 
 A_ROLL_RATIO = 0.30       # >= 30% sustained speech ...
 A_ROLL_MIN_SECONDS = 2.5  # ... and at least 2.5 s of it
+
+SILENCE_DB = -100.0       # a frame of pure digital silence counts as -100 dBFS (log of 0 is undefined)
+MIN_GAP_FRAMES = 10       # fewer non-speech frames than this (0.3 s) means "no real gaps": speech_gap_db is None
+FEATURE_KEYS = ("pause_share", "speech_level_db", "speech_gap_db", "speech_level_variation_db",
+                "noise_floor_db", "longest_run_s")
 
 
 def _decode(path: str, start: float, length: float) -> bytes:
@@ -68,8 +78,8 @@ def _energy_flags(pcm: bytes) -> list[bool]:
     return [r > floor * 3 and r > 300 for r in rms]
 
 
-def _sustained(flags: list[bool], bridge: int = 6, min_run: int = 15) -> int:
-    """Count frames that sit inside a speech run of >= min_run frames (gaps <= bridge merged)."""
+def _sustained_mask(flags: list[bool], bridge: int = 6, min_run: int = 15) -> list[bool]:
+    """Mark the frames that sit inside a speech run of >= min_run frames (gaps <= bridge merged)."""
     f = flags[:]
     # bridge small gaps
     i = 0
@@ -84,25 +94,115 @@ def _sustained(flags: list[bool], bridge: int = 6, min_run: int = 15) -> int:
             i = j
         else:
             i += 1
-    total = 0
-    run_len = 0
-    for v in f + [False]:
-        if v:
-            run_len += 1
-        else:
-            if run_len >= min_run:
-                total += run_len
-            run_len = 0
-    return total
+    mask = [False] * len(f)
+    start = 0
+    for i, v in enumerate(f + [False]):
+        if not v:
+            if i - start >= min_run:
+                for k in range(start, i):
+                    mask[k] = True
+            start = i + 1
+    return mask
+
+
+def _sustained(flags: list[bool], bridge: int = 6, min_run: int = 15) -> int:
+    """Count frames that sit inside a speech run of >= min_run frames (gaps <= bridge merged)."""
+    return sum(_sustained_mask(flags, bridge, min_run))
+
+
+def _frame_db(pcm: bytes, n_frames: int) -> list[float]:
+    """Loudness of each 30 ms frame in dBFS: 20*log10(rms/32768), pure silence floored at SILENCE_DB.
+
+    Uses the same frame grid as the voice detector, so frame i here is frame i there."""
+    per = FRAME_BYTES // 2
+    try:
+        import numpy as np
+
+        x = np.frombuffer(pcm[: n_frames * FRAME_BYTES], dtype="<i2").astype(np.float64)
+        rms = np.sqrt((x.reshape(-1, per) ** 2).mean(axis=1)) if n_frames else np.zeros(0)
+        with np.errstate(divide="ignore"):
+            db = 20 * np.log10(rms / 32768.0)
+        return [max(SILENCE_DB, float(v)) for v in db]
+    except ImportError:
+        samples = array.array("h")
+        samples.frombytes(pcm[: n_frames * FRAME_BYTES])
+        out = []
+        for i in range(n_frames):
+            chunk = samples[i * per:(i + 1) * per]
+            rms = math.sqrt(sum(v * v for v in chunk) / per)
+            out.append(max(SILENCE_DB, 20 * math.log10(rms / 32768.0)) if rms > 0 else SILENCE_DB)
+        return out
+
+
+def _percentile(values: list[float], q: float) -> float:
+    """Nearest-rank percentile (q from 0 to 1) of a non-empty list."""
+    s = sorted(values)
+    return s[round(q * (len(s) - 1))]
+
+
+def _features(flags: list[bool], frame_db: list[float], boundaries: tuple[int, ...] = ()) -> dict:
+    """The crowd-vs-talker measurements, from per-frame speech flags and per-frame loudness.
+
+    flags[i] is the raw detector's verdict for frame i, frame_db[i] its loudness in dBFS.
+    boundaries lists the frame indices where a new sampled segment starts (long clips are sampled
+    in pieces); sustained runs are worked out per segment and never joined across a boundary.
+
+      pause_share               share of frames the raw detector calls non-speech (before bridging)
+      speech_level_db           median loudness of the sustained-speech frames
+      speech_gap_db             median loudness of speech frames minus that of non-speech frames;
+                                None when there are fewer than MIN_GAP_FRAMES non-speech frames
+      speech_level_variation_db spread (standard deviation) of loudness across sustained-speech frames
+      noise_floor_db            10th-percentile loudness across all frames
+      longest_run_s             longest unbroken sustained-speech run, in seconds
+
+    "Sustained-speech frames" for the two loudness numbers are frames the detector heard as speech
+    AND that sit inside a sustained run; tiny gaps bridged over by _sustained_mask are left out,
+    because the detector heard no speech in them. A value is None when there's nothing to measure.
+    """
+    n = min(len(flags), len(frame_db))
+    flags, frame_db = list(flags[:n]), list(frame_db[:n])
+    out = dict.fromkeys(FEATURE_KEYS)
+    out["longest_run_s"] = 0.0
+    if n == 0:
+        return out
+    cuts = sorted({b for b in boundaries if 0 < b < n})
+    mask: list[bool] = []
+    longest = 0
+    for a, b in zip([0] + cuts, cuts + [n]):
+        seg_mask = _sustained_mask(flags[a:b])
+        mask += seg_mask
+        run = 0
+        for v in seg_mask:
+            run = run + 1 if v else 0
+            longest = max(longest, run)
+    speech_db = [d for f, d in zip(flags, frame_db) if f]
+    quiet_db = [d for f, d in zip(flags, frame_db) if not f]
+    sustained_db = [d for f, m, d in zip(flags, mask, frame_db) if f and m]
+
+    out["pause_share"] = round(len(quiet_db) / n, 3)
+    out["noise_floor_db"] = round(_percentile(frame_db, 0.10), 1)
+    out["longest_run_s"] = round(longest * FRAME_MS / 1000, 2)
+    if sustained_db:
+        out["speech_level_db"] = round(statistics.median(sustained_db), 1)
+    if len(sustained_db) >= 2:
+        out["speech_level_variation_db"] = round(statistics.pstdev(sustained_db), 1)
+    if speech_db and len(quiet_db) >= MIN_GAP_FRAMES:
+        out["speech_gap_db"] = round(statistics.median(speech_db) - statistics.median(quiet_db), 1)
+    return out
 
 
 def analyse(path: str, duration: float | None, has_audio: bool) -> dict:
-    """Return {'speech_ratio', 'speech_seconds', 'loudness'}."""
+    """Return {'speech_ratio', 'speech_seconds', 'silent'} plus the measurements in FEATURE_KEYS.
+
+    Only speech_ratio and speech_seconds feed classify_roll(); the rest are recorded for study."""
     if not has_audio:
-        return {"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": True}
+        return {"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": True, **dict.fromkeys(FEATURE_KEYS)}
     frames = 0
     speech = 0
     peak = 0
+    all_flags: list[bool] = []
+    all_db: list[float] = []
+    boundaries: list[int] = []
     for start, length in _segments(duration):
         pcm = _decode(path, start, length)
         if not pcm:
@@ -110,18 +210,22 @@ def analyse(path: str, duration: float | None, has_audio: bool) -> dict:
         flags = _vad_flags(pcm)
         frames += len(flags)
         speech += _sustained(flags)
+        boundaries.append(len(all_flags))
+        all_flags += flags
+        all_db += _frame_db(pcm, len(flags))
         samples = array.array("h")
         samples.frombytes(pcm[: len(pcm) - len(pcm) % 2])
         if samples:
             peak = max(peak, max(abs(min(samples)), abs(max(samples))))
     if frames == 0:
-        return {"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": True}
+        return {"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": True, **dict.fromkeys(FEATURE_KEYS)}
     silent = peak < 200  # essentially no recorded sound
     ratio = 0.0 if silent else speech / frames
     return {
         "speech_ratio": round(ratio, 3),
         "speech_seconds": round(0.0 if silent else speech * FRAME_MS / 1000, 1),
         "silent": silent,
+        **_features(all_flags, all_db, tuple(boundaries)),
     }
 
 
