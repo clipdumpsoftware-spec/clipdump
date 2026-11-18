@@ -160,7 +160,7 @@ That redraws the app icon (`assets/icon.png`, which `build_mac.sh` turns into th
 - **HTML/CSS for the interface.** It's the quickest way to build a modern, polished UI: cards, drag-and-drop, animations, a dark theme. **pywebview** shows it in a real native Mac window using the system's own WebKit, so the app stays light. It doesn't ship a whole Chrome the way Electron does.
 - **A small local server between them.** The UI and engine talk over `http://127.0.0.1` with a random per-launch token, so no other app or website can call it. The player streams clips from the same server (`/media/<clip id>`, with HTTP Range so scrubbing jumps straight to the right part of the file). It only serves clips from the current scan, looked up by their id: it never accepts a file path, so a web page can't use it to read anything else on your Mac. As a bonus, `python app.py --browser` runs the exact same app in your browser, which is handy for development.
 - **No system installs needed.** `pymediainfo` ships MediaInfo, `imageio-ffmpeg` ships ffmpeg, `webrtcvad-wheels` ships Google's speech detector, and ExifTool is in `vendor/`. PyInstaller packs it all into one `.app`.
-- **Typefaces:** the Mac's own system font (SF Pro) for the interface, and its monospace (SF Mono) only for file paths, timecodes and raw metadata. Nothing is bundled or downloaded.
+- **Typefaces:** the Mac's own system font (SF Pro) for the interface, and its monospace (SF Mono) only for timecodes, raw metadata and name-template tokens. Nothing is bundled or downloaded.
 
 **Where to change things**
 

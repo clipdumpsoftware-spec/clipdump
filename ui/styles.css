@@ -260,8 +260,8 @@
 
   --o-disabled: .4;
 
-  /* The Mac's own fonts. --font-data (monospace) is only for file paths, file names, timecodes
-     and raw metadata; every other piece of text, numbers included, is --font-ui. */
+  /* The Mac's own fonts. --font-data (monospace) is only for timecodes, raw metadata and the
+     {tokens} in name templates; everything else, paths and file names included, is --font-ui. */
   --font-ui: -apple-system, "SF Pro Text", system-ui, sans-serif;
   --font-data: ui-monospace, "SF Mono", Menlo, monospace;
 }
@@ -484,7 +484,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .recent {
   display: flex; align-items: center; gap: var(--s-2); height: var(--h-md); padding: 0 var(--s-2); margin: 0 calc(-1 * var(--s-2));
   border-radius: var(--r-1); border: 0; background: none; cursor: pointer; text-align: left;
-  font: var(--t-sm)/var(--lh-sm) var(--font-data); color: var(--text-2);
+  font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--text-2);
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 .recent:hover { background: var(--hover); color: var(--text); }
@@ -553,7 +553,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .off-rd { display: flex; align-items: center; gap: var(--s-2); min-height: var(--h-md); border-top: var(--bw) solid var(--line); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .off-rd:last-child { border-bottom: var(--bw) solid var(--line); }
 .off-rd b { font-weight: var(--w-medium); white-space: nowrap; }
-.off-rd .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-data); color: var(--muted); }
+.off-rd .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .off-rd .is-ok, .off-rd .is-warn, .off-rd .is-bad { flex: none; white-space: nowrap; }
 .is-bad { color: var(--danger); }
 .off-note { margin: 0 0 var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-2); background: var(--panel-2); color: var(--text-2); font-size: var(--t-sm); line-height: var(--lh-sm); }
@@ -758,7 +758,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 /* Long names wrap at the <wbr> marks app.js adds after "_" and "/" (and before the extension's dot).
    overflow-wrap: anywhere is only the fallback for a single piece too long for the line. */
 .ins-name { font-weight: var(--w-bold); overflow-wrap: anywhere; }
-.ins-path { color: var(--muted); font: var(--t-xs)/var(--lh-xs) var(--font-data); overflow-wrap: anywhere; margin-top: var(--s-1); }
+.ins-path { color: var(--muted); font: var(--t-xs)/var(--lh-xs) var(--font-ui); overflow-wrap: anywhere; margin-top: var(--s-1); }
 .ins-sec { margin-top: var(--s-5); }
 .ins-sec h4, .ins-top h4 { margin: 0 0 var(--s-2); font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
 .kv { display: grid; grid-template-columns: var(--label-w) 1fr; gap: var(--s-2) var(--s-3); margin: 0; font-size: var(--t-sm); line-height: var(--lh-sm); }
@@ -939,7 +939,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .level .grip { color: var(--muted); display: grid; }
 .level .depth { font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); width: var(--s-3); }
 .level .name { flex: 1; font-weight: var(--w-medium); }
-.level .ex { color: var(--muted); font: var(--t-xs)/var(--lh-xs) var(--font-data); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.level .ex { color: var(--muted); font: var(--t-xs)/var(--lh-xs) var(--font-ui); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .level .rm { width: var(--h-sm); height: var(--h-sm); background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; border-radius: var(--r-1); display: grid; place-items: center; }
 .level .rm:hover { color: var(--danger); background: var(--danger-soft); }
 .add-levels { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: var(--s-3); }
@@ -963,7 +963,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .name-example { padding: var(--s-2) var(--s-3); border-radius: var(--r-1); border: var(--bw) solid var(--line); background: var(--bg); min-width: 0; }
 .name-example:empty { display: none; }
 .name-example .ex-label { font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
-.name-example .ex-name { font: var(--t-sm)/var(--lh-sm) var(--font-data); color: var(--text); overflow-wrap: anywhere; user-select: text; }
+.name-example .ex-name { font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--text); overflow-wrap: anywhere; user-select: text; }
 .name-example .ex-was { font-size: var(--t-xs); line-height: var(--lh-xs); color: var(--muted); overflow-wrap: anywhere; }
 #name-warn { display: flex; flex-direction: column; gap: var(--s-2); }
 #name-warn.hidden { display: none; }
@@ -1081,7 +1081,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .trow .tn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .trow .tc { margin-left: auto; font: var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); padding-left: var(--s-3); }
 /* The destination is the shelf itself: a rail-coloured bar the folders hang from */
-.trow.root { height: var(--h-md); font: var(--t-sm)/var(--lh-sm) var(--font-data); color: var(--text-2); background: var(--bg-2); margin-bottom: var(--s-2); }
+.trow.root { height: var(--h-md); font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--text-2); background: var(--bg-2); margin-bottom: var(--s-2); }
 .trow.root:hover { background: var(--bg-2); }
 /* Each top folder (usually a shoot) is a labelled section of the shelf, split by a hairline */
 .trow.top { font-weight: var(--w-bold); color: var(--text); }
@@ -1121,7 +1121,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .stat span { font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--muted); }
 .done-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 .done-actions .btn { margin-top: 0; }
-.errs b { font-family: var(--font-data); font-weight: var(--w-medium); }
+.errs b { font-weight: var(--w-medium); }
 .errs { max-height: calc(var(--s-7) * 2.5); overflow: auto; font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--danger); background: var(--bg);
   border-radius: var(--r-1); padding: var(--s-2) var(--s-3); margin: 0 0 var(--s-4); overflow-wrap: anywhere; }
 .errs .err-row + .err-row { margin-top: var(--s-1); }

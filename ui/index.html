@@ -63,7 +63,7 @@
           <p class="lead">Point ClipSort at a card, a dump folder or your SSD, and it sorts every clip it finds.</p>
           <button class="btn primary lg" id="btn-choose-source"><svg class="i sm"><use href="#i-folder"/></svg>Choose footage folder</button>
           <div class="path-entry">
-            <input id="source-path" class="input mono" placeholder="…or paste a folder path, e.g. /Volumes/T7/Footage" spellcheck="false">
+            <input id="source-path" class="input" placeholder="…or paste a folder path, e.g. /Volumes/T7/Footage" spellcheck="false">
             <button class="btn" id="btn-scan-path">Scan</button>
           </div>
           <div class="recents" id="recents"></div>
@@ -81,7 +81,7 @@
           <p class="scan-step" id="scan-step"></p>
           <h2 id="scan-phase">Finding media…</h2>
           <p class="scan-eta"><span id="scan-eta"></span><span class="num" id="scan-elapsed"></span></p>
-          <p class="muted mono small ellipsis" id="scan-current"></p>
+          <p class="muted small ellipsis" id="scan-current"></p>
           <button class="btn" id="btn-cancel-scan">Cancel</button>
         </div>
 
@@ -93,7 +93,7 @@
           <div class="off-field">
             <label for="off-primary">Primary drive</label>
             <div class="dest-row">
-              <input id="off-primary" class="input mono" placeholder="Choose a folder, e.g. /Volumes/T7/Footage" spellcheck="false">
+              <input id="off-primary" class="input" placeholder="Choose a folder, e.g. /Volumes/T7/Footage" spellcheck="false">
               <button class="btn" data-choose="off-primary"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
             </div>
             <p class="off-msg" id="off-primary-msg"></p>
@@ -101,7 +101,7 @@
           <div class="off-field">
             <label for="off-backup">Backup drive <span class="muted">(optional)</span></label>
             <div class="dest-row">
-              <input id="off-backup" class="input mono" placeholder="A second drive, e.g. /Volumes/Backup" spellcheck="false">
+              <input id="off-backup" class="input" placeholder="A second drive, e.g. /Volumes/Backup" spellcheck="false">
               <button class="btn" data-choose="off-backup"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
             </div>
             <p class="off-msg" id="off-backup-msg"></p>
@@ -127,7 +127,7 @@
           <h2 id="off-phase">Starting…</h2>
           <p class="scan-eta"><span id="off-eta"></span><span class="num" id="off-elapsed"></span></p>
           <div class="off-drives" id="off-drives"></div>
-          <p class="muted mono small ellipsis" id="off-current"></p>
+          <p class="muted small ellipsis" id="off-current"></p>
           <button class="btn" id="btn-off-cancel">Cancel</button>
         </div>
 
@@ -338,10 +338,10 @@
           <div class="panel">
             <div class="panel-h"><span>Destination</span></div>
             <div class="dest-row">
-              <input id="dest-path" class="input mono" placeholder="Choose where the organised library goes" spellcheck="false">
+              <input id="dest-path" class="input" placeholder="Choose where the organised library goes" spellcheck="false">
               <button class="btn" id="btn-choose-dest"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
             </div>
-            <p class="hint" id="dest-hint">A folder on the same drive (e.g. <span class="mono">T7/Library</span>) makes moving instant.</p>
+            <p class="hint" id="dest-hint">A folder on the same drive (e.g. T7/Library) makes moving instant.</p>
             <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Saved with the preset and set again when you apply it</small></span></label>
           </div>
 
@@ -361,7 +361,7 @@
             <div class="panel-h"><span>File names</span></div>
             <label class="tgl"><input type="checkbox" id="opt-rename_files"><span class="sw"></span><span><b>Rename files</b><small id="rename-sub">Off: files keep the camera's name</small></span></label>
             <!-- Only while Rename files is off: with a template, specs come from the "Camera name + specs" template -->
-            <label class="tgl" id="spec-tgl"><input type="checkbox" id="opt-tag_filenames"><span class="sw"></span><span><b>Add specs to the camera's name</b><small>P1000101<span class="mono">_4K_24p_VLog</span>.MOV</small></span></label>
+            <label class="tgl" id="spec-tgl"><input type="checkbox" id="opt-tag_filenames"><span class="sw"></span><span><b>Add specs to the camera's name</b><small>P1000101_4K_24p_VLog.MOV</small></span></label>
             <div id="naming" class="naming">
               <div class="field">
                 <label for="name-template">Template</label>
@@ -393,7 +393,7 @@
             </div>
             <div class="toggles">
               <label class="tgl"><input type="checkbox" id="opt-skip_duplicates"><span class="sw"></span><span><b>Skip duplicates</b><small>Identical files found twice are copied once</small></span></label>
-              <label class="tgl"><input type="checkbox" id="opt-separate_misfires"><span class="sw"></span><span><b>Set aside misfires</b><small>Clips under 2s go to <span class="mono">_Review</span></small></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-separate_misfires"><span class="sw"></span><span><b>Set aside misfires</b><small>Clips under 2s go to _Review</small></span></label>
               <label class="tgl"><input type="checkbox" id="opt-verify"><span class="sw"></span><span><b>Verify copies</b><small>Checksum every file (slower, bulletproof)</small></span></label>
               <label class="tgl"><input type="checkbox" id="opt-export_csv"><span class="sw"></span><span><b>Export catalogue + DaVinci Resolve CSV</b><small>Keywords per clip, ready to import into the Media Pool</small></span></label>
             </div>
@@ -499,7 +499,7 @@
     <h2 id="run-title">Organising…</h2>
     <div class="bar"><div class="bar-fg" id="run-bar"></div></div>
     <div class="run-meta"><span id="run-files">0 / 0 files</span><span id="run-bytes"></span></div>
-    <p class="muted mono small ellipsis" id="run-current"></p>
+    <p class="muted small ellipsis" id="run-current"></p>
     <button class="btn" id="btn-cancel-run">Stop after current file</button>
   </div>
   <div class="run-card hidden" id="run-done"></div>

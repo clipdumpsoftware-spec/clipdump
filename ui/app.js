@@ -427,13 +427,13 @@ async function checkOffload() {
   $("#off-source-msg").classList.toggle("hidden", !f.source);
   if (!primary) setMsg("off-primary-msg", "Where the card is copied first. You'll scan and sort this copy.");
   else if (f.primary) setMsg("off-primary-msg", esc(f.primary), "err");
-  else setMsg("off-primary-msg", `New folder: <span class="mono">${esc(r.folders.primary || "")}</span>`);
+  else setMsg("off-primary-msg", `New folder: ${esc(r.folders.primary || "")}`);
   if (later) setMsg("off-backup-msg", backup
     ? esc(r.backup_missing ? `“${backup.split("/")[2] || backup}” isn't connected, so it'll be backed up later, from the primary drive.` : "It'll be backed up later, from the primary drive.")
     : "Choose the backup drive now, or when you sync later.", r.backup_missing ? "warn" : "");
   else if (!backup) setMsg("off-backup-msg", "A second copy on another drive keeps the footage safe if one drive fails.");
   else if (f.backup) setMsg("off-backup-msg", esc(f.backup), "err");
-  else setMsg("off-backup-msg", `New folder: <span class="mono">${esc(r.folders.backup || "")}</span>`);
+  else setMsg("off-backup-msg", `New folder: ${esc(r.folders.backup || "")}`);
   $("#off-name").placeholder = r.name || "";
   const made = folderName(r.folders.primary);
   setMsg("off-folders", made && made !== r.name ? `“${esc(r.name)}” is taken, so the folder will be called “${esc(made)}”.` : "");
@@ -3093,7 +3093,7 @@ async function startRun() {
     // With clips ticked, only those go: the question says so, and that the rest aren't touched
     const unticked = p.scope ? p.scope.of - p.scope.ticked : 0;
     const ok = await confirmModal(p.scope ? `Move ${p.count} selected ${noun(p.count, "file")}?` : `Move ${files}?`,
-      `<b>${p.scope ? `${p.count} selected ${noun(p.count, "file")}` : files}</b> will be moved out of where they are now and into <span class="mono">${esc(p.destination)}</span>.`
+      `<b>${p.scope ? `${p.count} selected ${noun(p.count, "file")}` : files}</b> will be moved out of where they are now and into ${esc(p.destination)}.`
       + (unticked ? ` The ${plural(unticked, "clip")} you haven't ticked stay where they are.` : "")
       + (left ? ` ${p.scope ? "Of the ticked clips, " : ""}${skippedText(p.skipped)} ${noun(left, "stays where it is", "stay where they are")}.` : "")
       + " You can undo this afterwards from the results screen or Settings › History.", `Move ${files}`);
@@ -3169,7 +3169,7 @@ function showDone(res) {
   d.classList.remove("hidden");
   d.innerHTML = `<div class="done-icon ${res.errors.length ? "has-errors" : ""}">${icon(res.errors.length ? "warn" : "check")}</div>
     <h2 id="run-done-title">${res.cancelled ? "Stopped early" : res.errors.length ? "Done, with a few problems" : "Library organised"}</h2>
-    <p class="muted">${res.scope ? `${esc(plural(res.scope.organised, "selected clip"))} · ` : ""}${moved ? "Moved" : "Copied"} into <span class="mono">${esc(res.destination)}</span>${res.preset ? ` with the “${esc(res.preset.name)}” preset${res.preset.modified ? " (modified)" : ""}` : ""}</p>
+    <p class="muted">${res.scope ? `${esc(plural(res.scope.organised, "selected clip"))} · ` : ""}${moved ? "Moved" : "Copied"} into ${esc(res.destination)}${res.preset ? ` with the “${esc(res.preset.name)}” preset${res.preset.modified ? " (modified)" : ""}` : ""}</p>
     <div class="stats">
       <div class="stat"><b>${res.processed}</b><span>${moved ? "moved" : "copied"}</span></div>
       <div class="stat"><b>${skipped + res.already_there}</b><span>skipped${res.already_there ? ` (${res.already_there} already there)` : ""}</span></div>
@@ -3218,12 +3218,12 @@ async function renderSettings() {
   const ex = S.exif || {};
   $("#exif-status").innerHTML = ex.available
     ? `<span class="is-ok">${icon("check", "sm")} ExifTool ${esc(ex.version || "")} ${ex.bundled ? "built in" : "(system copy)"}</span> — reads camera models, maker notes (where log profiles hide), GPS, photo orientation and offline place names. Nothing to install.`
-    : `<span class="is-warn">ExifTool couldn't start.</span> It needs the Perl that ships with macOS (<span class="mono">/usr/bin/perl</span>). ClipSort still works, with less detail.`;
+    : `<span class="is-warn">ExifTool couldn't start.</span> It needs the Perl that ships with macOS (/usr/bin/perl). ClipSort still works, with less detail.`;
   try {
     const h = await api("history", {});
     $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${plural(r.count, "file")}${r.scope ? ` · ${plural(r.scope.organised, "selected clip")}` : ""}${r.shoots?.length === 1 ? ` · ${esc(r.shoots[0])}` : r.shoots?.length > 1 ? ` · <span title="${esc(r.shoots.join("\n"))}">${plural(r.shoots.length, "shoot")}</span>` : ""}${r.preset ? ` · ${esc(r.preset)}${r.preset_modified ? " (modified)" : ""}` : ""}</span>
       ${r.undone ? `<span class="muted small">Undone</span>` : `<button class="btn sm" data-undo="${esc(r.manifest)}" data-action="${r.action}">${icon("undo", "sm")}Undo</button>`}</div>`).join("")
-      : `<p class="hint">No runs yet in ${st.destination ? `<span class="mono">${esc(st.destination)}</span>` : "your destination"}.</p>`;
+      : `<p class="hint">No runs yet in ${st.destination ? `${esc(st.destination)}` : "your destination"}.</p>`;
   } catch (e) { /* ignore */ }
   renderOffloadHistory();
 }
