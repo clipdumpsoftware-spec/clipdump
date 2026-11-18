@@ -15,7 +15,5 @@
   {"name": "Bottle", "version": "0.13.4", "licence": "MIT", "file": "bottle.txt", "use": "Used inside pywebview", "url": "https://bottlepy.org"},
   {"name": "proxy_tools", "version": "0.1.0", "licence": "MIT", "file": "proxy_tools.txt", "use": "Used inside pywebview", "url": "https://github.com/jtushman/proxy_tools"},
   {"name": "Python", "version": "3.12", "licence": "PSF License", "file": "Python.txt", "use": "Runs ClipSort's engine", "url": "https://www.python.org"},
-  {"name": "typing_extensions", "version": "4.16.0", "licence": "PSF License", "file": "typing_extensions.txt", "use": "Used inside pywebview", "url": "https://github.com/python/typing_extensions"},
-  {"name": "Instrument Sans", "version": "", "licence": "SIL Open Font License 1.1", "file": "InstrumentSans-OFL.txt", "use": "Interface typeface", "url": "https://github.com/Instrument/instrument-sans"},
-  {"name": "IBM Plex Mono", "version": "", "licence": "SIL Open Font License 1.1", "file": "IBMPlexMono-OFL.txt", "use": "Typeface for numbers and labels", "url": "https://github.com/IBM/plex"}
+  {"name": "typing_extensions", "version": "4.16.0", "licence": "PSF License", "file": "typing_extensions.txt", "use": "Used inside pywebview", "url": "https://github.com/python/typing_extensions"}
 ]

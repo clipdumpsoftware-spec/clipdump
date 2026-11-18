@@ -111,15 +111,3 @@ typing_extensions 4.16.0
   Used for: Used inside pywebview
   Website:  https://github.com/python/typing_extensions
   Full text: licences/typing_extensions.txt
-
-Instrument Sans
-  Licence:  SIL Open Font License 1.1
-  Used for: Interface typeface
-  Website:  https://github.com/Instrument/instrument-sans
-  Full text: licences/InstrumentSans-OFL.txt
-
-IBM Plex Mono
-  Licence:  SIL Open Font License 1.1
-  Used for: Typeface for numbers and labels
-  Website:  https://github.com/IBM/plex
-  Full text: licences/IBMPlexMono-OFL.txt

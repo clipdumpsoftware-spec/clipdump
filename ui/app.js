@@ -3232,7 +3232,7 @@ async function renderPreviewCache() {
   let u;
   try { u = await api("preview_cache"); } catch (e) { return; }
   $("#preview-cache").innerHTML = u.count
-    ? `Using <b class="mono">${esc(fmtBytes(u.bytes))}</b> for ${esc(plural(u.count, "preview copy", "preview copies"))}. The limit is ${esc(fmtBytes(u.limit))}; above it, the copies used longest ago are removed.`
+    ? `Using <b class="num">${esc(fmtBytes(u.bytes))}</b> for ${esc(plural(u.count, "preview copy", "preview copies"))}. The limit is ${esc(fmtBytes(u.limit))}; above it, the copies used longest ago are removed.`
     : "No preview copies yet.";
   $("#btn-clear-previews").disabled = !u.count;
 }
@@ -3339,7 +3339,7 @@ async function showLicence(l) {
   }
   const box = $("#modal-body");
   box.classList.add("wide");
-  box.innerHTML = `<h3>${esc(l.name)} ${l.version ? `<span class="ver mono muted">${esc(l.version)}</span>` : ""}</h3>
+  box.innerHTML = `<h3>${esc(l.name)} ${l.version ? `<span class="ver num muted">${esc(l.version)}</span>` : ""}</h3>
     <div class="lic-meta"><span>${esc(l.licence)}</span><a data-link="${esc(l.url)}">${esc(l.url.replace(/^https?:\/\//, ""))}</a>
       ${l.source ? `<a data-link="${esc(l.source)}">Source code</a>` : ""}</div>
     <pre class="lic-text">${esc(l.text)}</pre>

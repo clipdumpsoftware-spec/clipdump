@@ -80,7 +80,7 @@
           </div>
           <p class="scan-step" id="scan-step"></p>
           <h2 id="scan-phase">Finding media…</h2>
-          <p class="scan-eta"><span id="scan-eta"></span><span class="mono" id="scan-elapsed"></span></p>
+          <p class="scan-eta"><span id="scan-eta"></span><span class="num" id="scan-elapsed"></span></p>
           <p class="muted mono small ellipsis" id="scan-current"></p>
           <button class="btn" id="btn-cancel-scan">Cancel</button>
         </div>
@@ -125,7 +125,7 @@
           </div>
           <p class="scan-step" id="off-step"></p>
           <h2 id="off-phase">Starting…</h2>
-          <p class="scan-eta"><span id="off-eta"></span><span class="mono" id="off-elapsed"></span></p>
+          <p class="scan-eta"><span id="off-eta"></span><span class="num" id="off-elapsed"></span></p>
           <div class="off-drives" id="off-drives"></div>
           <p class="muted mono small ellipsis" id="off-current"></p>
           <button class="btn" id="btn-off-cancel">Cancel</button>
@@ -227,7 +227,7 @@
            inspector: #pl-stage is pinned over #vw-stage while it's open. -->
       <div class="viewer hidden" id="viewer" role="dialog" aria-label="Larger preview">
         <div class="viewer-top">
-          <div class="viewer-title"><b id="vw-name"></b><span class="mono" id="vw-spec"></span></div>
+          <div class="viewer-title"><b id="vw-name"></b><span class="num" id="vw-spec"></span></div>
           <div class="viewer-marks" id="vw-marks">
             <button data-mark="A-Roll"><kbd>A</kbd>A-Roll</button>
             <button data-mark="B-Roll"><kbd>B</kbd>B-Roll</button>
@@ -251,7 +251,7 @@
             <div class="pl-wait hidden" id="pl-wait" role="status">
               <svg class="i pl-warn"><use href="#i-warn"/></svg>
               <b id="pl-wait-title"></b>
-              <div class="pl-progress"><div class="meter"><div class="meter-fg plain" id="pl-wait-bar"></div></div><span class="mono" id="pl-wait-pct">0%</span></div>
+              <div class="pl-progress"><div class="meter"><div class="meter-fg plain" id="pl-wait-bar"></div></div><span class="num" id="pl-wait-pct">0%</span></div>
               <p id="pl-wait-why"></p>
               <div class="pl-wait-actions">
                 <button class="btn sm" id="pl-cancel">Cancel</button>
@@ -266,7 +266,7 @@
           <span class="mono vw-tc" id="vw-tc">00:00:00:00</span>
           <input type="range" class="pl-scrub" id="vw-scrub" min="0" max="1000" step="1" value="0" aria-label="Playhead">
           <span class="mono vw-tc muted" id="vw-dur"></span>
-          <span class="mono vw-rate" id="vw-rate"></span>
+          <span class="num vw-rate" id="vw-rate"></span>
           <div class="vw-sound">
             <button class="pl-btn pl-mute" id="vw-mute" aria-pressed="false"><svg class="i"><use href="#i-sound"/></svg></button>
             <input type="range" id="vw-volume" min="0" max="100" step="1" value="100" aria-label="Volume">
@@ -417,7 +417,7 @@
           <div class="panel-h"><span>Shoots</span></div>
           <div class="field">
             <label for="gap">Start a new shoot after a gap of</label>
-            <div class="gap-row"><input type="range" id="gap" min="0.5" max="8" step="0.5"><span class="mono" id="gap-val"></span></div>
+            <div class="gap-row"><input type="range" id="gap" min="0.5" max="8" step="0.5"><span class="num" id="gap-val"></span></div>
           </div>
           <label class="tgl"><input type="checkbox" id="opt-geocode"><span class="sw"></span><span><b>Neighbourhood names (online)</b><small>Shoots are always named offline from GPS (e.g. "Camden Town"). Turn this on to look up finer names like "South Bank" via OpenStreetMap — only coordinates are sent.</small></span></label>
         </div>
