@@ -6,14 +6,14 @@ This first version only knows about people on camera:
     "Talking head"  one face and sustained speech
     (no tag)        anything else
 
-These are always *suggestions*. Clipdump can't truly know a clip is an interview, which is why
+These are always *suggestions*. clipdump can't truly know a clip is an interview, which is why
 the names are plain descriptions of what was seen, and why you can override every one.
 
 How a clip is analysed (everything runs on this Mac, nothing is uploaded):
 1. ffmpeg pulls a few frames spread through the clip, small (640 px) and keyframes only, so
    it stays quick even on 4K 10-bit LongGOP.
 2. YuNet, a tiny face *detector* (about 230 KB), finds where faces are in each frame. It only
-   finds faces; it has no idea who anyone is, and Clipdump keeps nothing but a count.
+   finds faces; it has no idea who anyone is, and clipdump keeps nothing but a count.
 3. Comparing the frames with each other (with the faces blanked out) shows how much the camera
    moved: a locked-off tripod shot barely changes between frames.
 4. The speech result from speech.py says whether there's sustained talking.
@@ -34,7 +34,7 @@ from . import scenes, speech
 from .paths import resource_path
 from .tools import ffmpeg_exe, run
 
-# Every content tag Clipdump can suggest or you can choose: people first, then scenes.
+# Every content tag clipdump can suggest or you can choose: people first, then scenes.
 PEOPLE_TAGS = ["Interview", "Talking head"]
 CONTENT_TAGS = PEOPLE_TAGS + scenes.tag_names()
 

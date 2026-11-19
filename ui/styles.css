@@ -1,4 +1,4 @@
-/* Clipdump: quiet, editor-grade UI. Daylight and Night themes.
+/* clipdump: quiet, editor-grade UI. Daylight and Night themes.
 
    How this file is organised
    1. Fonts (none bundled; the system fonts)
@@ -281,7 +281,7 @@ body {
 input, textarea { user-select: text; }
 button { font: inherit; color: inherit; }
 h1, h2, h3, h4 { font-weight: var(--w-bold); text-wrap: balance; }
-b, strong { font-weight: var(--w-bold); }   /* the browser default is 700; Clipdump stops at 600 */   /* titles break into even lines */
+b, strong { font-weight: var(--w-bold); }   /* the browser default is 700; clipdump stops at 600 */   /* titles break into even lines */
 /* Running text: avoid a lone last word, and keep lines to a readable length (about 70 characters) */
 p, .hint, .note, .tgl small, .seg button small, .lic .use { text-wrap: pretty; }
 .lead, .tgl small, .modal p, .settings-body .hint { max-width: 70ch; }

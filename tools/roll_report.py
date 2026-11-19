@@ -15,8 +15,8 @@ speech.analyse(), exactly as a scan would. It prints one row per file and writes
   roll_report.csv          the same table
   roll_report_summary.csv  min / median / max of each measurement, per label
 
-The "roll_now" and "confidence_now" columns are what Clipdump decides today, for comparison.
-Nothing here changes how Clipdump classifies clips.
+The "roll_now" and "confidence_now" columns are what clipdump decides today, for comparison.
+Nothing here changes how clipdump classifies clips.
 
 Safety: it only reads your clips. It never writes into the folder you point it at (it refuses
 an --out inside it), never moves or renames anything, and switches off networking for itself.

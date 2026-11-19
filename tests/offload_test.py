@@ -5,7 +5,7 @@ Run it with:   .venv/bin/python tests/offload_test.py
 Nothing real is touched. The "card" and the "drives" are disk images made with hdiutil in a
 temporary folder and mounted under /Volumes (hidden from Finder), so pulling a card or unplugging
 a drive mid-copy can be done for real with "hdiutil detach -force". The files on the card are
-random bytes with camera-like names: no real footage. Clipdump's home folder is a throwaway one.
+random bytes with camera-like names: no real footage. clipdump's home folder is a throwaway one.
 Everything is detached and deleted at the end. It needs about 4 GB of free space for a while.
 
 It checks: two drives; primary only; backup later + sync without the card; an existing folder
@@ -94,7 +94,7 @@ def make_card(card: Path) -> None:
         p.write_bytes(rng.randbytes(size))
         os.utime(p, (when, when))
 
-    base = 1_763_000_000  # mid-November 2025: capture times Clipdump would read
+    base = 1_763_000_000  # mid-November 2025: capture times clipdump would read
     put("DCIM/100_PANA/P1000001.MOV", 3_000_000, base)
     put("DCIM/100_PANA/P1000002.MOV", 5_242_881, base + 60)   # not a whole number of pieces
     put("DCIM/100_PANA/P1000003.MOV", 2_000_000, base + 120)
@@ -132,7 +132,7 @@ def card_diff(card: Path, before: dict) -> str:
 def snapshot(card: Path) -> dict:
     """Every file on the card (junk included): size, modified time and checksum. Skips the
     folders macOS itself writes to when a drive is plugged in (.Trashes/._501 appears on
-    re-mount, for example), since those change without Clipdump doing anything."""
+    re-mount, for example), since those change without clipdump doing anything."""
     out = {}
     for folder, _dirs, names in os.walk(card):
         if Path(folder).relative_to(card).parts[:1] in ((".Trashes",), (".fseventsd",), (".Spotlight-V100",)):
@@ -288,7 +288,7 @@ def main() -> None:
     locked = TMP / "locked"
     locked.mkdir()
     locked.chmod(0o555)
-    check("read-only destination explained", "can't write" in probs(str(card), str(locked)))
+    check("read-only destination explained", "can't write" in probs(str(card), str(locked)).lower())
     secret = TMP / "secret"
     secret.mkdir()
     secret.chmod(0o000)

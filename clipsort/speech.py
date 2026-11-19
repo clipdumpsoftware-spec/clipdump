@@ -35,7 +35,7 @@ AMBIENT_MAX_VARIATION_DB = 5.0       # loudness that stays within ~5 dB sounds l
 FOREGROUND_MIN_PAUSE = 0.12          # someone talking: pauses in at least 12% of frames,
 FOREGROUND_MIN_VARIATION_DB = 7.0    # loudness that swings by at least 7 dB,
 FOREGROUND_MIN_GAP_DB = 10.0         # and speech at least 10 dB above the pauses -> A-Roll, confident
-FOREGROUND_MAX_CONFIDENCE = 0.9      # speech alone never makes Clipdump fully sure
+FOREGROUND_MAX_CONFIDENCE = 0.9      # speech alone never makes clipdump fully sure
 CHECK_MAX_CONFIDENCE = 0.5           # a clip that needs a check is shown as a coin toss at best
 
 SILENCE_DB = -100.0       # a frame of pure digital silence counts as -100 dBFS (log of 0 is undefined)

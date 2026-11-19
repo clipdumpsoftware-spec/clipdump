@@ -1,5 +1,12 @@
-/* Clipdump front-end. Plain JavaScript, no framework: talks to the Python engine via POST /api/<method>. */
+/* clipdump front-end. Plain JavaScript, no framework: talks to the Python engine via POST /api/<method>. */
 "use strict";
+
+// The product name, typed once for the page and always lowercase. Everything that shows the name uses
+// this (the window title and any [data-app-name] element too, filled in just below). Python has its own
+// APP_NAME in clipsort/__init__.py; keep the two the same.
+const APP_NAME = "clipdump";
+document.title = APP_NAME;
+document.querySelectorAll("[data-app-name]").forEach((el) => { el.textContent = APP_NAME; });
 
 const TOKEN = new URLSearchParams(location.search).get("t") || "";
 const $ = (s, el = document) => el.querySelector(s);
@@ -10,7 +17,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const icon = (id, size = "") => `<svg class="i ${size}"><use href="#i-${id}"/></svg>`;
 
 // What to say when the engine can't be reached at all (it crashed, or the app is closing)
-const ENGINE_GONE = "Clipdump's engine isn't responding. Quit Clipdump and open it again. Your footage hasn't been touched.";
+const ENGINE_GONE = `The engine isn't responding. Quit ${APP_NAME} and open it again. Your footage hasn't been touched.`;
 
 async function api(name, args = {}) {
   let r, j;
@@ -24,9 +31,9 @@ async function api(name, args = {}) {
   } catch (e) {
     throw new Error(ENGINE_GONE);  // no answer, or not one the page can read
   }
-  if (r.status === 403) throw new Error("This window has lost its connection to Clipdump. Quit Clipdump and open it again.");
+  if (r.status === 403) throw new Error(`This window has lost its connection to ${APP_NAME}. Quit ${APP_NAME} and open it again.`);
   // The engine's errors are already in plain English (clipsort/errors.py)
-  if (!j.ok) throw new Error(j.error || "Something went wrong inside Clipdump. Try again.");
+  if (!j.ok) throw new Error(j.error || `Something went wrong inside ${APP_NAME}. Try again.`);
   return j.data;
 }
 
@@ -330,7 +337,7 @@ function pollScan() {
 }
 
 // keepTicks: a regroup or an undone Move reloads the same clips, so the ticks (the scope for
-// Organise) stay, minus any clip that's gone. A new scan (or opening Clipdump) starts afresh.
+// Organise) stay, minus any clip that's gone. A new scan (or opening clipdump) starts afresh.
 async function loadResults(data, keepTicks = false) {
   const r = data || (await api("results"));
   playerUnload();
@@ -371,7 +378,7 @@ async function refreshCardList() {
   const key = JSON.stringify(cards);
   if (key === OFF.cardsKey) return;  // nothing changed: don't rebuild under the pointer
   OFF.cardsKey = key;
-  const meta = (c) => c.files == null ? "Clipdump can't read this card yet"
+  const meta = (c) => c.files == null ? `Can't read this card in ${APP_NAME} yet`
     : [plural(c.files, "file"), fmtBytes(c.bytes), c.clips ? plural(c.clips, "clip") : ""].filter(Boolean).join(" · ");
   $("#cards").innerHTML = cards.map((c) => `<div class="sd-card">${icon("card")}<span class="sd-text"><span class="sd-name">${esc(c.name)}</span><span class="sd-meta">${esc(meta(c))}</span></span>
         <button class="btn primary" data-offload="${esc(c.path)}" data-name="${esc(c.name)}">Offload this card</button></div>`).join("");
@@ -420,13 +427,13 @@ async function checkOffload() {
       name: $("#off-name").value.trim() || null, backup_later: later });
   } catch (e) { return toast(e.message, true); }
   if (seq !== OFF.seq) return;  // a newer check is on its way
-  // The backup drive isn't plugged in: back it up later instead, and say so. If Clipdump turned
+  // The backup drive isn't plugged in: back it up later instead, and say so. If clipdump turned
   // "Back up later" on itself and the drive is now there, it turns it off again.
   if (!later && r.backup_missing) { $("#off-later").checked = true; OFF.laterAuto = true; return checkOffload(); }
   if (later && OFF.laterAuto && backup && !r.backup_missing) { $("#off-later").checked = false; OFF.laterAuto = false; return checkOffload(); }
   const f = r.fields || {};
   const folderName = (p) => p ? p.split("/").pop() : "";
-  $("#off-lead").textContent = f.source ? "" : `${plural(r.files, "file")} · ${fmtBytes(r.bytes)}. Clipdump copies everything, checks every copy, and never changes the card.`
+  $("#off-lead").textContent = f.source ? "" : `${plural(r.files, "file")} · ${fmtBytes(r.bytes)}. Everything is copied and every copy checked; the card is never changed.`
     + (r.skipped?.length ? ` ${plural(r.skipped.length, "shortcut")} on the card will be skipped.` : "");
   $("#off-source-msg").textContent = f.source || "";
   $("#off-source-msg").classList.toggle("hidden", !f.source);
@@ -1230,7 +1237,7 @@ async function updateClips(ids, changes) {
   refreshCards(ids);
 }
 
-// "Other…" in a profile picker: type the name of a profile Clipdump doesn't list (a new camera's
+// "Other…" in a profile picker: type the name of a profile clipdump doesn't list (a new camera's
 // log, say). It's saved like any other choice and offered under "Yours" from then on.
 function askCustomProfile(ids) {
   const n = ids.length;
@@ -1676,7 +1683,7 @@ new ResizeObserver(() => { applyInspectorWidth(); updateInsNarrow(); }).observe(
 /* keeping your place in the grid */
 // WebKit (the engine in the Mac app) has no CSS scroll anchoring, so when the grid's layout changes
 // (the inspector collapsing or opening, the thumbnail slider, a window resize, a filter, a regroup)
-// the cards reflow and the one you were looking at would slide away. Clipdump keeps it still itself:
+// the cards reflow and the one you were looking at would slide away. clipdump keeps it still itself:
 //   ANCHOR.last is the card to hold still and how far it was from the top of the scroll area.
 //   It's the active clip's card while that's on screen, otherwise the first card you can see.
 //   It's taken again whenever you scroll, and kept while the layout changes.
@@ -1688,7 +1695,7 @@ new ResizeObserver(() => { applyInspectorWidth(); updateInsNarrow(); }).observe(
 //   If the card can't go back to the same place (near the top or bottom of the list), the active
 //   clip is at least kept fully in view (scrollIntoView, block "nearest").
 const gridScroll = $("#grid-scroll");
-// ours: the scroll position Clipdump itself just set. activeOffset: where the active clip's card
+// ours: the scroll position clipdump itself just set. activeOffset: where the active clip's card
 // last was, so it can go back there if a filter hides it and then shows it again.
 const ANCHOR = { last: null, ours: null, activeOffset: null };
 
@@ -1860,7 +1867,7 @@ document.addEventListener("keydown", (e) => {
 // The same <video> element (inside #pl-stage) simply moves between the two places.
 //
 // It plays the original file when this Mac can decode it. Otherwise it plays a 720p preview copy
-// (a "proxy") that the engine makes with ffmpeg, kept in Clipdump's own folder in Application
+// (a "proxy") that the engine makes with ffmpeg, kept in clipdump's own folder in Application
 // Support, never next to the footage. Clips are fetched by id only: GET /media/<id>?t=<token>.
 const PL = {
   id: null,           // clip loaded in the player (null = nothing selected)
@@ -1995,7 +2002,7 @@ async function playerStart(autoplay = true, at = 0) {
   PL.needsProxy = info.needs_proxy;
   if (info.proxy.state === "ready") return playSource("proxy", at, autoplay);  // made earlier, plays even with the drive unplugged
   if (info.problem) return showProblem(info.problem);
-  if (info.needs_proxy) return useProxy("This format can't play directly, so Clipdump is making a small preview copy. It's kept for next time.", at);
+  if (info.needs_proxy) return useProxy(`This format can't play directly, so ${APP_NAME} is making a small preview copy. It's kept for next time.`, at);
   playSource("original", at, autoplay);
 }
 
@@ -2035,7 +2042,7 @@ function playSource(source, startAt = 0, autoplay = true) {
   clearTimeout(PL.watchdog);
   PL.watchdog = setTimeout(() => {
     if (ticket === PL.ticket && frames === 0 && !video.paused) {
-      useProxy("This clip didn't play directly on this Mac, so Clipdump is making a small preview copy. It's kept for next time.");
+      useProxy(`This clip didn't play directly on this Mac, so ${APP_NAME} is making a small preview copy. It's kept for next time.`);
     }
   }, NO_FRAME_TIMEOUT_MS);
   watchSmoothness(ticket);
@@ -2054,7 +2061,7 @@ function watchSmoothness(ticket) {
     if (ticket !== PL.ticket || touched || start === null) return;  // user seeked/paused/shuttled: no fair test
     const ratio = (video.currentTime - start.t) / ((performance.now() - start.wall) / 1000);
     if (ratio < MIN_REALTIME) {
-      useProxy("This clip is too heavy to play smoothly on this Mac, so Clipdump is making a 720p preview copy. It's kept for next time.");
+      useProxy(`This clip is too heavy to play smoothly on this Mac, so ${APP_NAME} is making a 720p preview copy. It's kept for next time.`);
     }
   }, SMOOTH_CHECK_MS);
 }
@@ -2075,9 +2082,9 @@ video.addEventListener("error", () => {
   if (!PL.id || !video.getAttribute("src")) return;
   const original = PL.source === "original" && S.byId.get(PL.id)?.media_type === "video";
   explainFailure(() => {
-    if (original) useProxy("This clip can't play directly on this Mac, so Clipdump is making a small preview copy. It's kept for next time.");
+    if (original) useProxy(`This clip can't play directly on this Mac, so ${APP_NAME} is making a small preview copy. It's kept for next time.`);
     else showError("Can't play this clip", S.byId.get(PL.id)?.media_type === "audio"
-      ? "This audio format can't play inside Clipdump. Open it in its default app instead." : "The preview copy wouldn't play either.");
+      ? `This audio format can't play inside ${APP_NAME}. Open it in its default app instead.` : "The preview copy wouldn't play either.");
   });
 });
 // Stuck waiting for data while playing (e.g. the T7 was unplugged mid-clip): check the file.
@@ -2110,7 +2117,7 @@ async function useProxy(why, at = video.currentTime || 0) {
   PL.making = null;
   if (st.state === "ready") playSource("proxy", at);
   else if (st.reason) showProblem(st);
-  else showError("Can't preview this clip", st.message || "Clipdump couldn't make a preview copy of this clip.", st.detail);
+  else showError("Can't preview this clip", st.message || "Couldn't make a preview copy of this clip.", st.detail);
 }
 
 /* What the stage shows instead of the picture: "Preparing preview…" with progress, or a problem. */
@@ -2660,9 +2667,9 @@ function renderNameWarnings() {
   const unknown = used.filter((k) => !(k in S.nameTokens));
   const warns = [];
   if (!used.includes("original"))
-    warns.push("The camera's original file name (for example P1000101) won't be in the new names. Clipdump keeps it in the catalogue CSV and the undo log instead.");
+    warns.push("The camera's original file name (for example P1000101) won't be in the new names. It's kept in the catalogue CSV and the undo log instead.");
   if (!used.includes("original") && !used.includes("seq"))
-    warns.push("Without {original} or {seq}, files can end up with the same name. Clipdump then adds -1, -2 … so nothing is overwritten.");
+    warns.push("Without {original} or {seq}, files can end up with the same name. -1, -2 … are then added, so nothing is overwritten.");
   if (unknown.length) warns.push(`${unknown.map((k) => `{${k}}`).join(", ")} isn't a token, so it stays in the name as typed.`);
   const w = $("#name-warn");
   w.innerHTML = warns.map((x) => `<span>${icon("warn", "sm")} ${esc(x)}</span>`).join("");
@@ -3026,7 +3033,7 @@ async function exportPreset(p) {
   let r;
   if (bridge?.choose_save_file) {
     let path;
-    try { path = await bridge.choose_save_file(`${p.name}.clipdump-preset.json`); } catch (e) { path = null; }
+    try { path = await bridge.choose_save_file(`${p.name}.${APP_NAME}-preset.json`); } catch (e) { path = null; }
     if (!path) return;
     try { r = await api("export_preset", { id: p.id, path }); } catch (e) { return toast(e.message, true); }
     return r.ok ? toast(`Exported “${p.name}”`) : toast(r.message, true);
@@ -3058,7 +3065,7 @@ async function importPreset() {
       input.click();
     });
     if (!file) return;
-    if (file.size > 64000) return toast("That file is too big to be a Clipdump preset.", true);
+    if (file.size > 64000) return toast(`That file is too big to be a ${APP_NAME} preset.`, true);
     args = { text: await file.text() };
   }
   let r;
@@ -3136,7 +3143,7 @@ function pollRun() {
       if (++failures < MAX_POLL_FAILURES) return setTimeout(tick, 800);
       // The engine has gone: don't leave the window stuck behind the overlay
       closeRun();
-      return toast("Clipdump's engine stopped responding during the run. Quit Clipdump and open it again. Anything already "
+      return toast(`The engine stopped responding during the run. Quit ${APP_NAME} and open it again. Anything already `
         + "copied or moved is in the destination, and the run can be undone from Settings › History.", true);
     }
     const pct = p.bytes_total ? (p.bytes_done / p.bytes_total) * 100 : p.total ? (p.done / p.total) * 100 : 0;
@@ -3221,13 +3228,13 @@ async function renderSettings() {
   $("#opt-autotag").disabled = !S.autotagAvailable;
   refreshSceneModel();
   $("#autotag-status").textContent = S.autotagAvailable ? ""
-    : "Auto-tagging isn't available in this copy of Clipdump: the face detector is missing.";
+    : `Auto-tagging isn't available in this copy of ${APP_NAME}: the face detector is missing.`;
   renderLicences();
   renderPreviewCache();
   const ex = S.exif || {};
   $("#exif-status").innerHTML = ex.available
     ? `<span class="is-ok">${icon("check", "sm")} ExifTool ${esc(ex.version || "")} ${ex.bundled ? "built in" : "(system copy)"}</span> — reads camera models, maker notes (where log profiles hide), GPS, photo orientation and offline place names. Nothing to install.`
-    : `<span class="is-warn">ExifTool couldn't start.</span> It needs the Perl that ships with macOS (/usr/bin/perl). Clipdump still works, with less detail.`;
+    : `<span class="is-warn">ExifTool couldn't start.</span> It needs the Perl that ships with macOS (/usr/bin/perl). You can still use ${APP_NAME}, with less detail.`;
   try {
     const h = await api("history", {});
     $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${plural(r.count, "file")}${r.scope ? ` · ${plural(r.scope.organised, "selected clip")}` : ""}${r.shoots?.length === 1 ? ` · ${esc(r.shoots[0])}` : r.shoots?.length > 1 ? ` · <span title="${esc(r.shoots.join("\n"))}">${plural(r.shoots.length, "shoot")}</span>` : ""}${r.preset ? ` · ${esc(r.preset)}${r.preset_modified ? " (modified)" : ""}` : ""}</span>
@@ -3335,7 +3342,7 @@ $("#history").addEventListener("click", async (e) => {
 let LICENCES = [];
 async function renderLicences() {
   if (!LICENCES.length) {
-    try { LICENCES = await api("licences"); } catch (e) { $("#licences").innerHTML = `<p class="hint">Licence files are missing from this copy of Clipdump.</p>`; return; }
+    try { LICENCES = await api("licences"); } catch (e) { $("#licences").innerHTML = `<p class="hint">Licence files are missing from this copy of ${APP_NAME}.</p>`; return; }
   }
   $("#licences").innerHTML = LICENCES.map((l, i) => `<button class="lic" data-lic="${i}">
       <span><b>${esc(l.name)}</b> <span class="ver">${esc(l.version)}</span></span>
@@ -3362,7 +3369,7 @@ async function showLicence(l) {
   };
 }
 $("#licences").addEventListener("click", (e) => { const b = e.target.closest("[data-lic]"); if (b) showLicence(LICENCES[+b.dataset.lic]); });
-$("#btn-licence-files").addEventListener("click", () => api("reveal_licences").then((ok) => { if (!ok) toast("The licence files are missing from this copy of Clipdump.", true); })
+$("#btn-licence-files").addEventListener("click", () => api("reveal_licences").then((ok) => { if (!ok) toast(`The licence files are missing from this copy of ${APP_NAME}.`, true); })
   .catch((e) => toast(e.message, true)));
 
 /* ------------------------------------------------------------------ boot */
@@ -3383,7 +3390,7 @@ $("#btn-licence-files").addEventListener("click", () => api("reveal_licences").t
     if (st.profiles) PROFILE_GROUPS = st.profiles;
     renderProfileMenu();
     applyTheme(S.settings.theme || document.documentElement.dataset.theme);
-    $("#rail-foot").innerHTML = `Clipdump v${esc(st.version)}${st.exiftool?.available ? ` · ExifTool ${esc(st.exiftool.version)}` : ""}`;
+    $("#rail-foot").innerHTML = `${APP_NAME} v${esc(st.version)}${st.exiftool?.available ? ` · ExifTool ${esc(st.exiftool.version)}` : ""}`;
     renderRecents();
     if (st.has_results) { await loadResults(); show("review"); }
     else refreshCardList();

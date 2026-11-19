@@ -1,7 +1,7 @@
 SentencePiece 0.2.3 (Python package)
 Google, https://github.com/google/sentencepiece
 Licensed under the Apache License, Version 2.0 (full text below).
-Clipdump uses it to split scene-tag descriptions into the word pieces the SigLIP model reads.
+It's used to split scene-tag descriptions into the word pieces the SigLIP model reads.
 
 ========================================================================
 

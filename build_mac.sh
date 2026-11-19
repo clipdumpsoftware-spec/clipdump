@@ -1,9 +1,10 @@
 #!/bin/bash
-# Builds a standalone Clipdump.app (and a .dmg) for Apple silicon Macs running macOS 12 or later.
+# Builds a standalone clipdump.app (and a .dmg) for Apple silicon Macs running macOS 12 or later.
 # To sell it, run sign_and_notarise.sh afterwards so Gatekeeper lets buyers open it.
 # Run on your Mac:   bash build_mac.sh
 set -e
 cd "$(dirname "$0")"
+NAME=$(sed -n 's/^APP_NAME = "\(.*\)"$/\1/p' clipsort/__init__.py)  # the app's name, typed once, in clipsort/__init__.py
 [ -x .venv/bin/python ] || bash Setup.command
 PY=.venv/bin/python
 
@@ -15,7 +16,7 @@ if command -v uv >/dev/null 2>&1; then uv pip install --python $PY pyinstaller; 
 #    asks for (16, 32, 128, 256 and 512, each also at @2x) with macOS's built-in sips + iconutil.
 $PY scripts/make_icons.py
 [ -f assets/icon.png ] || { echo "ERROR: assets/icon.png is missing (scripts/make_icons.py should have made it)"; exit 1; }
-ICONSET=build/Clipdump.iconset
+ICONSET=build/$NAME.iconset
 rm -rf "$ICONSET"; mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do
   sips -z $s $s assets/icon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
@@ -27,21 +28,21 @@ for s in 16 32 128 256 512; do
     [ -s "$ICONSET/$f" ] || { echo "ERROR: icon size $f wasn't made"; exit 1; }
   done
 done
-iconutil -c icns "$ICONSET" -o build/Clipdump.icns
-[ -s build/Clipdump.icns ] || { echo "ERROR: build/Clipdump.icns wasn't made"; exit 1; }
+iconutil -c icns "$ICONSET" -o build/$NAME.icns
+[ -s build/$NAME.icns ] || { echo "ERROR: build/$NAME.icns wasn't made"; exit 1; }
 
 # 2. Bundle Python + libraries + ffmpeg + MediaInfo + ExifTool + the UI into one .app.
-#    The recipe (files to include, Info.plist, minimum macOS) is in Clipdump.spec.
-$PY -m PyInstaller --noconfirm --clean Clipdump.spec
+#    The recipe (files to include, Info.plist, minimum macOS) is in clipdump.spec.
+$PY -m PyInstaller --noconfirm --clean $NAME.spec
 
 # 3. A .dmg for sharing: the app plus a shortcut to Applications, so people can drag it across.
 #    (This one is unsigned. sign_and_notarise.sh makes the signed .dmg you sell.)
-rm -rf build/dmg dist/Clipdump.dmg
+rm -rf build/dmg dist/$NAME.dmg
 mkdir -p build/dmg
-cp -R dist/Clipdump.app build/dmg/
+cp -R dist/$NAME.app build/dmg/
 ln -s /Applications build/dmg/Applications
-hdiutil create -volname Clipdump -srcfolder build/dmg -ov -format UDZO dist/Clipdump.dmg >/dev/null
+hdiutil create -volname $NAME -srcfolder build/dmg -ov -format UDZO dist/$NAME.dmg >/dev/null
 
 echo ""
-echo "Built: dist/Clipdump.app  (drag it into /Applications)"
-[ -f dist/Clipdump.dmg ] && echo "       dist/Clipdump.dmg  (for sharing)"
+echo "Built: dist/$NAME.app  (drag it into /Applications)"
+[ -f dist/$NAME.dmg ] && echo "       dist/$NAME.dmg  (for sharing)"

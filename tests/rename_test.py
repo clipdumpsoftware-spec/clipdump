@@ -1,4 +1,4 @@
-"""Checks the rename from ClipSort to Clipdump keeps everything people already have.
+"""Checks the rename from ClipSort to clipdump keeps everything people already have.
 
 Run it with:   .venv/bin/python tests/rename_test.py
 
@@ -6,10 +6,10 @@ It never touches your real settings or footage: it uses a throwaway home folder 
 synthetic clips made with the bundled ffmpeg, all in a temporary folder deleted at the end.
 
 What it checks:
-  - App Support: the old ClipSort folder is copied to Clipdump once (settings, presets, caches,
+  - App Support: the old ClipSort folder is copied to clipdump once (settings, presets, caches,
     thumbnails and the scene model; not the preview copies) and is never changed itself.
     Old folder only, new folder only, both, a copy that fails part-way, and running it twice.
-  - The app really starts from the copied settings (Api reads them from the Clipdump folder).
+  - The app really starts from the copied settings (Api reads them from the clipdump folder).
   - Undo logs: new runs write to <destination>/.clipdump/. A run recorded in the old .clipsort/
     folder is still listed in History, still counts as "already copied" for the next run, and
     can still be undone, where it is. Nothing ever creates, renames or moves a .clipsort folder.
@@ -93,14 +93,14 @@ def test_app_starts_from_old_settings():
     print("App Support: first launch after the rename")
     before = tree(OLD)
     api = Api()
-    new = SUPPORT / "Clipdump"
-    check("the app's folder is now Application Support/Clipdump", paths.app_support_dir() == new, paths.app_support_dir())
+    new = SUPPORT / "clipdump"
+    check("the app's folder is now Application Support/clipdump", paths.app_support_dir() == new, paths.app_support_dir())
     check("settings came across from the old folder", api.settings.get("client") == "Old settings came across", api.settings.get("client"))
     check("presets, cache, thumbnails and the scene model were copied",
           all((new / f).is_file() for f in ("presets.json", "analysis_cache.json", "thumbs/abc.jpg", "scene_model/model.onnx")))
     check("preview copies were not copied (they're remade when needed)", not (new / "proxies" / "abc.mp4").exists())
     check("the old ClipSort folder is exactly as it was", tree(OLD) == before)
-    check("no temporary copy left behind", not any(p.name.startswith(".Clipdump-copying") for p in SUPPORT.iterdir()))
+    check("no temporary copy left behind", not any(p.name.startswith(".clipdump-copying") for p in SUPPORT.iterdir()))
     return api
 
 
@@ -115,33 +115,48 @@ def test_migration_cases():
             (b / "ClipSort" / "settings.json").write_text('{"from": "old"}')
             (b / "ClipSort" / "thumbs" / "t.jpg").write_bytes(b"t")
         if new:
-            (b / "Clipdump").mkdir(parents=True)
-            (b / "Clipdump" / "settings.json").write_text('{"from": "new"}')
+            (b / "clipdump").mkdir(parents=True)
+            (b / "clipdump" / "settings.json").write_text('{"from": "new"}')
         b.mkdir(parents=True, exist_ok=True)
         return b
 
     b = fresh("old-only")
     old_before = tree(b / "ClipSort")
     check("old folder only: copied", paths.migrate_app_support(b) is None
-          and json.loads((b / "Clipdump" / "settings.json").read_text())["from"] == "old")
-    (b / "Clipdump" / "settings.json").write_text('{"from": "changed in Clipdump"}')
+          and json.loads((b / "clipdump" / "settings.json").read_text())["from"] == "old")
+    (b / "clipdump" / "settings.json").write_text('{"from": "changed in clipdump"}')
     paths.migrate_app_support(b)
-    check("running it again changes nothing (Clipdump's own changes are kept)",
-          json.loads((b / "Clipdump" / "settings.json").read_text())["from"] == "changed in Clipdump")
+    check("running it again changes nothing (clipdump's own changes are kept)",
+          json.loads((b / "clipdump" / "settings.json").read_text())["from"] == "changed in clipdump")
     check("old folder only: the old folder is untouched", tree(b / "ClipSort") == old_before)
 
     b = fresh("new-only", old=False, new=True)
-    new_before = tree(b / "Clipdump")
-    check("new folder only: nothing happens", paths.migrate_app_support(b) is None and tree(b / "Clipdump") == new_before
+    new_before = tree(b / "clipdump")
+    check("new folder only: nothing happens", paths.migrate_app_support(b) is None and tree(b / "clipdump") == new_before
           and not (b / "ClipSort").exists())
 
     b = fresh("both", new=True)
-    old_before, new_before = tree(b / "ClipSort"), tree(b / "Clipdump")
+    old_before, new_before = tree(b / "ClipSort"), tree(b / "clipdump")
     check("both folders: neither is touched", paths.migrate_app_support(b) is None
-          and tree(b / "ClipSort") == old_before and tree(b / "Clipdump") == new_before)
+          and tree(b / "ClipSort") == old_before and tree(b / "clipdump") == new_before)
+
+    b = fresh("interim")  # spelt "Clipdump" for one day (19 Nov 2026), before the name went lowercase
+    (b / "Clipdump").mkdir()
+    (b / "Clipdump" / "settings.json").write_text('{"from": "interim"}')
+    old_before = tree(b / "ClipSort")
+    case_insensitive = (b / "CLIPDUMP").exists()
+    paths.migrate_app_support(b)
+    if case_insensitive:  # a Mac's usual disk: one folder, so it's renamed to the new spelling in place
+        check("the interim \"Clipdump\" folder is renamed to \"clipdump\" in place, contents kept",
+              sorted(p.name for p in b.iterdir()) == ["ClipSort", "clipdump"]
+              and json.loads((b / "clipdump" / "settings.json").read_text())["from"] == "interim", sorted(p.name for p in b.iterdir()))
+    else:  # case-sensitive disk: two different folders; the old ClipSort folder is copied as usual
+        check("case-sensitive disk: clipdump is copied from ClipSort, the interim folder is left alone",
+              json.loads((b / "clipdump" / "settings.json").read_text())["from"] == "old" and (b / "Clipdump").is_dir())
+    check("the interim case leaves the old ClipSort folder untouched", tree(b / "ClipSort") == old_before)
 
     b = fresh("neither", old=False)
-    check("neither (a fresh install): nothing is made here", paths.migrate_app_support(b) is None and not (b / "Clipdump").exists())
+    check("neither (a fresh install): nothing is made here", paths.migrate_app_support(b) is None and not (b / "clipdump").exists())
 
     b = fresh("fails")
     locked = b / "ClipSort" / "thumbs" / "locked.jpg"
@@ -149,11 +164,11 @@ def test_migration_cases():
     locked.chmod(0)  # can't be read, so the copy fails part-way
     used = paths.migrate_app_support(b)
     check("a copy that fails: the old folder is used for now", used == b / "ClipSort", used)
-    check("a copy that fails: no half-made Clipdump folder and no temporary copy left",
-          not (b / "Clipdump").exists() and [p.name for p in b.iterdir()] == ["ClipSort"], [p.name for p in b.iterdir()])
+    check("a copy that fails: no half-made clipdump folder and no temporary copy left",
+          not (b / "clipdump").exists() and [p.name for p in b.iterdir()] == ["ClipSort"], [p.name for p in b.iterdir()])
     locked.chmod(0o644)
     check("next launch: the copy is tried again and works", paths.migrate_app_support(b) is None
-          and (b / "Clipdump" / "thumbs" / "locked.jpg").is_file())
+          and (b / "clipdump" / "thumbs" / "locked.jpg").is_file())
 
 
 def test_undo_logs(api: Api):

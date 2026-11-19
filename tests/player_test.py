@@ -2,7 +2,7 @@
 
 Run it with:   .venv/bin/python tests/player_test.py
 
-It never touches your real footage or Clipdump's real settings and caches: everything happens in
+It never touches your real footage or clipdump's real settings and caches: everything happens in
 a temporary folder (clips, home folder, preview copies), which is deleted at the end.
 
 What it checks:
@@ -11,7 +11,7 @@ What it checks:
   - a clip that has moved, is unreadable, or sits on an unplugged drive gets a plain-English reason,
     and the server keeps working afterwards
   - which formats go straight to a preview copy (proxy), and that making one works and can be cancelled
-  - preview copies only ever go in Application Support/Clipdump/proxies, stay under the size limit,
+  - preview copies only ever go in Application Support/clipdump/proxies, stay under the size limit,
     and Clear previews deletes them without touching the footage
   - the player's volume and mute are saved in settings
 """
@@ -29,7 +29,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-# Give Clipdump a temporary home BEFORE importing it, so its Application Support folder
+# Give clipdump a temporary home BEFORE importing it, so its Application Support folder
 # (settings, caches, thumbnails, preview copies) is a throwaway one.
 TMP = Path(tempfile.mkdtemp(prefix="clipsort-player-test-"))
 os.environ["HOME"] = str(TMP / "home")
@@ -150,7 +150,7 @@ def main() -> None:
     proxy = preview.proxy_file(mxf["id"])
     check(st["state"] == "ready" and proxy.is_file(), "the preview copy is made")
     check(proxy.parent == app_support_dir() / "proxies" and str(proxy).startswith(str(TMP / "home")),
-          "it's in Application Support/Clipdump/proxies, not next to the footage")
+          "it's in Application Support/clipdump/proxies, not next to the footage")
     check(not list(clips_dir.glob("*.mp4")) and not list(clips_dir.glob("*.partial*")), "nothing new in the footage folder")
     code, hdr, body = get(media(mxf["id"], "&proxy=1"), {"Range": "bytes=0-1"})
     check(code == 206 and hdr.get("Content-Type") == "video/mp4", "the preview copy streams with Range")
@@ -201,10 +201,10 @@ def main() -> None:
             check(get(media(h264["id"]))[0] == 404, "no permission: /media answers 404 (no crash)")
     finally:
         os.chmod(h264["path"], 0o644)
-    p = preview.file_problem("/Volumes/ClipdumpTestNoSuchDrive/DCIM/P1000001.MOV")
-    check(p and p["reason"] == "offline" and "ClipdumpTestNoSuchDrive" in p["message"], "file on an unplugged drive: reason 'offline', names the drive")
+    p = preview.file_problem("/Volumes/clipdumpTestNoSuchDrive/DCIM/P1000001.MOV")
+    check(p and p["reason"] == "offline" and "clipdumpTestNoSuchDrive" in p["message"], "file on an unplugged drive: reason 'offline', names the drive")
     real_path = h264["path"]
-    h264["path"] = "/Volumes/ClipdumpTestNoSuchDrive/DCIM/P1000001.MOV"
+    h264["path"] = "/Volumes/clipdumpTestNoSuchDrive/DCIM/P1000001.MOV"
     check(api.make_proxy(h264["id"])["state"] == "error", "make_proxy on an unplugged drive: an error, not a crash")
     check(get(media(h264["id"]))[0] == 404, "/media for an unplugged drive: 404")
     h264["path"] = real_path

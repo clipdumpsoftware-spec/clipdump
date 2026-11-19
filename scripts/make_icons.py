@@ -1,4 +1,4 @@
-"""Put the Clipdump brand files where the app and the build expect them.
+"""Put the clipdump brand files where the app and the build expect them.
 
     .venv/bin/python scripts/make_icons.py
 

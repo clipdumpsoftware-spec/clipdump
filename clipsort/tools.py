@@ -1,7 +1,7 @@
-"""Locating the external command-line helpers Clipdump uses.
+"""Locating the external command-line helpers clipdump uses.
 
 - ffmpeg  : ships inside the `imageio-ffmpeg` pip package, so users don't install anything.
-- exiftool: built in. Clipdump ships ExifTool (vendor/exiftool) and runs it with the Perl
+- exiftool: built in. clipdump ships ExifTool (vendor/exiftool) and runs it with the Perl
             interpreter that comes with macOS. A Homebrew copy is used only as a fallback.
 - sips    : built into macOS; used for HEIC/RAW photo thumbnails.
 """
@@ -28,7 +28,7 @@ def ffmpeg_exe() -> str | None:
 
 @lru_cache(maxsize=None)
 def exiftool_cmd() -> list[str] | None:
-    """The command prefix for running ExifTool, preferring the copy bundled with Clipdump."""
+    """The command prefix for running ExifTool, preferring the copy bundled with clipdump."""
     bundled = resource_path("vendor", "exiftool", "exiftool")
     perl = shutil.which("perl") or ("/usr/bin/perl" if os.path.exists("/usr/bin/perl") else None)
     if bundled.is_file() and perl:

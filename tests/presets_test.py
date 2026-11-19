@@ -7,7 +7,7 @@ It covers:
   - applying any preset leaves the action on Copy, even if Move was chosen (or a file says "move")
   - save as new, update, rename, duplicate and delete (with Undo), and name conflicts
   - the "Modified" indicator, and that a built-in preset can never be overwritten
-  - a restart: the last-used preset comes back, and Clipdump starts in Copy
+  - a restart: the last-used preset comes back, and clipdump starts in Copy
   - a corrupted or empty presets.json: built-ins only, the broken file is kept, nothing crashes
   - importing files with unknown folder levels, oversized values, HTML in the name, extra keys
   - presets that remember the destination and presets that don't
@@ -15,7 +15,7 @@ It covers:
   - the default preset for new imports, and that unsaved changes are never thrown away for it
   - a run records the preset in the undo log and history, and undo still works
 
-It never touches your real footage or Clipdump's real settings: everything happens in a temporary
+It never touches your real footage or clipdump's real settings: everything happens in a temporary
 folder, which is deleted at the end.
 """
 
@@ -275,7 +275,7 @@ def main() -> int:
     check("the last-used preset is selected again", api2.list_presets()["current"] == current == holiday)
     check("its settings are still there", api2.settings["levels"] == ["shoot", "roll", "orientation"]
           and api2.settings["destination"] == str(dest_a))
-    check("Clipdump starts in Copy even though Move was chosen last time", api2.settings["action"] == "copy")
+    check("clipdump starts in Copy even though Move was chosen last time", api2.settings["action"] == "copy")
     check("your presets are all there", [p["name"] for p in api2.list_presets()["presets"]]
           == [p["name"] for p in api.list_presets()["presets"]])
 
@@ -326,7 +326,7 @@ def main() -> int:
     api.save_settings({"client": "Acme"})
     api.apply_preset(imp["id"])
     check("applying it: still Copy, and the Client is still ours", api.settings["action"] == "copy" and api.settings["client"] == "Acme")
-    for text, why in (("not json at all", "JSON"), ("[1, 2, 3]", "isn't a Clipdump preset"),
+    for text, why in (("not json at all", "JSON"), ("[1, 2, 3]", "isn't a clipdump preset"),
                       ('{"name": "x"}', "no folder"), ('{"config": {}, "name": "' + "a" * 70000 + '"}', "too big")):
         r = api.import_preset(text=text)
         check(f"refused: {r.get('message')}", not r["ok"] and why in r["message"], r)
@@ -342,7 +342,7 @@ def main() -> int:
     api3 = Api()
     st = api3.list_presets()
     kept = sorted(store_file.parent.glob("presets.unreadable-*.json"))
-    check("Clipdump starts with the built-in presets", [p["name"] for p in st["presets"]] == ["General shoot", "Client project"])
+    check("clipdump starts with the built-in presets", [p["name"] for p in st["presets"]] == ["General shoot", "Client project"])
     check("the broken file was kept, not deleted", len(kept) == 1 and "half writ" in kept[0].read_text())
     check("a plain-English note explains what happened", st["notes"] and "couldn't be read" in st["notes"][0], st["notes"])
     check("the note is only shown once", api3.list_presets()["notes"] == [])

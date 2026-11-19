@@ -1,9 +1,9 @@
-"""Clipdump launcher.
+"""clipdump launcher.
 
     python app.py            -> opens the native desktop window (pywebview)
     python app.py --browser  -> opens the same interface in your web browser (handy for development)
     python app.py --check    -> checks every bundled helper works, then quits (use it to test a built .app:
-                                Clipdump.app/Contents/MacOS/Clipdump --check)
+                                clipdump.app/Contents/MacOS/clipdump --check)
 """
 
 import argparse
@@ -33,13 +33,13 @@ def window_background(theme: str) -> str:
 
 
 def running_from_source_on_mac() -> bool:
-    """True for `python app.py` on a Mac. False inside the built Clipdump.app (its Info.plist and
+    """True for `python app.py` on a Mac. False inside the built clipdump.app (its Info.plist and
     .icns already give it the right name and icon) and on other platforms."""
     return sys.platform == "darwin" and not getattr(sys, "frozen", False)
 
 
 def set_mac_app_name():
-    """Make the menu bar say "Clipdump" instead of "Python" when running from source.
+    """Make the menu bar say "clipdump" instead of "Python" when running from source.
     pywebview builds the app menu from the CFBundleName in this (in-memory) bundle info,
     so this must run before webview.start()."""
     if not running_from_source_on_mac():
@@ -120,7 +120,7 @@ class Bridge:
 
 
 def self_check() -> int:
-    """Try each helper Clipdump depends on and print OK or FAILED for each. Returns 0 if all are OK."""
+    """Try each helper clipdump depends on and print OK or FAILED for each. Returns 0 if all are OK."""
     import json
 
     from clipsort.paths import resource_path

@@ -24,6 +24,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from . import APP_NAME
 from .organiser import DEFAULT_TEMPLATE, LEVELS
 
 SCHEMA_VERSION = 1          # bump when the file's layout changes; older files must still load
@@ -59,11 +60,11 @@ PRESET_KEYS = tuple(BASE)
 # "General shoot" keeps the id "builtin-default" so settings saved before it was renamed still
 # point at it. Earlier versions also had "City / reels B-roll" and "Travel / holiday"; a saved
 # last-used or default-for-new-imports id that no longer exists is dropped by load_store(), so
-# Clipdump quietly falls back to General shoot. Copies people made of them are their own presets
+# clipdump quietly falls back to General shoot. Copies people made of them are their own presets
 # (they store their own levels), so they keep working.
 BUILTINS = [
     {"id": "builtin-default", "name": "General shoot",
-     "about": "Shoot › A/B Roll › Orientation. How Clipdump has always organised.",
+     "about": f"Shoot › A/B Roll › Orientation. How {APP_NAME} has always organised.",
      "config": {}},
     {"id": "builtin-client", "name": "Client project",
      "about": "Client › Project › Shoot › A/B Roll › Orientation. Client and Project are skipped while empty.",
@@ -152,7 +153,7 @@ def clean_config(raw, label: str = "This preset") -> tuple[dict, list[str]]:
         if dropped:
             names = ", ".join(f"“{d}”" for d in dropped[:5]) + (" …" if len(dropped) > 5 else "")
             notes.append(f"{label}: left out the folder {'level' if len(dropped) == 1 else 'levels'} {names}, "
-                         "which this version of Clipdump doesn't have.")
+                         f"which this version of {APP_NAME} doesn't have.")
     else:
         use_default("levels", "the folder levels weren't a list")
 
@@ -272,19 +273,19 @@ def load_store(path: Path | None = None) -> tuple[dict, list[str]]:
     except (OSError, ValueError, UnicodeDecodeError):
         kept = _keep_copy(path, "unreadable")
         where = f" The old file was kept as {kept.name}." if kept else ""
-        notes.append("Your saved presets couldn't be read, so Clipdump is using the built-in presets for now." + where)
+        notes.append(f"Your saved presets couldn't be read, so {APP_NAME} is using the built-in presets for now." + where)
         return store, notes
 
     version = data.get("version")
     if isinstance(version, int) and version > SCHEMA_VERSION:
-        # Written by a newer Clipdump: use what we understand, but keep the original safe first
+        # Written by a newer clipdump: use what we understand, but keep the original safe first
         kept = path.with_name(f"presets.v{version}-backup.json")
         if not kept.exists():
             try:
                 kept.write_bytes(path.read_bytes())
             except OSError:
                 pass
-        notes.append(f"Your presets were saved by a newer version of Clipdump. A copy was kept as {kept.name}.")
+        notes.append(f"Your presets were saved by a newer version of {APP_NAME}. A copy was kept as {kept.name}.")
 
     taken = [b["name"] for b in BUILTINS]
     for i, item in enumerate(data.get("presets", [])[:MAX_PRESETS]):
@@ -347,17 +348,17 @@ def parse_import(text: str, taken: list[str]) -> tuple[dict | None, list[str]]:
     """Read an exported preset file. Returns (preset, notes); preset is None if it can't be used,
     and the notes then say why. The name is made unique ("Reels imported") rather than refused."""
     if len(text.encode("utf-8", "ignore")) > MAX_IMPORT_BYTES:
-        return None, [f"That file is too big to be a Clipdump preset (presets are under {MAX_IMPORT_BYTES // 1000} KB)."]
+        return None, [f"That file is too big to be a {APP_NAME} preset (presets are under {MAX_IMPORT_BYTES // 1000} KB)."]
     try:
         data = json.loads(text)
     except ValueError:
-        return None, ["That file isn't a Clipdump preset: it couldn't be read as JSON."]
+        return None, [f"That file isn't a {APP_NAME} preset: it couldn't be read as JSON."]
     if not isinstance(data, dict) or not isinstance(data.get("config"), dict):
-        return None, ["That file isn't a Clipdump preset: it has no folder or naming settings in it."]
+        return None, [f"That file isn't a {APP_NAME} preset: it has no folder or naming settings in it."]
     version = data.get("clipdump_preset", data.get("clipsort_preset"))  # files exported before the rename say clipsort_preset
     notes = []
     if isinstance(version, int) and version > SCHEMA_VERSION:
-        notes.append("This preset was made by a newer version of Clipdump. Anything this version doesn't understand was left out.")
+        notes.append(f"This preset was made by a newer version of {APP_NAME}. Anything this version doesn't understand was left out.")
     name = tidy_name(data.get("name") if isinstance(data.get("name"), str) else "")
     if not name:
         name = "Imported preset"

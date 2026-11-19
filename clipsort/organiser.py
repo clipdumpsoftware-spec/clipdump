@@ -15,12 +15,13 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
+from . import APP_NAME
 from .errors import plain_error
 from .logprofiles import sidecar_files
 from .scanner import effective
 
 # Each destination keeps its undo logs in a hidden folder. New runs write to RUNS_DIR. Runs made
-# before the rename to Clipdump (Nov 2026) are in ".clipsort": still found, read and undone, but
+# before the rename to clipdump (Nov 2026) are in ".clipsort": still found, read and undone, but
 # never written to, renamed or moved. Anything that looks for runs must go through run_files().
 RUNS_DIR = ".clipdump"
 OLD_RUNS_DIRS = (".clipsort",)
@@ -696,8 +697,8 @@ def write_exports(dest: Path, clips: list[dict], sessions: list[dict], moved: di
     planned = {i["src"]: i["dst"] for i in plan["items"]}
     job = plan.get("job") or {}
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    cat_path = dest / f"Clipdump Catalogue {stamp}.csv"
-    resolve_path = dest / f"Clipdump Resolve Metadata {stamp}.csv"
+    cat_path = dest / f"{APP_NAME}-catalogue-{stamp}.csv"
+    resolve_path = dest / f"{APP_NAME}-resolve-metadata-{stamp}.csv"
 
     rows, rrows = [], []
     for c in clips:

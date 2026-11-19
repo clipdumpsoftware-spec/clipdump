@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, offload, organiser, presets, preview
+from . import APP_NAME, __version__, offload, organiser, presets, preview
 from .errors import missing_drive, plain_error
 from .paths import app_support_dir, resource_path, thumbs_dir
 from .scanner import Scanner
@@ -111,7 +111,7 @@ class Api:
         self.organiser = organiser.Organiser()
         self.offloader = offload.Offloader()
         self.settings = load_settings()
-        # Move is a choice you make for each run, never something Clipdump starts up in
+        # Move is a choice you make for each run, never something clipdump starts up in
         self.settings["action"] = "copy"
         self.presets, self._preset_notes = presets.load_store()
 
@@ -343,7 +343,7 @@ class Api:
         if not p:
             return {"ok": False, "message": "That preset no longer exists."}
         text = json.dumps(presets.export_data(p), indent=1, ensure_ascii=False)
-        filename = organiser.safe_name(p["name"], 60) + ".clipdump-preset.json"
+        filename = organiser.safe_name(p["name"], 60) + f".{APP_NAME}-preset.json"
         if not path:
             return {"ok": True, "text": text, "filename": filename}
         target = Path(path).expanduser()
@@ -367,15 +367,15 @@ class Api:
             f = Path(path).expanduser()
             try:
                 if f.stat().st_size > presets.MAX_IMPORT_BYTES:
-                    return {"ok": False, "message": "That file is too big to be a Clipdump preset."}
+                    return {"ok": False, "message": f"That file is too big to be a {APP_NAME} preset."}
                 text = f.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
-                return {"ok": False, "message": "That file couldn't be opened as a Clipdump preset."}
+                return {"ok": False, "message": f"That file couldn't be opened as a {APP_NAME} preset."}
         if not isinstance(text, str):
             return {"ok": False, "message": "Choose a preset file to import."}
         found, notes = presets.parse_import(text, self._preset_names())
         if not found:
-            return {"ok": False, "message": notes[0] if notes else "That file isn't a Clipdump preset."}
+            return {"ok": False, "message": notes[0] if notes else f"That file isn't a {APP_NAME} preset."}
         cfg = found["config"]
         if cfg["remember_destination"] and cfg["destination"] and not Path(cfg["destination"]).expanduser().is_dir():
             notes.append(f"Its destination ({cfg['destination']}) isn't on this Mac. Choose one after you apply it.")
@@ -456,14 +456,14 @@ class Api:
         return {"clips": clips, "sessions": self.scanner.sessions, "source": self.scanner.source}
 
     def profile_groups(self) -> dict:
-        """The profile pickers' lists: Clipdump's own, plus any names you've typed yourself."""
+        """The profile pickers' lists: clipdump's own, plus any names you've typed yourself."""
         groups = dict(PROFILE_GROUPS)
         if self.settings.get("custom_profiles"):
             groups["Yours"] = list(self.settings["custom_profiles"])
         return groups
 
     def update_clips(self, ids: list, changes: dict):
-        """Apply edits from Review. A colour profile that isn't one of Clipdump's own (typed with
+        """Apply edits from Review. A colour profile that isn't one of clipdump's own (typed with
         "Other…") is tidied with clean_profile_name() and remembered for the pickers. Returns the
         profile lists so the page can refresh them."""
         changes = dict(changes)
@@ -776,7 +776,7 @@ class Api:
         return True
 
     # ---------------------------------------------------------------- scene tagging model
-    # The only network use in Clipdump besides the opt-in place names, and only when you press
+    # The only network use in clipdump besides the opt-in place names, and only when you press
     # Download in Settings.
     def scene_model_status(self):
         return scenes.status()
@@ -792,7 +792,7 @@ class Api:
 
     # ---------------------------------------------------------------- licences
     def licences(self):
-        """The open-source parts bundled inside Clipdump, with their licence text (Settings › Licences)."""
+        """The open-source parts bundled inside clipdump, with their licence text (Settings › Licences)."""
         return json.loads(resource_path("licences", "licences.json").read_text())
 
     def licence_text(self, file: str):
@@ -967,7 +967,7 @@ def make_server(api: Api, port: int = 0):
                 result = fn(**args) if isinstance(args, dict) else fn(*args)
                 return self._send(200, json.dumps({"ok": True, "data": result}, default=str).encode())
             except Exception as e:
-                print(f"Clipdump: {name} failed: {type(e).__name__}: {e}", file=sys.stderr)  # the details, for debugging
+                print(f"[{APP_NAME}] {name} failed: {type(e).__name__}: {e}", file=sys.stderr)  # the details, for debugging
                 return self._send(200, json.dumps({"ok": False, "error": plain_error(e)}).encode())
 
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)

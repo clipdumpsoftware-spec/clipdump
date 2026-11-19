@@ -308,7 +308,7 @@ def log_like_values(track: dict) -> list[str]:
 
 
 def probe(path: Path, exif: dict | None = None) -> dict:
-    """Return a flat dict of the technical facts Clipdump needs about one file."""
+    """Return a flat dict of the technical facts clipdump needs about one file."""
     from pymediainfo import MediaInfo
 
     exif = exif or {}

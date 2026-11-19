@@ -1,7 +1,7 @@
 THIRD-PARTY LICENCES
 ====================
 
-Clipdump includes the open-source software, model and typefaces below. The full text of each
+Included in clipdump: the open-source software, model and typefaces below. The full text of each
 licence is in the licences/ folder (inside the app: Contents/Resources/licences), and in the app
 under Settings › Licences. The SigLIP scene model is not included in the app: it is downloaded
 only if the user presses "Download scene tagging model" in Settings.
@@ -60,7 +60,7 @@ SentencePiece 0.2.3
 
 pymediainfo 7.0.1
   Licence:  MIT
-  Used for: Connects Clipdump to MediaInfoLib
+  Used for: Connects clipdump to MediaInfoLib
   Website:  https://github.com/sbraz/pymediainfo
   Full text: licences/pymediainfo.txt
 
@@ -102,7 +102,7 @@ proxy_tools 0.1.0
 
 Python 3.12
   Licence:  PSF License
-  Used for: Runs Clipdump's engine
+  Used for: Runs clipdump's engine
   Website:  https://www.python.org
   Full text: licences/Python.txt
 

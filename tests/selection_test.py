@@ -21,7 +21,7 @@ The page does these through update_clips, so this test makes the same Api calls 
   - the Continue button's count = the Organise summary = the preview = the run = the history = the
     CSV, in Copy and Move (with and without a scope), and excluded clips are never touched
 
-It never touches your real footage or Clipdump's real settings: everything happens in a temporary
+It never touches your real footage or clipdump's real settings: everything happens in a temporary
 folder, which is deleted at the end.
 """
 

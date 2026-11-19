@@ -192,7 +192,7 @@ def part2() -> None:
     (src / "DJI_0001.SRT").write_text("1\n00:00:00,000 --> 00:00:00,033\n[iso : 100] [shutter : 1/50.0] [color_md : D-Log 2]\n")
     make_clip(src / "IMG_0001.mov", ten_bit=True, apple_log2_tags=True, make="Apple", model="iPhone 17 Pro")
     make_clip(src / "IMG_0002.mov", ten_bit=True, make="Apple", model="iPhone 16 Pro Max")
-    # A ProRes clip: MediaInfo may leave out its bit depth, which Clipdump fills in (10-bit).
+    # A ProRes clip: MediaInfo may leave out its bit depth, which clipdump fills in (10-bit).
     subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=3",
                     "-c:v", "prores_ks", "-profile:v", "3", "-movflags", "use_metadata_tags",
                     "-metadata", "com.apple.quicktime.make=Apple", "-metadata", "com.apple.quicktime.model=iPhone 16 Pro Max",
@@ -258,7 +258,7 @@ def part2() -> None:
     check("there's a 'Pocket Log 2 test' folder with the clip in it", (dest / "Pocket Log 2 test" / "DJI_0001.mov").exists(),
           sorted(str(p.relative_to(dest)) for p in dest.rglob("*.mov")))
     check("there are D-Log 2 and Apple Log 2 folders", (dest / "D-Log 2").is_dir() and (dest / "Apple Log 2").is_dir())
-    catalogue = next(dest.glob("Clipdump Catalogue *.csv"))
+    catalogue = next(dest.glob("clipdump-catalogue-*.csv"))
     rows = {row["File"]: row for row in csv.DictReader(catalogue.open(encoding="utf-8"))}
     check("the catalogue CSV has the typed name", rows["DJI_0001.mov"]["Colour profile"] == "Pocket Log 2 test", rows.get("DJI_0001.mov"))
 
