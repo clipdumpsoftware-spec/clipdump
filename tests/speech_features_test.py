@@ -29,12 +29,15 @@ import tempfile
 import time
 from pathlib import Path
 
+TMP = Path(tempfile.mkdtemp(prefix="clipsort-speech-test-"))
+# A throwaway home folder before anything from the app is imported, so the app's own folder
+# (Application Support/clipdump) is made in here, never in your real one.
+os.environ["HOME"] = str(TMP / "home")
+(TMP / "home").mkdir()
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from clipsort import speech  # noqa: E402
 from clipsort.tools import ffmpeg_exe  # noqa: E402
-
-TMP = Path(tempfile.mkdtemp(prefix="clipsort-speech-test-"))
 RESULTS: list[bool] = []
 
 

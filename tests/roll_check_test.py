@@ -17,10 +17,21 @@ Part 3 (optional): the rules over a CSV made by tools/roll_report.py, as a right
   when no CSV is given.
 """
 
+import atexit
 import csv
+import os
+import shutil
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
+
+# A throwaway home folder before anything from the app is imported, so the app's own folder
+# (Application Support/clipdump) is made in here, never in your real one. Removed at the end.
+REAL_HOME = Path.home()  # for a "~/…" path to your roll_report.csv, which is read, never written
+HOME = Path(tempfile.mkdtemp(prefix="clipsort-roll-check-test-"))
+os.environ["HOME"] = str(HOME)
+atexit.register(shutil.rmtree, HOME, ignore_errors=True)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -150,7 +161,8 @@ def main() -> int:
     part1()
     part2()
     if len(sys.argv) > 1:
-        part3(Path(sys.argv[1]).expanduser())
+        arg = sys.argv[1]
+        part3(REAL_HOME / arg[2:] if arg.startswith("~/") else Path(arg))
     else:
         print("Part 3: skipped (pass a roll_report.csv to run it)")
     passed = sum(RESULTS)
