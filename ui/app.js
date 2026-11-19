@@ -73,8 +73,8 @@ const roll = (c) => c.roll_override || c.roll_auto || "B-Roll";
 // The engine wasn't sure about this clip's roll (speech.classify_roll). Once you pick A or B yourself, it's settled.
 const needsRollCheck = (c) => c.media_type === "video" && !c.roll_override && !!c.roll_needs_check;
 const rollCheckReason = (c) => c.roll_auto === "B-Roll"
-  ? "Lots of speech, but it sounds like background crowd rather than someone talking to camera"
-  : "Some speech, but it's not clear whether someone is talking to camera or it's background chatter";
+  ? "Sounds like background noise, which may include voices, rather than someone talking to camera"
+  : "Could be someone talking to camera, or just background noise";
 const profile = (c) => c.profile_override || c.profile;
 
 /* content tags (auto-tagging). Off by default; everything below hides itself when it's off. */
