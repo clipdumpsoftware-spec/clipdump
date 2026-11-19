@@ -1,5 +1,5 @@
 #!/bin/bash
-# Signs ClipSort.app with your Apple Developer ID, puts it in a signed .dmg, sends the .dmg to Apple
+# Signs Clipdump.app with your Apple Developer ID, puts it in a signed .dmg, sends the .dmg to Apple
 # for notarisation, and "staples" Apple's approval to it. The result opens with a normal
 # double-click on any Mac (macOS 12+, Apple silicon), with no "Apple could not verify…" warning.
 #
@@ -8,7 +8,7 @@
 #      create a "Developer ID Application" certificate. It lands in your login keychain.
 #   2. Make an app-specific password at https://account.apple.com (Sign-In and Security).
 #   3. Save your notarisation login in the keychain, so this script never sees the password:
-#        xcrun notarytool store-credentials ClipSort-notary --apple-id you@example.com --team-id ABCDE12345
+#        xcrun notarytool store-credentials Clipdump-notary --apple-id you@example.com --team-id ABCDE12345
 #      (it asks for the app-specific password).
 #
 # EVERY RELEASE:
@@ -18,7 +18,7 @@
 # Options (as environment variables in front of the command):
 #   DEVELOPER_ID="Developer ID Application: Your Name (ABCDE12345)"   which certificate to use
 #                    (only needed if you have more than one; otherwise it's found automatically)
-#   NOTARY_PROFILE=ClipSort-notary   the name you used with store-credentials
+#   NOTARY_PROFILE=Clipdump-notary   the name you used with store-credentials
 #
 # TRY IT WITHOUT A CERTIFICATE:
 #   bash sign_and_notarise.sh --test
@@ -28,10 +28,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP="dist/ClipSort.app"
-DMG="dist/ClipSort.dmg"
+APP="dist/Clipdump.app"
+DMG="dist/Clipdump.dmg"
 ENTITLEMENTS="entitlements.plist"
-NOTARY_PROFILE="${NOTARY_PROFILE:-ClipSort-notary}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-Clipdump-notary}"
 TEST_MODE=0
 [ "${1:-}" = "--test" ] && TEST_MODE=1
 
@@ -75,8 +75,8 @@ SIGN=(codesign --force --options runtime --sign "$IDENTITY")
 # (ffmpeg, libmediainfo, Python itself, the .so modules), then the app as a whole. Apple rejects
 # notarisation if even one is missed, so we find them all by asking `file` which ones are Mach-O
 # (Apple's format for machine code) rather than keeping a list by hand.
-MAIN_EXE="$APP/Contents/MacOS/ClipSort"
-step "Signing the programs and libraries inside ClipSort.app"
+MAIN_EXE="$APP/Contents/MacOS/Clipdump"
+step "Signing the programs and libraries inside Clipdump.app"
 COUNT=0
 while IFS= read -r -d '' f; do
   [ "$f" = "$MAIN_EXE" ] && continue          # the app's own launcher is signed last, with the app
@@ -94,7 +94,7 @@ while IFS= read -r -d '' fw; do
   echo "  signed  ${fw#"$APP/Contents/"}"
 done < <(find "$APP/Contents" -name "*.framework" -type d -print0)
 
-step "Signing ClipSort.app (with entitlements.plist)"
+step "Signing Clipdump.app (with entitlements.plist)"
 "${SIGN[@]}" --entitlements "$ENTITLEMENTS" "$APP" 2>&1 | grep -v "replacing existing signature" || true
 
 step "Checking the signature"
@@ -104,16 +104,16 @@ codesign --verify --deep --strict "$APP" && echo "  signature is valid"
 # The hardened runtime blocks some things Python does. The self-check runs ffmpeg, MediaInfo,
 # ExifTool and the speech detector from inside the signed app, so a problem shows up here,
 # not on a customer's Mac.
-step "Running ClipSort's self-check inside the signed app"
+step "Running Clipdump's self-check inside the signed app"
 "$MAIN_EXE" --check || fail "The signed app failed its self-check (see above)."
 
 # ---------------------------------------------------------------- 4. the .dmg
 step "Making $DMG"
 rm -rf build/dmg "$DMG"
 mkdir -p build/dmg
-ditto "$APP" build/dmg/ClipSort.app            # ditto keeps signatures and extended attributes intact
+ditto "$APP" build/dmg/Clipdump.app            # ditto keeps signatures and extended attributes intact
 ln -s /Applications build/dmg/Applications
-hdiutil create -volname ClipSort -srcfolder build/dmg -ov -format UDZO "$DMG" >/dev/null
+hdiutil create -volname Clipdump -srcfolder build/dmg -ov -format UDZO "$DMG" >/dev/null
 codesign --force --sign "$IDENTITY" $([ $TEST_MODE = 0 ] && echo --timestamp) "$DMG"
 
 if [ $TEST_MODE = 1 ]; then

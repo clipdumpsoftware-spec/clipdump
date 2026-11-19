@@ -1,6 +1,6 @@
 """Working out a clip's colour profile (log curve / HDR / standard).
 
-Cameras record this in very different places, so ClipSort checks, in order:
+Cameras record this in very different places, so Clipdump checks, in order:
 
 1. Metadata text: ExifTool maker notes plus MediaInfo fields, searched for any known log name.
 2. Sidecar files: Sony's C0001M01.XML (CaptureGammaEquation), Canon XF .XML,
@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 
 # ---------------------------------------------------------------------- the profile list
-# Every profile ClipSort knows, in ONE list. To add a new one, add a line here (and, if the
+# Every profile Clipdump knows, in ONE list. To add a new one, add a line here (and, if the
 # camera's brand should guess it for untagged clips, a line in BRAND_LOG below). Nothing else.
 #
 #   (name shown in the app, group in the pickers, regex that finds it in metadata text or None)
@@ -64,7 +64,7 @@ PROFILES: list[tuple[str, str, str | None]] = [
     ("ZLog2", "Log", _L + r"z[-_ ]?log ?2?"),
     ("BMD Film", "Log", r"blackmagic design film|bmd[-_ ]?film|film gen ?5"),
     ("Samsung Log", "Log", r"samsung[-_ ]?log"),
-    ("Log (other)", "Log", None),      # a log curve ClipSort doesn't know by name
+    ("Log (other)", "Log", None),      # a log curve Clipdump doesn't know by name
     ("HLG", "HDR", _L + r"(?:hlg|hybrid[-_ ]log|arib[-_ ]std[-_ ]b67)"),
     ("HDR (PQ)", "HDR", r"st ?2084|smpte ?2084|(?<![a-z])pq(?![a-z])|hdr10|perceptual quanti"),
     ("Rec.709", "Standard", None),

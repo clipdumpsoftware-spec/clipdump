@@ -21,7 +21,7 @@ CACHE_VERSION = 8  # bumped: speech.analyse() records crowd-vs-talker measuremen
 # Colour-profile rule changes do NOT bump this (that would redo speech, thumbnails and tags for
 # every clip). They bump logprofiles.RULES_VERSION instead: see _recheck_profile().
 _CACHE_FILE = app_support_dir() / "analysis_cache.json"
-SKIP_DIRS = {".Trashes", ".Spotlight-V100", ".fseventsd", ".TemporaryItems", ".clipsort", "$RECYCLE.BIN",
+SKIP_DIRS = {".Trashes", ".Spotlight-V100", ".fseventsd", ".TemporaryItems", ".clipdump", ".clipsort", "$RECYCLE.BIN",
              "System Volume Information", "CACHE", "Proxy", "Proxies", "Optimized Media", "CacheClip"}
 MISFIRE_SECONDS = 2.0
 
@@ -29,7 +29,7 @@ MISFIRE_SECONDS = 2.0
 # The scan screen shows "Step 2 of 5" and roughly how long until you can start reviewing.
 #
 # How the estimate works, in plain English:
-# 1. Before a step starts, ClipSort only has these rough guesses: seconds of work per file for
+# 1. Before a step starts, Clipdump only has these rough guesses: seconds of work per file for
 #    each step. They were measured on an M4 Mac scanning 4K LUMIX footage from a Samsung T7.
 # 2. Once a step has done at least ETA_MIN_ITEMS files and run for ETA_MIN_SECONDS, it measures
 #    the real speed. The time left in this step = time per file so far x files left. (While
@@ -408,7 +408,7 @@ class Scanner:
                 _decide_roll(c)
         # Rescanning keeps your exclusions: a clip excluded in the last scan stays excluded when it's
         # found again. The id comes from the file's path, size and date, so it's the same file.
-        # (Only kept in memory, for as long as ClipSort is open.)
+        # (Only kept in memory, for as long as Clipdump is open.)
         was_excluded = {c["id"] for c in self.clips if c.get("excluded")}
         for c in clips:
             c.setdefault("roll_override", None)

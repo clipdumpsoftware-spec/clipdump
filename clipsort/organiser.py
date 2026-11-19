@@ -19,7 +19,23 @@ from .errors import plain_error
 from .logprofiles import sidecar_files
 from .scanner import effective
 
-RUNS_DIR = ".clipsort"
+# Each destination keeps its undo logs in a hidden folder. New runs write to RUNS_DIR. Runs made
+# before the rename to Clipdump (Nov 2026) are in ".clipsort": still found, read and undone, but
+# never written to, renamed or moved. Anything that looks for runs must go through run_files().
+RUNS_DIR = ".clipdump"
+OLD_RUNS_DIRS = (".clipsort",)
+RUNS_DIRS = (RUNS_DIR, *OLD_RUNS_DIRS)
+
+
+def run_files(root, pattern: str) -> list[Path]:
+    """Every undo log or offload record matching pattern (e.g. "run-*.json") in root's run
+    folders, new and old, sorted by file name (which starts with the date and time)."""
+    found = []
+    for name in RUNS_DIRS:
+        folder = Path(root) / name
+        if folder.is_dir():
+            found += folder.glob(pattern)
+    return sorted(found, key=lambda f: f.name)
 
 # Every category a folder level can be built from.
 LEVELS = {
@@ -680,8 +696,8 @@ def write_exports(dest: Path, clips: list[dict], sessions: list[dict], moved: di
     planned = {i["src"]: i["dst"] for i in plan["items"]}
     job = plan.get("job") or {}
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    cat_path = dest / f"ClipSort Catalogue {stamp}.csv"
-    resolve_path = dest / f"ClipSort Resolve Metadata {stamp}.csv"
+    cat_path = dest / f"Clipdump Catalogue {stamp}.csv"
+    resolve_path = dest / f"Clipdump Resolve Metadata {stamp}.csv"
 
     rows, rrows = [], []
     for c in clips:

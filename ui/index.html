@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClipSort</title>
+<title>Clipdump</title>
 <script>
   /* Apply the saved appearance before the first paint, so there's no flash */
   (function () {
@@ -20,12 +20,12 @@
   <aside class="rail">
     <div class="brand">
       <div class="logo" aria-hidden="true">
-        <!-- logo:start (made by scripts/make_icons.py from assets/logo.svg; don't edit by hand) -->
-        <svg class="logo-mark" viewBox="0 0 20 20"><g class="logo-ink" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><path d="M2.75 9.75h14.5v7.5h-14.5z"/></g><g class="logo-accent" transform="rotate(-18 2 8.75)"><path d="M2 5.75h4.25l-1.75 3h-2.5z M7.75 5.75h4l-1.75 3h-4z M13.25 5.75h4.75v3h-6.5z"/></g></svg>
+        <!-- logo:start (made by scripts/make_icons.py from assets/clipdump-mark.svg; don't edit by hand) -->
+        <svg class="logo-mark" viewBox="270 200 484 624"><rect x="352.0" y="240.0" width="400" height="92" rx="30" transform="rotate(-10 552 286)"/><rect x="282.0" y="388.0" width="400" height="92" rx="30" transform="rotate(6 482 434)"/><rect x="324.0" y="536.0" width="400" height="92" rx="30" transform="rotate(-3 524 582)"/><rect x="312.0" y="684.0" width="400" height="92" rx="30" transform="rotate(0 512 730)"/></svg>
         <!-- logo:end -->
       </div>
       <div>
-        <div class="brand-name">ClipSort</div>
+        <div class="brand-name">Clipdump</div>
         <div class="brand-sub">Footage organiser</div>
       </div>
     </div>
@@ -60,7 +60,7 @@
           <!-- Cards plugged in now (offload.list_cards), checked every 2 s while this screen shows.
                Only cards go here; the offload hint for when there are none sits in the notes below. -->
           <div class="sd-cards" id="cards" aria-live="polite"></div>
-          <p class="lead">Point ClipSort at a card, a dump folder or your SSD, and it sorts every clip it finds.</p>
+          <p class="lead">Point Clipdump at a card, a dump folder or your SSD, and it sorts every clip it finds.</p>
           <button class="btn primary lg" id="btn-choose-source"><svg class="i sm"><use href="#i-folder"/></svg>Choose footage folder</button>
           <div class="path-entry">
             <input id="source-path" class="input" placeholder="…or paste a folder path, e.g. /Volumes/T7/Footage" spellcheck="false">
@@ -479,12 +479,12 @@
         </div>
         <div class="panel">
           <div class="panel-h"><span>Previews</span><button class="btn sm" id="btn-clear-previews" disabled>Clear previews</button></div>
-          <p class="hint">Some clips can't play directly in ClipSort (MXF or AVCHD files, or footage too heavy to play smoothly). The first time you play one, ClipSort makes a small 720p preview copy. Copies are kept in ClipSort's own folder, never next to your footage. Making one only reads your original.</p>
+          <p class="hint">Some clips can't play directly in Clipdump (MXF or AVCHD files, or footage too heavy to play smoothly). The first time you play one, Clipdump makes a small 720p preview copy. Copies are kept in Clipdump's own folder, never next to your footage. Making one only reads your original.</p>
           <p class="hint" id="preview-cache"></p>
         </div>
         <div class="panel licences-panel">
           <div class="panel-h"><span>Licences</span><button class="btn sm ghost" id="btn-licence-files">Show files</button></div>
-          <p class="hint">ClipSort includes these open-source tools and typefaces. Select one to read its licence.</p>
+          <p class="hint">Clipdump includes these open-source tools and typefaces. Select one to read its licence.</p>
           <div class="licences" id="licences"></div>
         </div>
       </div>
@@ -510,7 +510,7 @@
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
 <!-- ============ Icons ============
-     Drawn for ClipSort on a 20 x 20 grid. Shapes only: the stroke (1.5, square ends,
+     Drawn for Clipdump on a 20 x 20 grid. Shapes only: the stroke (1.5, square ends,
      sharp corners, no fill) is set once in styles.css on .i, so every icon matches.
      Use them through icon() in app.js, or <svg class="i sm"><use href="#i-name"/></svg>.
      Two sizes: .sm (14px) next to text, plain .i (18px) when the icon stands alone. -->

@@ -5,7 +5,7 @@ Run it with:   .venv/bin/python tests/offload_test.py
 Nothing real is touched. The "card" and the "drives" are disk images made with hdiutil in a
 temporary folder and mounted under /Volumes (hidden from Finder), so pulling a card or unplugging
 a drive mid-copy can be done for real with "hdiutil detach -force". The files on the card are
-random bytes with camera-like names: no real footage. ClipSort's home folder is a throwaway one.
+random bytes with camera-like names: no real footage. Clipdump's home folder is a throwaway one.
 Everything is detached and deleted at the end. It needs about 4 GB of free space for a while.
 
 It checks: two drives; primary only; backup later + sync without the card; an existing folder
@@ -94,7 +94,7 @@ def make_card(card: Path) -> None:
         p.write_bytes(rng.randbytes(size))
         os.utime(p, (when, when))
 
-    base = 1_763_000_000  # mid-November 2025: capture times ClipSort would read
+    base = 1_763_000_000  # mid-November 2025: capture times Clipdump would read
     put("DCIM/100_PANA/P1000001.MOV", 3_000_000, base)
     put("DCIM/100_PANA/P1000002.MOV", 5_242_881, base + 60)   # not a whole number of pieces
     put("DCIM/100_PANA/P1000003.MOV", 2_000_000, base + 120)
@@ -132,7 +132,7 @@ def card_diff(card: Path, before: dict) -> str:
 def snapshot(card: Path) -> dict:
     """Every file on the card (junk included): size, modified time and checksum. Skips the
     folders macOS itself writes to when a drive is plugged in (.Trashes/._501 appears on
-    re-mount, for example), since those change without ClipSort doing anything."""
+    re-mount, for example), since those change without Clipdump doing anything."""
     out = {}
     for folder, _dirs, names in os.walk(card):
         if Path(folder).relative_to(card).parts[:1] in ((".Trashes",), (".fseventsd",), (".Spotlight-V100",)):
@@ -237,8 +237,8 @@ def main() -> None:
     m = offload.load_manifest(res["manifest"])
     check("manifest: every file verified on both drives, with a checksum",
           all(f["drives"] == {"primary": "verified", "backup": "verified"} and len(f["sha256"]) == 64 for f in m["files"]))
-    check("manifest is in <primary>/.clipsort and a copy is on the backup",
-          Path(res["manifest"]).parent == P / "two" / ".clipsort" and (B / "two" / ".clipsort" / Path(res["manifest"]).name).is_file())
+    check("manifest is in <primary>/.clipdump and a copy is on the backup",
+          Path(res["manifest"]).parent == P / "two" / ".clipdump" and (B / "two" / ".clipdump" / Path(res["manifest"]).name).is_file())
     check("progress counts every file copied and verified on each drive",
           all(p["drives"][r]["verified_files"] == len(want) and p["drives"][r]["copied_bytes"] == p["bytes_total"] for r in ("primary", "backup")),
           str(p["drives"]))

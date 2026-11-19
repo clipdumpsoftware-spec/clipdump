@@ -41,7 +41,7 @@ def plain_error(e: BaseException, name_file: bool = True) -> str:
         if code == errno.ENOSPC:
             return "The destination drive is full. Free up some space, or choose a bigger drive."
         if code in (errno.EACCES, errno.EPERM):
-            return ("macOS didn't let ClipSort use " + (f"“{name}”" if name else "that folder") + ". "
+            return ("macOS didn't let Clipdump use " + (f"“{name}”" if name else "that folder") + ". "
                     "Check System Settings › Privacy & Security › Files and Folders, or choose another folder.")
         if code == errno.ENOENT:
             start = f"“{name}” isn't" if name else "It isn't" if not name_file else "A file isn't"
@@ -57,9 +57,9 @@ def plain_error(e: BaseException, name_file: bool = True) -> str:
             return (f"“{name}” already exists" if name else "Something with that name already exists") + "."
         if code == errno.ENOTDIR:
             return "Part of that path is a file, not a folder. Choose another folder."
-        if code is None and str(e):  # raised by ClipSort itself, already in plain English
+        if code is None and str(e):  # raised by Clipdump itself, already in plain English
             return str(e)
         detail = e.strerror or str(e)
-        return f"ClipSort couldn't read or write a file ({detail})."
+        return f"Clipdump couldn't read or write a file ({detail})."
     text = str(e).strip()
-    return f"Something went wrong inside ClipSort ({type(e).__name__}{': ' + text if text else ''})."
+    return f"Something went wrong inside Clipdump ({type(e).__name__}{': ' + text if text else ''})."

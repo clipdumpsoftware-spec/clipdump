@@ -3,7 +3,7 @@
 It uses SigLIP (Google, Apache 2.0), a model trained on images paired with captions. It turns
 both a picture and a short sentence into a list of 768 numbers (an "embedding"); the closer two
 embeddings point in the same direction, the better the sentence describes the picture. So to
-ask "is this water?", ClipSort compares the clip's embedding with the embedding of
+ask "is this water?", Clipdump compares the clip's embedding with the embedding of
 "this is a photo of the sea a lake or a river". No training on your footage is involved, which
 is why it's called zero-shot.
 
@@ -56,7 +56,7 @@ SCENE_MIN_PROBABILITY = 0.001  # the model gives its best description at least t
                                # SigLIP's chances are low for broad scenes, so this mainly filters
                                # out shots where nothing on the list fits at all.
 SCENE_MIN_SHARE = 0.5          # the tag clearly beats the others: at least half the "share" (0-1).
-                               # This share is what ClipSort shows as the confidence.
+                               # This share is what Clipdump shows as the confidence.
 SCENE_FRAMES = 3               # how many of the sampled frames are looked at
 
 # ----------------------------------------------------------------------------- the model files

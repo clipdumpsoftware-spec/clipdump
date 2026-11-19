@@ -1,9 +1,9 @@
 #!/bin/bash
-# Double-click this once to install ClipSort's dependencies on your Mac.
+# Double-click this once to install Clipdump's dependencies on your Mac.
 set -e
 cd "$(dirname "$0")"
 
-echo "Setting up ClipSort…"
+echo "Setting up Clipdump…"
 if command -v uv >/dev/null 2>&1; then
   # --allow-existing lets you run Setup again without deleting .venv first
   uv venv --allow-existing --python 3.12 .venv
@@ -16,4 +16,4 @@ else
 fi
 
 echo ""
-echo "Done. Double-click 'Run ClipSort.command' to open the app."
+echo "Done. Double-click 'Run Clipdump.command' to open the app."

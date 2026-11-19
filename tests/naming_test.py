@@ -2,9 +2,9 @@
 
 Run it with:   .venv/bin/python tests/naming_test.py
 
-Like scan_eta_test.py, it never touches your real footage or ClipSort's real settings: it makes
+Like scan_eta_test.py, it never touches your real footage or Clipdump's real settings: it makes
 small test clips with the bundled ffmpeg inside a temporary folder (deleted at the end) and gives
-ClipSort a throwaway home folder.
+Clipdump a throwaway home folder.
 
 What it checks:
   - with renaming off and the fields empty, folders, file names and CSV columns are exactly what
@@ -92,10 +92,10 @@ Api.organiser_progress_state = lambda self: self.organiser.progress.get("state")
 
 
 def media_on_disk(dest: Path) -> list[str]:
-    """Every file under dest except ClipSort's own (CSVs, undo logs), as relative paths."""
+    """Every file under dest except Clipdump's own (CSVs, undo logs), as relative paths."""
     out = []
     for p in sorted(dest.rglob("*")):
-        if p.is_file() and organiser.RUNS_DIR not in p.parts and not p.name.startswith("ClipSort "):
+        if p.is_file() and organiser.RUNS_DIR not in p.parts and not p.name.startswith("Clipdump "):
             out.append(str(p.relative_to(dest)))
     return out
 
@@ -201,7 +201,7 @@ def main() -> int:
     check("last Client, Project and template remembered, with recents",
           api.settings["client"] == "Acme Films" and api.settings["name_template"] == tpl
           and api.settings["recent_clients"][0] == "Acme Films" and api.settings["recent_projects"][0] == "Spring Launch")
-    saved = json.loads((TMP / "home/Library/Application Support/ClipSort/settings.json").read_text())
+    saved = json.loads((TMP / "home/Library/Application Support/Clipdump/settings.json").read_text())
     check("…and saved to settings.json", saved["client"] == "Acme Films" and saved["recent_projects"] == ["Spring Launch"])
 
     print("\n4. Running the same job again")

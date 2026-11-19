@@ -7,7 +7,7 @@
 - A plain-English reason when a clip can't be read at all (moved, drive unplugged, no permission).
 
 Everything here only *reads* the original footage. Filmstrips live next to the thumbnails and
-proxies in their own folder (Application Support/ClipSort/proxies), never next to the footage.
+proxies in their own folder (Application Support/Clipdump/proxies), never next to the footage.
 The proxies folder is kept under PROXY_CACHE_LIMIT: the copies used longest ago go first.
 """
 
@@ -117,8 +117,8 @@ def file_problem(path: str) -> dict | None:
         pass
     except OSError:
         return {"reason": "unreadable",
-                "message": "ClipSort couldn't read this file. It may be damaged, or macOS may need you to "
-                           "allow ClipSort to read this drive (System Settings › Privacy & Security › Files and Folders)."}
+                "message": "Clipdump couldn't read this file. It may be damaged, or macOS may need you to "
+                           "allow Clipdump to read this drive (System Settings › Privacy & Security › Files and Folders)."}
     parts = p.parts
     if len(parts) > 2 and parts[1] == "Volumes" and not Path("/Volumes", parts[2]).is_dir():
         return {"reason": "offline",
@@ -240,7 +240,7 @@ def _make_proxy(key: str, path: str, duration: float | None) -> None:
             break
     with _lock:
         _jobs[key] = {"state": "error", "progress": 0.0,
-                      "message": "ClipSort couldn't read this file to make a preview. It may be damaged, "
+                      "message": "Clipdump couldn't read this file to make a preview. It may be damaged, "
                                  "or in a format that isn't supported yet.",
                       "detail": last_error}  # ffmpeg's own words, shown on hover for troubleshooting
 

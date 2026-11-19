@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double-click to launch ClipSort from source.
+# Double-click to launch Clipdump from source.
 cd "$(dirname "$0")"
 if [ ! -x .venv/bin/python ]; then
   echo "First run: installing dependencies…"

@@ -14,7 +14,7 @@ The rules (see Scanner.regroup / _name_sessions in scanner.py and clean_title() 
   - The folder tree, the {shoot} token, both CSVs, the undo log and Settings › History all use the
     final name, and presets never store a title.
 
-It never touches your real footage or ClipSort's real settings: everything happens in a temporary
+It never touches your real footage or Clipdump's real settings: everything happens in a temporary
 folder, which is deleted at the end.
 """
 

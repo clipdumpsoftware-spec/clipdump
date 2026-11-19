@@ -2,7 +2,7 @@
 
 Run it with:   .venv/bin/python tests/scan_eta_test.py
 
-It never touches your real footage or ClipSort's real settings and caches: everything happens
+It never touches your real footage or Clipdump's real settings and caches: everything happens
 in a temporary folder, which is deleted at the end. Steps are slowed down on purpose (SLOW_*)
 so a small set of clips takes long enough for the estimate to appear.
 
@@ -22,7 +22,7 @@ import threading
 import time
 from pathlib import Path
 
-# Give ClipSort a temporary home BEFORE importing it, so its Application Support folder
+# Give Clipdump a temporary home BEFORE importing it, so its Application Support folder
 # (settings, caches, thumbnails) is a throwaway one.
 TMP = Path(tempfile.mkdtemp(prefix="clipsort-eta-test-"))
 os.environ["HOME"] = str(TMP / "home")

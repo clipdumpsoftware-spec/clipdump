@@ -1,9 +1,9 @@
 FFmpeg 9.0
 https://ffmpeg.org
 
-ClipSort runs FFmpeg as a separate program (ffmpeg) to make thumbnails,
+Clipdump runs FFmpeg as a separate program (ffmpeg) to make thumbnails,
 filmstrips and preview copies, and to read audio for speech detection.
-ClipSort's own code is not part of FFmpeg and does not link to it.
+Clipdump's own code is not part of FFmpeg and does not link to it.
 
 This build of FFmpeg comes from the imageio-ffmpeg project
 (https://github.com/imageio/imageio-ffmpeg) and was compiled with

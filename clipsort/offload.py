@@ -9,7 +9,7 @@ How it works, in plain English:
    the slowest drive sets the pace). The SHA-256 checksum of what was read is worked out on the way.
    Each copy is written to "<name>.partial", flushed all the way to the drive (F_FULLFSYNC: a plain
    fsync can leave the data in an external drive's own cache on macOS), size-checked, given the
-   card file's modified time (ClipSort reads capture times from it), and only then renamed.
+   card file's modified time (Clipdump reads capture times from it), and only then renamed.
 3. Verify: every copy is read back from the drive with macOS's file cache turned off (F_NOCACHE)
    and its checksum compared with the card's. A file is "verified" on a drive only if they match.
 4. Record: a manifest (JSON) in <primary>/.clipsort/offload-<id>.json, updated as the run goes, so
@@ -37,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .errors import missing_drive, plain_error
-from .organiser import RUNS_DIR, name_key, safe_name
+from .organiser import RUNS_DIR, name_key, run_files, safe_name
 from .scanner import TimeLeft
 
 MANIFEST_VERSION = 1
@@ -61,8 +61,8 @@ ROLES = ("primary", "backup")
 #   changed   was verified, but no longer matches; left alone
 #   removed   removed by Undo
 
-PERMISSION_HELP = ("macOS didn't let ClipSort read the card. Open System Settings › Privacy & Security › "
-                   "Files and Folders, turn on Removable Volumes for ClipSort, then try again.")
+PERMISSION_HELP = ("macOS didn't let Clipdump read the card. Open System Settings › Privacy & Security › "
+                   "Files and Folders, turn on Removable Volumes for Clipdump, then try again.")
 
 
 class Stopped(Exception):
@@ -205,9 +205,9 @@ def write_json(path: Path, data: dict) -> None:
 def load_manifest(path) -> dict:
     data = json.loads(Path(path).read_text())
     if data.get("kind") != "offload" or not isinstance(data.get("files"), list):
-        raise ValueError("That isn't a ClipSort offload record.")
+        raise ValueError("That isn't a Clipdump offload record.")
     if data.get("version", 0) > MANIFEST_VERSION:
-        raise ValueError("That offload record was made by a newer ClipSort. Update ClipSort to use it.")
+        raise ValueError("That offload record was made by a newer Clipdump. Update Clipdump to use it.")
     return data
 
 
@@ -295,10 +295,7 @@ def history(roots: list[str]) -> list[dict]:
     make sense for each one now."""
     out = []
     for root in dict.fromkeys(roots):
-        runs = Path(root).expanduser() / RUNS_DIR
-        if not runs.is_dir():
-            continue
-        for f in runs.glob("offload-*.json"):
+        for f in run_files(Path(root).expanduser(), "offload-*.json"):  # new and pre-rename records
             try:
                 m = load_manifest(f)
             except Exception:
@@ -328,7 +325,7 @@ def summary(m: dict, path) -> dict:
         # a whole card (not a folder), and whether it's still in the reader: for the Eject button
         "card": m["source"]["path"] == m["source"]["mount"] and m["source"]["mount"].startswith("/Volumes/"),
         "card_connected": Path(m["source"]["mount"]).is_dir(),
-        # stopped, cancelled, or a run that never finished (ClipSort quit or crashed): Resume carries on
+        # stopped, cancelled, or a run that never finished (Clipdump quit or crashed): Resume carries on
         "can_resume": not undone and m["state"] in ("stopped", "cancelled", "copying", "verifying"),
         "can_sync": not undone and primary_done and bool(backup) and backup["status"] in ("pending", "stopped", "cancelled"),
         "can_scan": not undone and drives.get("primary", {}).get("connected", False) and bool(m["destinations"]["primary"].get("folder")),
@@ -460,7 +457,7 @@ class Offloader:
 
     # ------------------------------------------------------------------ keep the Mac awake
     def _keep_awake(self) -> None:
-        """Stop the Mac sleeping while the offload runs. caffeinate -w ends by itself if ClipSort
+        """Stop the Mac sleeping while the offload runs. caffeinate -w ends by itself if Clipdump
         quits or crashes, so the Mac is never kept awake for nothing."""
         try:
             self.awake = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-m", "-w", str(os.getpid())],
@@ -508,12 +505,12 @@ class Offloader:
         rd, rs = d.resolve(), src.resolve()
         if rd == rs or rs in rd.parents:
             return f"The {what} is the card itself, or a folder on it. Choose a folder on another drive."
-        try:  # can ClipSort write here? A tiny test file, removed straight away
-            fd, probe = tempfile.mkstemp(prefix=".clipsort-write-check-", dir=d)
+        try:  # can Clipdump write here? A tiny test file, removed straight away
+            fd, probe = tempfile.mkstemp(prefix=".clipdump-write-check-", dir=d)
             os.close(fd)
             os.unlink(probe)
         except OSError as e:
-            return f"ClipSort can't write to the {what}. " + plain_error(e)
+            return f"Clipdump can't write to the {what}. " + plain_error(e)
         free, need = _free_space(d), space_needed(needed)
         if free < need:
             return (f"“{drive_label(d)}” needs {_gb(need)} free (the card plus a safety margin) "
@@ -549,7 +546,7 @@ class Offloader:
             problem_for("source", PERMISSION_HELP)
             return report, []
         except OSError as e:
-            problem_for("source", "ClipSort couldn't read everything on the card. " + plain_error(e))
+            problem_for("source", "Clipdump couldn't read everything on the card. " + plain_error(e))
             return report, []
         total = sum(f["size"] for f in files)
         report.update(files=len(files), bytes=total, skipped=skipped, name=clean_name(name, src))
@@ -638,7 +635,7 @@ class Offloader:
         try:
             m = load_manifest(path)
         except Exception as e:
-            return {"ok": False, "message": f"ClipSort couldn't read that offload record. {plain_error(e)}"}
+            return {"ok": False, "message": f"Clipdump couldn't read that offload record. {plain_error(e)}"}
         if m.get("state") == "undone" or any(m["undone"].values()):
             return {"ok": False, "message": "That offload was undone. Start a new offload instead."}
         src = Path(m["source"]["path"])
@@ -658,7 +655,7 @@ class Offloader:
                    or not same_mtime(now_files[f["path"]]["mtime_ns"], f["mtime_ns"])]
         if changed:
             return {"ok": False, "message": f"The card has changed since this offload started ({len(changed)} "
-                                            "files are different or gone), so ClipSort won't mix the two. "
+                                            "files are different or gone), so Clipdump won't mix the two. "
                                             "Start a new offload instead."}
         backup = m["destinations"].get("backup")
         if backup_later and backup and backup["status"] != "pending":
@@ -685,7 +682,7 @@ class Offloader:
         try:
             m = load_manifest(path)
         except Exception as e:
-            return {"ok": False, "message": f"ClipSort couldn't read that offload record. {plain_error(e)}"}
+            return {"ok": False, "message": f"Clipdump couldn't read that offload record. {plain_error(e)}"}
         if any(m["undone"].values()):
             return {"ok": False, "message": "That offload was undone, so there's nothing to back up."}
         primary = m["destinations"]["primary"]
@@ -1006,7 +1003,7 @@ class Offloader:
             digest = hash_file(dst, lambda n: self._work(n * share, n), lambda: self._checkpoint("recheck"))
             if digest != f["sha256"]:
                 f["drives"][role] = "changed"
-                f["errors"][role] = ("This copy has changed since it was verified. ClipSort left it alone: move or "
+                f["errors"][role] = ("This copy has changed since it was verified. Clipdump left it alone: move or "
                                      "rename it, then resume to copy it again.")
             else:
                 self._drive_progress(role, verified_files=1, verified_bytes=f["size"])
@@ -1021,12 +1018,12 @@ class Offloader:
                                "Nothing half-copied was kept. Put the card back in, then choose Resume.")
             if e.errno in (errno.EACCES, errno.EPERM):
                 return Stopped(PERMISSION_HELP)
-            return Stopped(f"ClipSort couldn't read “{src.name}” from the card. {plain_error(e, name_file=False)} "
+            return Stopped(f"Clipdump couldn't read “{src.name}” from the card. {plain_error(e, name_file=False)} "
                            "The card may be damaged. Nothing half-copied was kept.")
         if gone:
             return Stopped(f"The primary drive “{ctx['source_label']}” was disconnected before the backup finished. "
                            "Plug it back in, then sync the backup again.")
-        return Stopped(f"ClipSort couldn't read “{src.name}” from the primary drive. {plain_error(e, name_file=False)}")
+        return Stopped(f"Clipdump couldn't read “{src.name}” from the primary drive. {plain_error(e, name_file=False)}")
 
     def _drive_stop(self, e: OSError, role: str, m: dict | None = None) -> Stopped:
         d = (m or self._ctx["m"])["destinations"][role]
@@ -1117,7 +1114,7 @@ class Offloader:
         try:
             m = load_manifest(path)
         except Exception as e:
-            return {"ok": False, "message": f"ClipSort couldn't read that offload record. {plain_error(e)}"}
+            return {"ok": False, "message": f"Clipdump couldn't read that offload record. {plain_error(e)}"}
         warning = self.undo_warning(m)
         if not confirm:
             return {"ok": False, "needs_confirmation": True, "message": warning}
@@ -1126,7 +1123,7 @@ class Offloader:
         try:
             return self._undo(load_manifest(path), path)
         except Exception as e:
-            return {"ok": False, "message": f"ClipSort couldn't read that offload record. {plain_error(e)}"}
+            return {"ok": False, "message": f"Clipdump couldn't read that offload record. {plain_error(e)}"}
         finally:
             self.undo_lock.release()
 
@@ -1187,7 +1184,7 @@ class Offloader:
         except FileNotFoundError:
             return "already gone"
         if not os.path.isfile(dst) or os.path.islink(dst):
-            return "not the file ClipSort copied"
+            return "not the file Clipdump copied"
         if st.st_size != f["size"]:
             return "changed size since it was copied"
         if not same_mtime(st.st_mtime_ns, f["mtime_ns"]):
@@ -1217,7 +1214,7 @@ class Offloader:
         try:
             m = load_manifest(manifest_path)
         except Exception as e:
-            return {"ok": False, "message": f"ClipSort couldn't read that offload record. {plain_error(e)}"}
+            return {"ok": False, "message": f"Clipdump couldn't read that offload record. {plain_error(e)}"}
         unverified = [f for f in m["files"] if "verified" not in f["drives"].values()]
         if unverified:
             n = len(unverified)

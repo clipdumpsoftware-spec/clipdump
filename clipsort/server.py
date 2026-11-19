@@ -111,7 +111,7 @@ class Api:
         self.organiser = organiser.Organiser()
         self.offloader = offload.Offloader()
         self.settings = load_settings()
-        # Move is a choice you make for each run, never something ClipSort starts up in
+        # Move is a choice you make for each run, never something Clipdump starts up in
         self.settings["action"] = "copy"
         self.presets, self._preset_notes = presets.load_store()
 
@@ -343,7 +343,7 @@ class Api:
         if not p:
             return {"ok": False, "message": "That preset no longer exists."}
         text = json.dumps(presets.export_data(p), indent=1, ensure_ascii=False)
-        filename = organiser.safe_name(p["name"], 60) + ".clipsort-preset.json"
+        filename = organiser.safe_name(p["name"], 60) + ".clipdump-preset.json"
         if not path:
             return {"ok": True, "text": text, "filename": filename}
         target = Path(path).expanduser()
@@ -367,15 +367,15 @@ class Api:
             f = Path(path).expanduser()
             try:
                 if f.stat().st_size > presets.MAX_IMPORT_BYTES:
-                    return {"ok": False, "message": "That file is too big to be a ClipSort preset."}
+                    return {"ok": False, "message": "That file is too big to be a Clipdump preset."}
                 text = f.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
-                return {"ok": False, "message": "That file couldn't be opened as a ClipSort preset."}
+                return {"ok": False, "message": "That file couldn't be opened as a Clipdump preset."}
         if not isinstance(text, str):
             return {"ok": False, "message": "Choose a preset file to import."}
         found, notes = presets.parse_import(text, self._preset_names())
         if not found:
-            return {"ok": False, "message": notes[0] if notes else "That file isn't a ClipSort preset."}
+            return {"ok": False, "message": notes[0] if notes else "That file isn't a Clipdump preset."}
         cfg = found["config"]
         if cfg["remember_destination"] and cfg["destination"] and not Path(cfg["destination"]).expanduser().is_dir():
             notes.append(f"Its destination ({cfg['destination']}) isn't on this Mac. Choose one after you apply it.")
@@ -456,14 +456,14 @@ class Api:
         return {"clips": clips, "sessions": self.scanner.sessions, "source": self.scanner.source}
 
     def profile_groups(self) -> dict:
-        """The profile pickers' lists: ClipSort's own, plus any names you've typed yourself."""
+        """The profile pickers' lists: Clipdump's own, plus any names you've typed yourself."""
         groups = dict(PROFILE_GROUPS)
         if self.settings.get("custom_profiles"):
             groups["Yours"] = list(self.settings["custom_profiles"])
         return groups
 
     def update_clips(self, ids: list, changes: dict):
-        """Apply edits from Review. A colour profile that isn't one of ClipSort's own (typed with
+        """Apply edits from Review. A colour profile that isn't one of Clipdump's own (typed with
         "Other…") is tidied with clean_profile_name() and remembered for the pickers. Returns the
         profile lists so the page can refresh them."""
         changes = dict(changes)
@@ -537,12 +537,12 @@ class Api:
         previous: dict[str, str] = {}
         if dest.is_dir():
             for folder, dirs, names in os.walk(dest):
-                dirs[:] = [d for d in dirs if d != organiser.RUNS_DIR]
+                dirs[:] = [d for d in dirs if d not in organiser.RUNS_DIRS]
                 rel = Path(folder).relative_to(dest)
                 files += [str(rel / n) for n in names if not n.startswith(".") and not n.endswith(".partial")]
                 if len(files) > 200_000:  # a whole drive was chosen: stop listing, collisions are still caught when copying
                     break
-            for run in sorted((dest / organiser.RUNS_DIR).glob("run-*.json")):
+            for run in organiser.run_files(dest, "run-*.json"):
                 try:
                     data = json.loads(run.read_text())
                 except Exception:
@@ -659,10 +659,9 @@ class Api:
 
     def history(self, destination: str | None = None):
         dest = Path(destination or self.settings.get("destination") or "").expanduser()
-        runs_dir = dest / organiser.RUNS_DIR
         out = []
-        if runs_dir.is_dir():
-            for f in sorted(runs_dir.glob("run-*.json"), reverse=True)[:20]:
+        if dest.is_dir():
+            for f in list(reversed(organiser.run_files(dest, "run-*.json")))[:20]:
                 try:
                     d = json.loads(f.read_text())
                     preset = d.get("preset") if isinstance(d.get("preset"), dict) else {}
@@ -777,7 +776,7 @@ class Api:
         return True
 
     # ---------------------------------------------------------------- scene tagging model
-    # The only network use in ClipSort besides the opt-in place names, and only when you press
+    # The only network use in Clipdump besides the opt-in place names, and only when you press
     # Download in Settings.
     def scene_model_status(self):
         return scenes.status()
@@ -793,7 +792,7 @@ class Api:
 
     # ---------------------------------------------------------------- licences
     def licences(self):
-        """The open-source parts bundled inside ClipSort, with their licence text (Settings › Licences)."""
+        """The open-source parts bundled inside Clipdump, with their licence text (Settings › Licences)."""
         return json.loads(resource_path("licences", "licences.json").read_text())
 
     def licence_text(self, file: str):
@@ -968,7 +967,7 @@ def make_server(api: Api, port: int = 0):
                 result = fn(**args) if isinstance(args, dict) else fn(*args)
                 return self._send(200, json.dumps({"ok": True, "data": result}, default=str).encode())
             except Exception as e:
-                print(f"ClipSort: {name} failed: {type(e).__name__}: {e}", file=sys.stderr)  # the details, for debugging
+                print(f"Clipdump: {name} failed: {type(e).__name__}: {e}", file=sys.stderr)  # the details, for debugging
                 return self._send(200, json.dumps({"ok": False, "error": plain_error(e)}).encode())
 
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)

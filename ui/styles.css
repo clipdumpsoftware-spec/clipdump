@@ -1,4 +1,4 @@
-/* ClipSort: quiet, editor-grade UI. Daylight and Night themes.
+/* Clipdump: quiet, editor-grade UI. Daylight and Night themes.
 
    How this file is organised
    1. Fonts (none bundled; the system fonts)
@@ -281,7 +281,7 @@ body {
 input, textarea { user-select: text; }
 button { font: inherit; color: inherit; }
 h1, h2, h3, h4 { font-weight: var(--w-bold); text-wrap: balance; }
-b, strong { font-weight: var(--w-bold); }   /* the browser default is 700; ClipSort stops at 600 */   /* titles break into even lines */
+b, strong { font-weight: var(--w-bold); }   /* the browser default is 700; Clipdump stops at 600 */   /* titles break into even lines */
 /* Running text: avoid a lone last word, and keep lines to a readable length (about 70 characters) */
 p, .hint, .note, .tgl small, .seg button small, .lic .use { text-wrap: pretty; }
 .lead, .tgl small, .modal p, .settings-body .hint { max-width: 70ch; }
@@ -325,12 +325,11 @@ kbd {
   margin: 0 calc(-1 * var(--s-3)) var(--s-4); padding: 0 var(--s-5);
   border-bottom: var(--bw) solid var(--line);
 }
+/* The app icon in miniature: a blue tile with the four clips in white. The shapes come from
+   assets/clipdump-mark.svg (scripts/make_icons.py copies them in); only the colours live here. */
 .logo { width: var(--h-md); height: var(--h-md); border-radius: var(--r-2); display: grid; place-items: center; flex: none;
-  background: var(--panel); border: var(--bw) solid var(--line-2); color: var(--text); }
-.logo svg { width: var(--s-5); height: var(--s-5); }
-/* The mark's shapes come from assets/logo.svg (scripts/make_icons.py copies them in); only its colours live here */
-.logo-ink { fill: none; stroke: currentColor; }
-.logo-accent { fill: var(--accent-line); }   /* the brighter blue, so the mark doesn't sink into the dark sidebar */
+  background: var(--accent); color: var(--on-accent); }
+.logo svg { height: calc(var(--s-5) - var(--s-1) / 2); width: auto; fill: currentColor; }   /* 22px: the icon's bars fill 69% of its tile */
 .brand-name { font-weight: var(--w-bold); font-size: var(--t-md); line-height: var(--lh-sm); }
 .brand-sub { color: var(--muted); font-size: var(--t-xs); line-height: var(--lh-xs); }
 

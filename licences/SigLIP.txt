@@ -5,13 +5,13 @@ ONNX conversion (8-bit): https://huggingface.co/Xenova/siglip-base-patch16-224
 
 Licensed under the Apache License, Version 2.0 (full text below).
 
-This model is NOT included in ClipSort. If you choose "Download scene tagging model" in
-Settings, ClipSort downloads these unmodified files and checks their SHA-256 fingerprints:
+This model is NOT included in Clipdump. If you choose "Download scene tagging model" in
+Settings, Clipdump downloads these unmodified files and checks their SHA-256 fingerprints:
   vision_model_int8.onnx  6d00762fcb4aef9bdee1b886fcccc7df466f9eae321e180f97d88e24fa13ac72
   text_model_int8.onnx    9cb5102160e2a2b90c0a999ed6c2b4090865c9d5aa08f09cd10993ad9b38bd5f
   spiece.model            1e5036bed065526c3c212dfbe288752391797c4bb1a284aa18c9a0b23fcaf8ec
-They are stored in ~/Library/Application Support/ClipSort/scene_model and can be removed in
-Settings. ClipSort uses the model only to suggest scene tags, on this Mac.
+They are stored in ~/Library/Application Support/Clipdump/scene_model and can be removed in
+Settings. Clipdump uses the model only to suggest scene tags, on this Mac.
 
 ========================================================================
 

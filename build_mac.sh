@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds a standalone ClipSort.app (and a .dmg) for Apple silicon Macs running macOS 12 or later.
+# Builds a standalone Clipdump.app (and a .dmg) for Apple silicon Macs running macOS 12 or later.
 # To sell it, run sign_and_notarise.sh afterwards so Gatekeeper lets buyers open it.
 # Run on your Mac:   bash build_mac.sh
 set -e
@@ -10,12 +10,12 @@ PY=.venv/bin/python
 if command -v uv >/dev/null 2>&1; then uv pip install --python $PY pyinstaller; else $PY -m pip install pyinstaller; fi
 
 # 1. App icon (.icns).
-#    First redraw assets/icon.png (and the sidebar logo + favicon) from the master, assets/logo.svg,
+#    First copy the brand icon to assets/icon.png (and make the favicon and sidebar mark) from the files in assets/,
 #    so the app can never ship an icon that's out of date. Then shrink it to every size macOS
 #    asks for (16, 32, 128, 256 and 512, each also at @2x) with macOS's built-in sips + iconutil.
 $PY scripts/make_icons.py
 [ -f assets/icon.png ] || { echo "ERROR: assets/icon.png is missing (scripts/make_icons.py should have made it)"; exit 1; }
-ICONSET=build/ClipSort.iconset
+ICONSET=build/Clipdump.iconset
 rm -rf "$ICONSET"; mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do
   sips -z $s $s assets/icon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
@@ -27,21 +27,21 @@ for s in 16 32 128 256 512; do
     [ -s "$ICONSET/$f" ] || { echo "ERROR: icon size $f wasn't made"; exit 1; }
   done
 done
-iconutil -c icns "$ICONSET" -o build/ClipSort.icns
-[ -s build/ClipSort.icns ] || { echo "ERROR: build/ClipSort.icns wasn't made"; exit 1; }
+iconutil -c icns "$ICONSET" -o build/Clipdump.icns
+[ -s build/Clipdump.icns ] || { echo "ERROR: build/Clipdump.icns wasn't made"; exit 1; }
 
 # 2. Bundle Python + libraries + ffmpeg + MediaInfo + ExifTool + the UI into one .app.
-#    The recipe (files to include, Info.plist, minimum macOS) is in ClipSort.spec.
-$PY -m PyInstaller --noconfirm --clean ClipSort.spec
+#    The recipe (files to include, Info.plist, minimum macOS) is in Clipdump.spec.
+$PY -m PyInstaller --noconfirm --clean Clipdump.spec
 
 # 3. A .dmg for sharing: the app plus a shortcut to Applications, so people can drag it across.
 #    (This one is unsigned. sign_and_notarise.sh makes the signed .dmg you sell.)
-rm -rf build/dmg dist/ClipSort.dmg
+rm -rf build/dmg dist/Clipdump.dmg
 mkdir -p build/dmg
-cp -R dist/ClipSort.app build/dmg/
+cp -R dist/Clipdump.app build/dmg/
 ln -s /Applications build/dmg/Applications
-hdiutil create -volname ClipSort -srcfolder build/dmg -ov -format UDZO dist/ClipSort.dmg >/dev/null
+hdiutil create -volname Clipdump -srcfolder build/dmg -ov -format UDZO dist/Clipdump.dmg >/dev/null
 
 echo ""
-echo "Built: dist/ClipSort.app  (drag it into /Applications)"
-[ -f dist/ClipSort.dmg ] && echo "       dist/ClipSort.dmg  (for sharing)"
+echo "Built: dist/Clipdump.app  (drag it into /Applications)"
+[ -f dist/Clipdump.dmg ] && echo "       dist/Clipdump.dmg  (for sharing)"

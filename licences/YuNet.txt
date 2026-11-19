@@ -1,7 +1,7 @@
 YuNet face detection model (face_detection_yunet_2023mar.onnx)
 https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
 
-ClipSort uses this model, unmodified, to find where faces are in a few frames of each clip
+Clipdump uses this model, unmodified, to find where faces are in a few frames of each clip
 when auto-tagging is switched on. It detects faces only; it cannot recognise who anyone is.
 The model file is inside the app at Contents/Resources/models.
 
