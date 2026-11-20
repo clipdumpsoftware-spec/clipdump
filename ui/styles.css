@@ -30,6 +30,12 @@
   --press: #3a3a3d;            /* a button while it's held down: one step past hover */
   --text: #ececee;             /* 11:1 or better on every surface */
   --card-ring: #ececee;        /* the active card's 2px ring (the text colour) */
+  --roll-a-bg: #4292f7;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
+  --roll-a-text: #1d1d1f;       /* the A on it (Night: near-black; white on the lighter blue is only ~3:1) */
+  --roll-a-press: #5a9ff8;      /* that fill while held down */
+  --roll-b-line: #4292f7;       /* B chosen: a 1.5px accent outline */
+  --roll-b-text: #80b7ff;       /* ...accent text */
+  --roll-b-bg: #252527;         /* ...on the panel colour */
   --text-2: #c5c5c7;
   --muted: #a5a5a7;            /* still 5.2:1 on the lightest surface */
   --accent: #0066CC;           /* faces with white text on them: the primary button, the active step */
@@ -76,6 +82,12 @@
   --press: #e2e2e4;
   --text: #1d1d1f;
   --card-ring: #1d1d1f;        /* the active card's 2px ring (the text colour) */
+  --roll-a-bg: #0066cc;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
+  --roll-a-text: #ffffff;       /* the A on it (Night: near-black; white on the lighter blue is only ~3:1) */
+  --roll-a-press: #005abf;      /* that fill while held down */
+  --roll-b-line: #0066cc;       /* B chosen: a 1.5px accent outline */
+  --roll-b-text: #005dcd;       /* ...accent text */
+  --roll-b-bg: #ffffff;         /* ...on the panel colour */
   --text-2: #404042;
   --muted: #5e5e60;            /* 5.4:1 on the sidebar, so small grey text stays readable */
   --accent: #0066CC;
@@ -124,6 +136,12 @@
   --press: #e2e2e4;
   --text: #1d1d1f;
   --card-ring: #1d1d1f;        /* the active card's 2px ring (the text colour) */
+  --roll-a-bg: #0066cc;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
+  --roll-a-text: #ffffff;       /* the A on it (Night: near-black; white on the lighter blue is only ~3:1) */
+  --roll-a-press: #005abf;      /* that fill while held down */
+  --roll-b-line: #0066cc;       /* B chosen: a 1.5px accent outline */
+  --roll-b-text: #005dcd;       /* ...accent text */
+  --roll-b-bg: #ffffff;         /* ...on the panel colour */
   --text-2: #404042;
   --muted: #5e5e60;
   --accent: #0066CC;
@@ -575,8 +593,8 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .fopt .cnt { font: var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
 .dot { width: var(--s-2); height: var(--s-2); border-radius: var(--r-round); flex: none; }
 /* Roll in the filters: A-Roll a filled accent dot, B-Roll a hollow ring (shape, not hue, tells them apart) */
-.dot.a { background: var(--accent-line); }
-.dot.b { border: var(--bw) solid var(--muted); }
+.dot.a { background: var(--roll-a-bg); }
+.dot.b { border: calc(var(--bw) * 1.5) solid var(--roll-b-line); }   /* the same blue outline as a chosen B */
 .fopt > .i { color: var(--muted); }
 
 /* Middle column: the cards scroll, the selection bar stays below them */
@@ -685,11 +703,26 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .cam { color: var(--text-2); font-size: var(--t-xs); line-height: var(--lh-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ab button { font: var(--w-bold) var(--t-xs)/1 var(--font-ui); width: var(--h-sm); height: calc(var(--h-sm) - 2 * var(--bw)); }
-/* The chosen side of an A/B control is a raised face, the same for A and B: the letter says which.
-   Roll is never shown by hue (fill and outline mark it where a dot is used, in the filters). */
-.ab button.on, .seg-sm button.on, .sel-seg button.on {
-  background: var(--panel); color: var(--text); box-shadow: inset 0 0 0 var(--bw) var(--line-2);
+/* Roll toggles (on each card and in the inspector): the chosen side is always blue, and fill
+   against outline says which,
+   like the filters' filled dot (A) and hollow ring (B). The letter is always there, so colour is
+   never the only signal. The outline is an inset ring, so no state changes any size. The frame
+   doesn't clip here, so the focus ring sits outside the button where it's always visible. */
+.card .ab, #ins-roll { overflow: visible; }
+.card .ab button, #ins-roll button { position: relative; color: var(--muted); }
+.card .ab button:first-child, #ins-roll button:first-child { border-radius: calc(var(--r-1) - var(--bw)) 0 0 calc(var(--r-1) - var(--bw)); }
+.card .ab button:last-child, #ins-roll button:last-child { border-radius: 0 calc(var(--r-1) - var(--bw)) calc(var(--r-1) - var(--bw)) 0; }
+.card .ab button:not(.on):hover, #ins-roll button:not(.on):hover { background: var(--hover); color: var(--text); }
+.card .ab button:not(.on):active, #ins-roll button:not(.on):active { background: var(--press); color: var(--text); }
+.card .ab button.on[data-roll="A-Roll"], #ins-roll button.on[data-roll="A-Roll"] { background: var(--roll-a-bg); color: var(--roll-a-text); box-shadow: none; }
+.card .ab button.on[data-roll="A-Roll"]:active, #ins-roll button.on[data-roll="A-Roll"]:active { background: var(--roll-a-press); }
+.card .ab button.on[data-roll="B-Roll"], #ins-roll button.on[data-roll="B-Roll"] {
+  background: var(--roll-b-bg); color: var(--roll-b-text);
+  box-shadow: inset 0 0 0 calc(var(--bw) * 1.5) var(--roll-b-line);   /* 1.5px, drawn inside: takes no space */
 }
+.card .ab button.on[data-roll="B-Roll"]:active, #ins-roll button.on[data-roll="B-Roll"]:active { background: var(--press); }
+.card .ab button:focus-visible, #ins-roll button:focus-visible { outline-offset: var(--bw); z-index: 1; }   /* outside the button, above its neighbour */
+/* The bottom bar's A-Roll / B-Roll are actions on the ticked clips, not a state: never shown as chosen. */
 .tag { display: inline-flex; align-items: center; height: var(--h-sm); padding: 0 var(--s-2); border-radius: var(--r-1);
   font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font-ui); flex: none; }
 .tag.Stills, .tag.Audio { gap: var(--s-1); background: var(--panel-2); color: var(--text-2); box-shadow: inset 0 0 0 var(--bw) var(--line); }
@@ -826,7 +859,6 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .sel-seg button:hover { background: var(--hover); }
 .sel-seg button:focus-visible { outline-offset: calc(-1 * var(--ring-w)); }   /* inside, since the frame clips */
 /* Lit when every selected clip has that roll */
-.sel-seg button.on kbd { background: transparent; border-color: currentColor; color: inherit; }
 .sel-seg button[aria-disabled="true"] { color: var(--muted); cursor: default; }
 .sel-seg button[aria-disabled="true"]:hover { background: none; }
 .selbar.compact .sel-seg button { padding: 0 var(--s-2); }
@@ -1365,7 +1397,13 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 }
 .viewer-marks button:hover { border-color: var(--hover-line); color: var(--text); }
 .viewer-marks button:disabled { opacity: var(--o-disabled); cursor: default; }
-.viewer-marks button.on[data-mark="A-Roll"], .viewer-marks button.on[data-mark="B-Roll"] { background: var(--panel-2); border-color: var(--text-2); color: var(--text); }
+/* Same rule as the roll toggles: A chosen = accent fill, B chosen = 1.5px accent outline (1px border + 0.5px inside) */
+.viewer-marks button.on[data-mark="A-Roll"] { background: var(--roll-a-bg); border-color: var(--roll-a-bg); color: var(--roll-a-text); }
+.viewer-marks button.on[data-mark="B-Roll"] {
+  background: var(--roll-b-bg); border-color: var(--roll-b-line); color: var(--roll-b-text);
+  box-shadow: inset 0 0 0 calc(var(--bw) / 2) var(--roll-b-line);
+}
+.viewer-marks button.on[data-mark="A-Roll"] kbd, .viewer-marks button.on[data-mark="B-Roll"] kbd { background: transparent; border-color: currentColor; color: inherit; }
 .viewer-marks button.on[data-mark="exclude"] { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 .viewer[data-kind="photo"] .viewer-bar, .viewer[data-kind="photo"] .viewer-keys > span:not(:last-child) { display: none; }
 

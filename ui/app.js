@@ -732,8 +732,8 @@ function cardHtml(c) {
   if (c.duplicate_of) badges.push(`<span class="badge dup" title="Identical file found elsewhere">${icon("dup", "sm")}Dup</span>`);
   const manual = c.roll_override ? '<span class="edited" title="Changed by you"></span>' : "";
   const rollCtl = c.media_type === "video"
-    ? `<div class="ab" title="${c.roll_override ? "Set by you" : `Auto: ${Math.round((c.speech_ratio || 0) * 100)}% speech`}">${manual ? "" : ""}
-        <button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}">A</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}">B</button></div>`
+    ? `<div class="ab" role="group" aria-label="Roll for ${esc(c.name)}" title="${c.roll_override ? "Set by you" : `Auto: ${Math.round((c.speech_ratio || 0) * 100)}% speech`}">${manual ? "" : ""}
+        <button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}" aria-pressed="${r === "A-Roll"}" aria-label="A-Roll">A</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}" aria-pressed="${r === "B-Roll"}" aria-label="B-Roll">B</button></div>`
     : `<span class="tag ${r}">${icon(r === "Stills" ? "photo" : "audio", "sm")}${r}</span>`;
   const ticked = S.selected.has(c.id);
   // The tick box (top-left of the picture) adds or removes this clip from the selection without
@@ -837,8 +837,7 @@ function renderSelection() {
   $$("#sel-roll .roll-btn").forEach((b) => {
     const r = b.dataset.bulk, key = r[0];
     const on = rolls.size === 1 && rolls.has(r);
-    b.classList.toggle("on", on);
-    b.setAttribute("aria-pressed", String(on));
+    b.classList.toggle("on", on);   // not styled: these buttons are actions (see styles.css)
     if (!t) setBarButton(b, false, `Click or tick clips first, then set them to ${r} (shortcut ${key})`);
     else if (!videos.length) setBarButton(b, false, "A-Roll and B-Roll only apply to video clips");
     else setBarButton(b, true, `Set ${whoVideo} to ${r} (${key})`);
@@ -1563,7 +1562,7 @@ function renderInspector() {
     ${c.error ? `<p class="hint is-err">Couldn't fully read this file: ${esc(c.error)}</p>` : ""}
     ${c.media_type === "video" ? `
     <div class="ins-sec"><h4>Roll</h4>
-      <div class="seg-sm" id="ins-roll"><button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}">A-Roll</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}">B-Roll</button></div>
+      <div class="seg-sm" id="ins-roll" role="group" aria-label="Roll"><button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}" aria-pressed="${r === "A-Roll"}">A-Roll</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}" aria-pressed="${r === "B-Roll"}">B-Roll</button></div>
       <div class="meter"><div class="meter-fg" style="width:${sp}%"></div><div class="meter-th" style="left:30%" title="A-Roll threshold"></div></div>
       <div class="muted small">${sp}% sustained speech · ${c.roll_override ? "set by you" : "auto-detected"}</div>
       ${needsRollCheck(c) ? `<div class="note is-warn">${icon("warn", "sm")} ${esc(rollCheckReason(c))}. Pick A-Roll or B-Roll to confirm.</div>` : ""}
