@@ -65,10 +65,11 @@ PRESET_KEYS = tuple(BASE)
 BUILTINS = [
     {"id": "builtin-default", "name": "General shoot",
      "about": f"Shoot › A/B Roll › Orientation. How {APP_NAME} has always organised.",
-     "config": {}},
+     # Personal footage: no project or client fields (Organise offers "+ Add project and client")
+     "config": {"job_fields": []}},
     {"id": "builtin-client", "name": "Client project",
      "about": "Client › Project › Shoot › A/B Roll › Orientation. Client and Project are skipped while empty.",
-     "config": {"levels": ["client", "project", "shoot", "roll", "orientation"]}},
+     "config": {"levels": ["client", "project", "shoot", "roll", "orientation"], "job_fields": list(JOB_FIELDS)}},
 ]
 DEFAULT_ID = "builtin-default"   # General shoot: used on a fresh install and whenever nothing else fits
 BUILTIN_IDS = {b["id"] for b in BUILTINS}

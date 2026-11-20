@@ -32,6 +32,8 @@ A_ROLL_MIN_SECONDS = 2.5  # ... and at least 2.5 s of it
 # (10 interview, 10 crowd, 7 quiet B-roll) and checked on 17 park B-roll clips, whose wind and traffic
 # make pauses, so a flat level alone marks background sound. See tools/roll_report.py to measure more.
 AMBIENT_MAX_VARIATION_DB = 5.0       # loudness that stays within ~5 dB sounds like background -> B-Roll, needs a check
+AMBIENT_CLEAR_MAX_VARIATION_DB = 4.0 # ...and within 4 dB it's clearly background (crowds, fireworks: 1.8-3.2 dB) -> plain B-Roll, no check
+AMBIENT_CLEAR_CONFIDENCE = 0.8       # shown as fairly sure; the inspector says why (scanner sets roll_note)
 FOREGROUND_MIN_PAUSE = 0.12          # someone talking: pauses in at least 12% of frames,
 FOREGROUND_MIN_VARIATION_DB = 7.0    # loudness that swings by at least 7 dB,
 FOREGROUND_MIN_GAP_DB = 10.0         # and speech at least 10 dB above the pauses -> A-Roll, confident
@@ -240,12 +242,25 @@ def analyse(path: str, duration: float | None, has_audio: bool) -> dict:
     }
 
 
+def enough_speech(speech: dict) -> bool:
+    """The two old rules: enough of the clip is sustained speech, and there's enough of it."""
+    return speech.get("speech_ratio", 0.0) >= A_ROLL_RATIO and speech.get("speech_seconds", 0.0) >= A_ROLL_MIN_SECONDS
+
+
+def is_clear_ambient(speech: dict) -> bool:
+    """Lots of "speech", but the loudness barely moves: the steady murmur of a crowd, not a person.
+    classify_roll() makes these plain B-Roll, and the inspector explains why (scanner.roll_note)."""
+    spread = speech.get("speech_level_variation_db")
+    return enough_speech(speech) and spread is not None and spread < AMBIENT_CLEAR_MAX_VARIATION_DB
+
+
 def classify_roll(media_type: str, speech: dict) -> tuple[str, float, bool]:
     """Return (roll, confidence 0-1, needs_check).
 
     Photos, audio and clips with little speech are decided exactly as before, and never need a
     check. A clip with enough speech to be A-Roll is then sorted three ways by the measurements:
       foreground speech (pauses, a swinging level, speech standing out)  -> A-Roll, confident
+      clearly ambient (a very flat level: crowds, fireworks)             -> B-Roll, no check
       ambient speech (a flat level, like a crowd or wind)                 -> B-Roll, needs a check
       anything in between                                               -> A-Roll, needs a check
     """
@@ -254,8 +269,7 @@ def classify_roll(media_type: str, speech: dict) -> tuple[str, float, bool]:
     if media_type == "audio":
         return "Audio", 1.0, False
     r = speech.get("speech_ratio", 0.0)
-    secs = speech.get("speech_seconds", 0.0)
-    if not (r >= A_ROLL_RATIO and secs >= A_ROLL_MIN_SECONDS):
+    if not enough_speech(speech):
         # How far below the speech threshold it is. A short clip can be full of speech and still be
         # B-Roll (under A_ROLL_MIN_SECONDS), which would push this below 0, so it stops at 0.
         conf = max(0.0, min(1.0, 0.6 + (A_ROLL_RATIO - r)))
@@ -264,6 +278,8 @@ def classify_roll(media_type: str, speech: dict) -> tuple[str, float, bool]:
     pause = speech.get("pause_share")
     spread = speech.get("speech_level_variation_db")
     gap = speech.get("speech_gap_db")
+    if is_clear_ambient(speech):
+        return "B-Roll", AMBIENT_CLEAR_CONFIDENCE, False
     if spread is not None and spread < AMBIENT_MAX_VARIATION_DB:
         return "B-Roll", CHECK_MAX_CONFIDENCE, True
     if (pause is not None and spread is not None and gap is not None and pause >= FOREGROUND_MIN_PAUSE

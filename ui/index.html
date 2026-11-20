@@ -295,59 +295,35 @@
               </button>
               <div class="menu down preset-menu hidden" id="menu-preset" role="menu" aria-label="Presets"></div>
             </div>
-            <span class="preset-mod hidden" id="preset-mod" title="">Modified</span>
-            <button class="btn sm hidden" id="btn-preset-update">Update preset</button>
+            <!-- After a change the picker reads "Custom"; Update names the preset it would overwrite -->
+            <button class="btn sm hidden preset-update" id="btn-preset-update">Update preset</button>
             <button class="btn sm hidden" id="btn-preset-save">Save as new</button>
           </div>
         </div>
-        <div class="tb-right"><button class="btn primary" id="btn-run"><svg class="i sm"><use href="#i-organise"/></svg><span id="btn-run-label">Organise</span></button></div>
       </header>
       <div class="org-body">
         <!-- "Organising 65 of 71 clips. 6 excluded, 0 duplicates": a row of its own above the panels,
              so the toast at the top of the window never covers it -->
         <div class="summary org-summary" id="org-summary"></div>
+        <!-- The settings column: the sections scroll, the run bar stays docked under them -->
+        <div class="org-col">
+        <!-- Collapsible sections (an accordion). A closed one shows what it is set to in its header;
+             renderSections() in app.js opens and closes them and fills in the summaries -->
         <div class="org-config">
-          <div class="panel">
-            <div class="panel-h"><span>Job</span>
-              <span class="job-show" role="group" aria-label="Job fields to show">
-                <button class="chip" data-field="client" aria-pressed="true">Client</button>
-                <button class="chip" data-field="project" aria-pressed="true">Project</button>
-                <button class="chip" data-field="job_ref" aria-pressed="true">Reference</button>
-              </span></div>
-            <div class="job-grid" id="job-grid">
-              <div class="field" data-job="client"><label for="job-client">Client</label>
-                <input id="job-client" class="input" list="recent-clients" placeholder="e.g. Acme Films" spellcheck="false" autocomplete="off"></div>
-              <div class="field" data-job="project"><label for="job-project">Project</label>
-                <input id="job-project" class="input" list="recent-projects" placeholder="e.g. Spring Launch" spellcheck="false" autocomplete="off"></div>
-              <div class="field wide" data-job="job_ref"><label for="job-ref">Job number / reference</label>
-                <input id="job-ref" class="input" placeholder="e.g. J-1042" spellcheck="false" autocomplete="off"></div>
-            </div>
-            <datalist id="recent-clients"></datalist>
-            <datalist id="recent-projects"></datalist>
-            <p class="hint" id="job-hint">Used for the Client and Project folders and in file names. Leave empty to skip them.</p>
-          </div>
-
           <!-- Each shoot's folder is "{date} {title}". Filled in by renderShootRows() in app.js -->
-          <div class="panel">
-            <div class="panel-h"><span>Shoots</span></div>
+          <div class="panel sec" data-sec="shoots">
+            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-shoots" aria-expanded="false" aria-controls="sec-shoots"><span class="sec-title">Shoots</span><span class="sec-sum" id="sum-shoots"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
+            <div class="sec-body" id="sec-shoots" role="region" aria-labelledby="sec-btn-shoots"><div class="sec-inner">
             <p class="hint">Each shoot's folder is its date plus a title. Leave a title empty for the automatic name.</p>
             <div class="shoot-rows" id="shoot-rows"></div>
             <p class="hint" id="shoots-idle"></p>
+            </div></div>
           </div>
 
-          <div class="panel">
-            <div class="panel-h"><span>Destination</span></div>
-            <div class="dest-row">
-              <input id="dest-path" class="input" placeholder="Choose where the organised library goes" spellcheck="false">
-              <button class="btn" id="btn-choose-dest"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
-            </div>
-            <p class="hint" id="dest-hint">A folder on the same drive (e.g. T7/Library) makes moving instant.</p>
-            <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Saved with the preset and set again when you apply it</small></span></label>
-          </div>
-
-          <div class="panel">
-            <div class="panel-h"><span>Folder structure</span><button class="link" id="btn-reset-levels">Reset</button></div>
-            <p class="hint">Drag to reorder. Each level becomes a folder.</p>
+          <div class="panel sec" data-sec="folders">
+            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-folders" aria-expanded="false" aria-controls="sec-folders"><span class="sec-title">Folder structure</span><span class="sec-sum" id="sum-folders"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
+            <div class="sec-body" id="sec-folders" role="region" aria-labelledby="sec-btn-folders"><div class="sec-inner">
+            <div class="sec-row"><p class="hint">Drag to reorder. Each level becomes a folder.</p><button class="link" id="btn-reset-levels">Reset</button></div>
             <div class="levels" id="levels"></div>
             <div class="add-levels" id="add-levels"></div>
             <div class="field root-field">
@@ -355,10 +331,34 @@
               <input id="root-folder" class="input mono" placeholder="{client} - {project}" spellcheck="false" autocomplete="off">
             </div>
             <p class="hint">One folder around everything, named from <span class="mono">{client}</span>, <span class="mono">{project}</span> and <span class="mono">{job}</span>.</p>
+            </div></div>
           </div>
 
-          <div class="panel">
-            <div class="panel-h"><span>File names</span></div>
+          <div class="panel sec" data-sec="job">
+            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-job" aria-expanded="false" aria-controls="sec-job"><span class="sec-title">Project and client <span class="sec-opt">(optional)</span></span><span class="sec-sum" id="sum-job"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
+            <div class="sec-body" id="sec-job" role="region" aria-labelledby="sec-btn-job"><div class="sec-inner">
+            <div class="job-grid" id="job-grid">
+              <!-- Shown fields have a × to remove them; removed ones come back as "+ Client" chips (#add-job) -->
+              <div class="field" data-job="client"><div class="job-label"><label for="job-client">Client</label><button class="rm job-rm" data-hide="client" title="Remove this field" aria-label="Remove the Client field"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+                <input id="job-client" class="input" list="recent-clients" placeholder="e.g. Acme Films" spellcheck="false" autocomplete="off"></div>
+              <div class="field" data-job="project"><div class="job-label"><label for="job-project">Project</label><button class="rm job-rm" data-hide="project" title="Remove this field" aria-label="Remove the Project field"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+                <input id="job-project" class="input" list="recent-projects" placeholder="e.g. Spring Launch" spellcheck="false" autocomplete="off"></div>
+              <div class="field wide" data-job="job_ref"><div class="job-label"><label for="job-ref">Job number / reference</label><button class="rm job-rm" data-hide="job_ref" title="Remove this field" aria-label="Remove the reference field"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+                <input id="job-ref" class="input" placeholder="e.g. J-1042" spellcheck="false" autocomplete="off"></div>
+            </div>
+            <div class="add-levels add-job" id="add-job"></div>
+            <datalist id="recent-clients"></datalist>
+            <datalist id="recent-projects"></datalist>
+            <p class="hint" id="job-hint">Used for the Client and Project folders and in file names. Leave empty to skip them.</p>
+            </div></div>
+          </div>
+
+          <!-- Shown instead of the section above while the preset has no job fields (General shoot) -->
+          <div class="sec-add hidden" id="job-add-row"><button class="link" id="btn-add-job">+ Add project and client</button><span class="hint">For client work: names folders and files after the job</span></div>
+
+          <div class="panel sec" data-sec="names">
+            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-names" aria-expanded="false" aria-controls="sec-names"><span class="sec-title">File names</span><span class="sec-sum" id="sum-names"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
+            <div class="sec-body" id="sec-names" role="region" aria-labelledby="sec-btn-names"><div class="sec-inner">
             <label class="tgl"><input type="checkbox" id="opt-rename_files"><span class="sw"></span><span><b>Rename files</b><small id="rename-sub">Off: files keep the camera's name</small></span></label>
             <!-- Only while Rename files is off: with a template, specs come from the "Camera name + specs" template -->
             <label class="tgl" id="spec-tgl"><input type="checkbox" id="opt-tag_filenames"><span class="sw"></span><span><b>Add specs to the camera's name</b><small>P1000101_4K_24p_VLog.MOV</small></span></label>
@@ -383,10 +383,24 @@
                 </div>
               </div>
             </div>
+            </div></div>
           </div>
 
-          <div class="panel">
-            <div class="panel-h"><span>What to do with files</span></div>
+          <div class="panel sec" data-sec="destination">
+            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-destination" aria-expanded="false" aria-controls="sec-destination"><span class="sec-title">Destination</span><span class="sec-sum" id="sum-destination"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
+            <div class="sec-body" id="sec-destination" role="region" aria-labelledby="sec-btn-destination"><div class="sec-inner">
+            <div class="dest-row">
+              <input id="dest-path" class="input" placeholder="Choose where the organised library goes" spellcheck="false">
+              <button class="btn" id="btn-choose-dest"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
+            </div>
+            <p class="hint" id="dest-hint">A folder on the same drive (e.g. T7/Library) makes moving instant.</p>
+            <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Saved with the preset and set again when you apply it</small></span></label>
+            </div></div>
+          </div>
+
+          <div class="panel sec" data-sec="action">
+            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-action" aria-expanded="false" aria-controls="sec-action"><span class="sec-title">What to do with files</span><span class="sec-sum" id="sum-action"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
+            <div class="sec-body" id="sec-action" role="region" aria-labelledby="sec-btn-action"><div class="sec-inner">
             <div class="seg" id="seg-action">
               <button data-action="copy" class="on"><b>Copy</b><small>Originals stay put. Safest.</small></button>
               <button data-action="move"><b>Move</b><small>No extra space. Undoable.</small></button>
@@ -397,7 +411,14 @@
               <label class="tgl"><input type="checkbox" id="opt-verify"><span class="sw"></span><span><b>Verify copies</b><small>Checksum every file (slower, bulletproof)</small></span></label>
               <label class="tgl"><input type="checkbox" id="opt-export_csv"><span class="sw"></span><span><b>Export catalogue + DaVinci Resolve CSV</b><small>Keywords per clip, ready to import into the Media Pool</small></span></label>
             </div>
+            </div></div>
           </div>
+        </div>
+        <!-- Under "What to do with files": "Copy 65 clips to …", or why the button can't run yet -->
+        <div class="org-runbar">
+          <span class="run-line" id="run-line" aria-live="polite"></span>
+          <button class="btn primary" id="btn-run" aria-describedby="run-line"><svg class="i sm"><use href="#i-organise"/></svg><span id="btn-run-label">Organise</span></button>
+        </div>
         </div>
 
         <div class="org-preview panel">

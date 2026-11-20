@@ -41,7 +41,7 @@ A desktop app that sorts creator footage into a clean folder library. Point it a
   - Built in, read-only (you can duplicate them): **General shoot** (Shoot › A/B Roll › Orientation, how clipdump has always organised, and what a fresh install starts with) and **Client project** (Client › Project › Shoot › A/B Roll › Orientation, with Client and Project skipped while empty).
   - Earlier versions also had *City / reels B-roll* and *Travel / holiday*. Copies you made of them keep working, and if one was your last-used or import preset, clipdump quietly switches to *General shoot*.
   - Your own: **Save as new**, **Update preset**, **Rename**, **Duplicate** and **Delete** (with Undo). Names are unique, ignoring upper/lower case, and up to 60 characters.
-  - Change anything after choosing a preset and it says **Modified**, with *Update preset* and *Save as new*. Switching away from unsaved changes asks first.
+  - Change anything after choosing a preset and the picker reads **Custom**, with *Update “<preset name>”* (your own presets) and *Save as new*. Switching away from unsaved changes asks first.
   - A preset never stores Copy or Move (applying one always sets Copy), the Client, Project or reference you typed, or the scan settings. The destination is only stored if you turn on *Remember with preset*.
   - The preset you used last is applied when clipdump reopens. One preset can be marked **Use for new imports**; a new scan switches to it, unless you have unsaved changes.
   - **Export** / **Import** a preset as a small `.json` file to back it up or share it with another Mac. Imported files are checked: unknown settings and folder levels are left out, with a note saying what changed.

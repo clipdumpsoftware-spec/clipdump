@@ -57,7 +57,7 @@ DEFAULT_SETTINGS = {
     "recent_projects": [],
     "custom_profiles": [],           # colour profile names typed with "Other…" (newest first)
     # Organise presets (presets.py). The presets themselves live in presets.json.
-    "job_fields": ["client", "project", "job_ref"],  # which job fields the Organise screen shows
+    "job_fields": [],                # which job fields the Organise screen shows (none, like the General shoot preset)
     "remember_destination": False,   # on: saving a preset also saves the destination
     # The built-in player (Review inspector and the larger preview)
     "player_volume": 1.0,            # 0-1. Sound is on by default: hearing a clip is how you tell A-Roll from B-Roll
@@ -65,18 +65,21 @@ DEFAULT_SETTINGS = {
     "preview_hint_seen": False,      # the one-time "Hover to scrub · Space to play" tip has been shown
     "inspector_width": None,         # Review inspector width in px after you drag its edge; None = the standard size
     "inspector_collapsed": False,    # Review inspector folded down to a slim strip, for more room for the clips
+    # Organise: which settings sections you left open (None = never visited, so Shoots and Folder structure open)
+    "organise_open": None,
     # Card offload: the drives last used, and every primary folder used (for Settings › History)
     "offload_primary": "",
     "offload_backup": "",
     "offload_roots": [],
 }
 INSPECTOR_WIDTH_RANGE = (280, 560)  # the same limits as INS_MIN / INS_MAX in app.js
+ORGANISE_SECTIONS = ("shoots", "folders", "job", "names", "destination", "action")  # data-sec in index.html, in screen order
 RECENT_LIMIT = 8  # how many recent Clients and Projects to offer
 
 CLIP_FIELDS = (
     "id", "name", "path", "folder", "ext", "size", "media_type", "duration", "width", "height", "fps",
     "fps_label", "codec", "bit_depth", "chroma", "camera", "orientation", "resolution", "profile", "profile_source",
-    "profile_override", "roll_auto", "roll_confidence", "roll_needs_check", "roll_override", "created", "gps", "thumb",
+    "profile_override", "roll_auto", "roll_confidence", "roll_needs_check", "roll_note", "roll_override", "created", "gps", "thumb",
     "session_id", "misfire", "duplicate_of", "excluded", "has_audio", "error", "strip",
     "autotag", "tag_override",
 )
@@ -145,6 +148,9 @@ class Api:
                     v = None
             if k == "inspector_collapsed":
                 v = bool(v)
+            if k == "organise_open":
+                # Only the six section names, each once; anything else from the page is ignored
+                v = [s for s in ORGANISE_SECTIONS if isinstance(v, list) and s in v]
             if k in DEFAULT_SETTINGS or k == "job_levels_added":
                 self.settings[k] = v
         save_settings(self.settings)

@@ -143,8 +143,10 @@ def _decide_roll(clip: dict) -> None:
 
     It reads no file, so cached clips are re-decided on every scan: changing the thresholds in
     speech.py takes effect without re-analysing (the same idea as content tags in autotag.decide)."""
-    clip["roll_auto"], clip["roll_confidence"], clip["roll_needs_check"] = speech.classify_roll(
-        clip["media_type"], clip.get("speech") or {})
+    measured = clip.get("speech") or {}
+    clip["roll_auto"], clip["roll_confidence"], clip["roll_needs_check"] = speech.classify_roll(clip["media_type"], measured)
+    # Why a clip full of "speech" is B-Roll anyway, for the inspector's quiet note (not a warning)
+    clip["roll_note"] = "ambient" if clip["media_type"] == "video" and speech.is_clear_ambient(measured) else ""
 
 
 def _load_cache() -> dict:
@@ -526,7 +528,7 @@ class Scanner:
             "created": datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%dT%H:%M:%S"),
             "camera": "Unknown camera", "orientation": None, "resolution": None, "fps_label": None,
             "profile": None, "duration": None, "gps": None, "thumb": None, "roll_auto": "B-Roll",
-            "roll_confidence": 0, "roll_needs_check": False, "speech": {}, "error": err,
+            "roll_confidence": 0, "roll_needs_check": False, "roll_note": "", "speech": {}, "error": err,
         }
 
     def _find_duplicates(self, clips: list[dict]) -> None:

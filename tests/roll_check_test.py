@@ -72,12 +72,17 @@ def part1():
     check("talker at 50% speech keeps the old confidence (0.8)", modest == ("A-Roll", 0.8, False), modest)
 
     crowd = speech.classify_roll("video", m(1.0, 9.3, 0.0, 2.3, None))
-    check("crowd -> B-Roll, needs a check", crowd[0] == "B-Roll" and crowd[2], crowd)
-    check("crowd: confidence no more than 0.5", crowd[1] <= speech.CHECK_MAX_CONFIDENCE, crowd)
+    check("crowd (2.3 dB) -> clearly ambient: plain B-Roll, no check", crowd == ("B-Roll", speech.AMBIENT_CLEAR_CONFIDENCE, False), crowd)
     crowd_gap = speech.classify_roll("video", m(0.9, 9.0, 0.02, 3.0, 4.0))
-    check("crowd with a few non-speech frames is still ambient", crowd_gap[0] == "B-Roll" and crowd_gap[2], crowd_gap)
+    check("crowd with a few non-speech frames is still clearly ambient", crowd_gap == ("B-Roll", 0.8, False), crowd_gap)
     windy = speech.classify_roll("video", m(0.85, 6.0, 0.31, 1.3, 1.2))  # like the park clips: gusts make pauses
-    check("flat level with pauses (wind, traffic) -> B-Roll, needs a check", windy == ("B-Roll", 0.5, True), windy)
+    check("flat level with pauses (wind, traffic) -> plain B-Roll, no check", windy == ("B-Roll", 0.8, False), windy)
+    band = speech.classify_roll("video", m(1.0, 9.0, 0.0, 4.5, None))
+    check("4.5 dB (between clearly ambient and 5 dB) -> B-Roll, still needs a check", band == ("B-Roll", 0.5, True), band)
+    clear_edge = speech.classify_roll("video", m(1.0, 9.0, 0.0, speech.AMBIENT_CLEAR_MAX_VARIATION_DB, None))
+    check("exactly on the clearly-ambient limit still needs a check", clear_edge == ("B-Roll", 0.5, True), clear_edge)
+    check("is_clear_ambient: the crowd yes, a 1 s clip full of speech no (too little speech to matter)",
+          speech.is_clear_ambient(m(1.0, 9.3, 0.0, 2.3, None)) and not speech.is_clear_ambient(m(1.0, 1.0, 0.0, 2.3, None)))
 
     # A person talking over a crowd: the crowd fills the pauses, but the voice makes the level swing.
     over_crowd = speech.classify_roll("video", m(1.0, 9.0, 0.01, 8.0, None))
@@ -119,7 +124,11 @@ def part2():
     cached = {"media_type": "video", "speech": m(1.0, 9.3, 0.0, 2.3, None), "roll_auto": "A-Roll", "roll_confidence": 1.0}
     scanner._decide_roll(cached)
     check("a cached crowd clip (A-Roll 1.0 under the old rule) is re-decided without reading the file",
-          (cached["roll_auto"], cached["roll_confidence"], cached["roll_needs_check"]) == ("B-Roll", 0.5, True), cached)
+          (cached["roll_auto"], cached["roll_confidence"], cached["roll_needs_check"]) == ("B-Roll", 0.8, False), cached)
+    check("...with the inspector's note: roll_note = ambient", cached.get("roll_note") == "ambient", cached.get("roll_note"))
+    band = {"media_type": "video", "speech": m(1.0, 9.0, 0.0, 4.5, None)}
+    scanner._decide_roll(band)
+    check("a 4.5 dB clip: needs a check, no note", band["roll_needs_check"] and band["roll_note"] == "", band)
     photo = {"media_type": "photo"}
     scanner._decide_roll(photo)
     check("a photo with no speech saved: Stills, no check", (photo["roll_auto"], photo["roll_needs_check"]) == ("Stills", False), photo)
@@ -128,7 +137,7 @@ def part2():
     cached["roll_override"] = None
     check("...and the automatic roll when you haven't", scanner.effective(cached)["roll"] == "B-Roll")
     from clipsort import server
-    check("the UI is sent roll_needs_check", "roll_needs_check" in server.CLIP_FIELDS)
+    check("the UI is sent roll_needs_check and roll_note", "roll_needs_check" in server.CLIP_FIELDS and "roll_note" in server.CLIP_FIELDS)
 
 
 def num(v):

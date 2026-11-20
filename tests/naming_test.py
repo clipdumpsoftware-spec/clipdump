@@ -127,6 +127,10 @@ def load_previous_organiser():
 
 def fresh_api(src: Path) -> Api:
     api = Api()
+    # A fresh install (General shoot) hides the project and client fields, and hidden fields count as
+    # empty. These checks type a Client and Project, which on screen means the fields are shown
+    # (the Client project preset, or "+ Add project and client"), so show them here too.
+    api.save_settings({"job_fields": ["client", "project", "job_ref"]})
     scan(api, src)
     return api
 

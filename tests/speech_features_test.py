@@ -180,7 +180,7 @@ CLIPS = {  # name: (ffmpeg input args, duration, (speech keys before the measure
     "silence.wav": (["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "10"], 10,
                     ({"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": True}, ("B-Roll", 0.9, False))),
     "noise.wav": (["-f", "lavfi", "-i", "anoisesrc=d=20:c=white:a=0.3:seed=42"], 20,
-                  ({"speech_ratio": 1.0, "speech_seconds": 20.0, "silent": False}, ("B-Roll", 0.5, True))),  # was A-Roll 1.0: ambient
+                  ({"speech_ratio": 1.0, "speech_seconds": 20.0, "silent": False}, ("B-Roll", 0.8, False))),  # was A-Roll 1.0, then B-Roll + check; now clearly ambient (flat level under 4 dB)
     "quiet_noise.wav": (["-f", "lavfi", "-i", "anoisesrc=d=20:c=pink:a=0.02:seed=7"], 20,
                         ({"speech_ratio": 0.0, "speech_seconds": 0.0, "silent": False}, ("B-Roll", 0.9, False))),
     "tone_bursts.wav": (["-f", "lavfi", "-i", "sine=f=220:d=20", "-af", GATE], 20,

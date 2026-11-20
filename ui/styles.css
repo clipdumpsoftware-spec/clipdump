@@ -29,6 +29,7 @@
   --hover-line: #515154;
   --press: #3a3a3d;            /* a button while it's held down: one step past hover */
   --text: #ececee;             /* 11:1 or better on every surface */
+  --card-ring: #ececee;        /* the active card's 2px ring (the text colour) */
   --text-2: #c5c5c7;
   --muted: #a5a5a7;            /* still 5.2:1 on the lightest surface */
   --accent: #0066CC;           /* faces with white text on them: the primary button, the active step */
@@ -39,14 +40,6 @@
   --accent-text: #80b7ff;      /* the accent when it's read: links, playback speed (#0066CC is too dark to read here) */
   --accent-line: #4292f7;      /* outlines, rings, bars and ticked boxes: 3:1 on every panel */
   --focus-ring: #6dadff;       /* keyboard focus and the text caret */
-  --a-roll: #ffc140;
-  --a-soft: rgba(255, 193, 64, .14);
-  --b-roll: #00d7e9;           /* cyan, so it's never mistaken for the blue accent */
-  --b-soft: rgba(0, 215, 233, .14);
-  --still: #f88ae2;
-  --still-soft: rgba(248, 138, 226, .15);
-  --audio: #ff9766;
-  --audio-soft: rgba(255, 151, 102, .14);
   --warn: #ffcc28;
   --danger: #ff7f8d;
   --danger-soft: rgba(255, 127, 141, .13);
@@ -66,8 +59,6 @@
   --overlay: rgba(17, 17, 19, .78);   /* chips drawn on top of thumbnails */
   --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;  /* thumbnail chips are always dark, so these match in both themes */
-  --on-overlay-dup: #edacde;
-  --on-overlay-slow: #76e1ed;
   --knob: #ffffff;             /* the dot inside a switch */
 }
 
@@ -84,6 +75,7 @@
   --hover-line: #b2b2b4;
   --press: #e2e2e4;
   --text: #1d1d1f;
+  --card-ring: #1d1d1f;        /* the active card's 2px ring (the text colour) */
   --text-2: #404042;
   --muted: #5e5e60;            /* 5.4:1 on the sidebar, so small grey text stays readable */
   --accent: #0066CC;
@@ -94,14 +86,6 @@
   --accent-text: #005dcd;      /* a touch darker so text passes 4.5:1 on every Daylight background */
   --accent-line: #0066CC;      /* the accent already passes 3:1 here */
   --focus-ring: #0066CC;
-  --a-roll: #845b00;           /* 4.5:1 or better on its own tint, on every Daylight background */
-  --a-soft: rgba(243, 176, 29, .2);
-  --b-roll: #006872;
-  --b-soft: rgba(0, 104, 114, .11);
-  --still: #9d358c;
-  --still-soft: rgba(157, 53, 140, .1);
-  --audio: #a63600;
-  --audio-soft: rgba(166, 54, 0, .1);
   --warn: #806100;
   --danger: #b22b46;
   --danger-soft: rgba(178, 43, 70, .09);
@@ -121,8 +105,6 @@
   --overlay: rgba(17, 17, 19, .76);
   --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;
-  --on-overlay-dup: #edacde;
-  --on-overlay-slow: #76e1ed;
   --knob: #ffffff;
 }
 
@@ -141,6 +123,7 @@
   --hover-line: #b2b2b4;
   --press: #e2e2e4;
   --text: #1d1d1f;
+  --card-ring: #1d1d1f;        /* the active card's 2px ring (the text colour) */
   --text-2: #404042;
   --muted: #5e5e60;
   --accent: #0066CC;
@@ -151,14 +134,6 @@
   --accent-text: #005dcd;
   --accent-line: #0066CC;
   --focus-ring: #0066CC;
-  --a-roll: #845b00;
-  --a-soft: rgba(243, 176, 29, .2);
-  --b-roll: #006872;
-  --b-soft: rgba(0, 104, 114, .11);
-  --still: #9d358c;
-  --still-soft: rgba(157, 53, 140, .1);
-  --audio: #a63600;
-  --audio-soft: rgba(166, 54, 0, .1);
   --warn: #806100;
   --danger: #b22b46;
   --danger-soft: rgba(178, 43, 70, .09);
@@ -178,8 +153,6 @@
   --overlay: rgba(17, 17, 19, .76);
   --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;
-  --on-overlay-dup: #edacde;
-  --on-overlay-slow: #76e1ed;
   --knob: #ffffff;
   }
 }
@@ -601,6 +574,10 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .fopt .lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fopt .cnt { font: var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
 .dot { width: var(--s-2); height: var(--s-2); border-radius: var(--r-round); flex: none; }
+/* Roll in the filters: A-Roll a filled accent dot, B-Roll a hollow ring (shape, not hue, tells them apart) */
+.dot.a { background: var(--accent-line); }
+.dot.b { border: var(--bw) solid var(--muted); }
+.fopt > .i { color: var(--muted); }
 
 /* Middle column: the cards scroll, the selection bar stays below them */
 .grid-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -650,10 +627,18 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .card:hover { border-color: var(--hover-line); }
 /* Two different looks, so they can't be confused:
    ticked (part of the selection) = a blue border, a faint blue body and a ticked box;
-   active (the clip the inspector and player show) = a thicker ring in the text colour. A card can be both. */
+   active (the clip the inspector and player show) = a 2px ring in --card-ring, inside the card. A card can be both.
+   Hover only changes the border colour (and shows the tick box and play button); nothing lifts. */
 .card.sel { border-color: var(--accent-line); }
 .card.sel .card-b { background: var(--accent-soft); }
-.card.active { border-color: var(--text); box-shadow: 0 0 0 var(--bw) var(--text); }
+/* The active ring is drawn entirely inside the card: its own 1px border plus 1px more on the
+   overlay below, 2px in all. Nothing sits outside the card, so the sticky shoot header and the
+   scroll area can never cover part of it, and selecting never moves anything. */
+.card.active { border-color: var(--card-ring); }
+.card.active::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  border: var(--bw) solid var(--card-ring); border-radius: calc(var(--r-2) - var(--bw));   /* concentric with the card */
+}
 /* Excluded: the picture is greyed and faded with an "Excluded" chip on it, and the text steps down
    to the quieter text colours. Only the picture fades, so the words still pass 4.5:1. */
 .card.excluded { background: var(--bg-2); }
@@ -684,9 +669,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
   position: absolute; top: var(--s-2); left: calc(var(--h-xs) + var(--s-2) * 2); right: var(--s-2);
   display: flex; justify-content: flex-end; gap: var(--s-1); pointer-events: none;
 }
-.badge.warn { color: var(--on-overlay-warn); }
-.badge.dup { color: var(--on-overlay-dup); }
-.badge.slow { color: var(--on-overlay-slow); }
+.badge.warn .i { color: var(--on-overlay-warn); }   /* the one coloured thing on a chip: a real warning's icon */
 /* Content tag, bottom-left. Dashed border = suggested, solid = set by you. */
 .ctag { position: absolute; left: var(--s-2); bottom: var(--s-2); padding: 0 var(--s-2);
   border: var(--bw) dashed var(--content); max-width: calc(100% - var(--s-7) * 2); overflow: hidden; }
@@ -702,12 +685,14 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .cam { color: var(--text-2); font-size: var(--t-xs); line-height: var(--lh-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ab button { font: var(--w-bold) var(--t-xs)/1 var(--font-ui); width: var(--h-sm); height: calc(var(--h-sm) - 2 * var(--bw)); }
-.ab button.on[data-roll="A-Roll"], .seg-sm button.on[data-roll="A-Roll"] { background: var(--a-soft); color: var(--a-roll); }
-.ab button.on[data-roll="B-Roll"], .seg-sm button.on[data-roll="B-Roll"] { background: var(--b-soft); color: var(--b-roll); }
+/* The chosen side of an A/B control is a raised face, the same for A and B: the letter says which.
+   Roll is never shown by hue (fill and outline mark it where a dot is used, in the filters). */
+.ab button.on, .seg-sm button.on, .sel-seg button.on {
+  background: var(--panel); color: var(--text); box-shadow: inset 0 0 0 var(--bw) var(--line-2);
+}
 .tag { display: inline-flex; align-items: center; height: var(--h-sm); padding: 0 var(--s-2); border-radius: var(--r-1);
   font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font-ui); flex: none; }
-.tag.Stills { background: var(--still-soft); color: var(--still); }
-.tag.Audio { background: var(--audio-soft); color: var(--audio); }
+.tag.Stills, .tag.Audio { gap: var(--s-1); background: var(--panel-2); color: var(--text-2); box-shadow: inset 0 0 0 var(--bw) var(--line); }
 .edited { width: var(--s-1); height: var(--s-1); border-radius: var(--r-round); background: var(--accent-line); display: inline-block; margin-right: var(--s-1); vertical-align: middle; }
 
 .empty { color: var(--muted); padding: var(--s-7) var(--s-5); text-align: center; }
@@ -826,7 +811,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .selbar.no-kbd .btn kbd, .selbar.no-kbd .sel-seg kbd { display: none; }
 .selbar .folded { display: none; }
 
-/* A-Roll / B-Roll: the bar's main control, a full-height segmented control in the cards' own colours */
+/* A-Roll / B-Roll: the bar's main control, a full-height segmented control like the cards' own */
 .sel-seg {
   display: inline-flex; flex: none; overflow: hidden; height: var(--h-md);
   border: var(--bw) solid var(--line-2); border-radius: var(--r-1); background: var(--bg);
@@ -841,8 +826,6 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .sel-seg button:hover { background: var(--hover); }
 .sel-seg button:focus-visible { outline-offset: calc(-1 * var(--ring-w)); }   /* inside, since the frame clips */
 /* Lit when every selected clip has that roll */
-.sel-seg button.on[data-bulk="A-Roll"] { background: var(--a-soft); color: var(--a-roll); }
-.sel-seg button.on[data-bulk="B-Roll"] { background: var(--b-soft); color: var(--b-roll); }
 .sel-seg button.on kbd { background: transparent; border-color: currentColor; color: inherit; }
 .sel-seg button[aria-disabled="true"] { color: var(--muted); cursor: default; }
 .sel-seg button[aria-disabled="true"]:hover { background: none; }
@@ -872,8 +855,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .shoot-opt .cnt { font: var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
 .menu .shoot-opt .ab button { display: inline-flex; justify-content: center; width: var(--h-sm); height: calc(var(--h-sm) - 2 * var(--bw)); padding: 0; border-radius: var(--r-0); }
 .menu .shoot-opt .ab button:hover { color: var(--text); }
-.menu .shoot-opt .ab button[data-roll="A-Roll"]:hover { background: var(--a-soft); color: var(--a-roll); }
-.menu .shoot-opt .ab button[data-roll="B-Roll"]:hover { background: var(--b-soft); color: var(--b-roll); }
+.menu .shoot-opt .ab button:hover { background: var(--hover); }
 /* Hidden on screen but read by screen readers */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }   /* optical: the standard visually-hidden pattern */
 .menu-wrap { position: relative; }
@@ -899,28 +881,89 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .sr-note { grid-column: 2 / -1; margin: 0 0 var(--s-1); color: var(--muted); font-size: var(--t-xs); line-height: var(--lh-xs); }
 .sr-note:empty { display: none; }
 #shoots-idle:empty { display: none; }
-.org-config { overflow-y: auto; display: flex; flex-direction: column; padding: 0 var(--s-3) var(--s-6) 0; }   /* right padding keeps fields off the scrollbar */
+/* Right padding keeps fields off the scrollbar. The 4px on the left (taken back by the margin) is room
+   for the header buttons' focus ring, which the scrolling column would otherwise cut off. */
+.org-config { overflow-y: auto; display: flex; flex-direction: column; padding: 0 var(--s-3) var(--s-6) var(--s-1); margin-left: calc(-1 * var(--s-1)); }
 /* The settings column is a list of sections split by hairlines, not a stack of boxes,
    so the framed Preview beside it reads as the result. */
-.org-config > .panel { background: none; border: 0; border-top: var(--bw) solid var(--line); border-radius: var(--r-0); padding: var(--s-5) 0; }
+.org-config > .panel { background: none; border: 0; border-top: var(--bw) solid var(--line); border-radius: var(--r-0); padding: var(--s-2) 0; }
 .org-config > .panel:first-child { border-top: 0; padding-top: 0; }
 /* Numbered sections, filled in from the top: the same round number as the sidebar's steps,
    in its neutral state (the accent stays for the active step), beside a section title */
 .org-config { counter-reset: org-section; }
-.org-config > .panel > .panel-h { font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); }
-.org-config > .panel > .panel-h > span:first-child { display: flex; align-items: center; gap: var(--s-3); }
-.org-config > .panel > .panel-h > span:first-child::before {
+.org-config > .panel > .panel-h { margin: 0; font-size: var(--t-lg); line-height: var(--lh-lg); letter-spacing: var(--tracking-title); }
+/* Each section's header is one quiet button: number · title · what it's set to (while closed) · chevron */
+.sec-btn {
+  display: flex; align-items: center; gap: var(--s-3); width: calc(100% + 2 * var(--s-1)); min-height: var(--h-md);
+  margin: 0 calc(-1 * var(--s-1)); padding: 0 var(--s-1); border: 0; border-radius: var(--r-1); background: none;
+  font: inherit; letter-spacing: inherit; color: var(--text); text-align: left; cursor: pointer;
+}
+.sec-btn:focus-visible { outline-offset: calc(-1 * var(--ring-w)); }   /* inside, so the scrolling column never cuts it */
+.sec-btn::before {
   counter-increment: org-section; content: counter(org-section);
   width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-round); display: grid; place-items: center; flex: none;
   font: var(--w-medium) var(--t-xs)/1 var(--font-ui); letter-spacing: 0; background: var(--panel-2); border: var(--bw) solid var(--line-2); color: var(--text-2);
 }
+.sec-title { flex: none; white-space: nowrap; }
+.sec-opt { font-weight: var(--w-regular); color: var(--muted); }   /* "(optional)" after "Project and client" */
+/* "+ Add project and client": stands in for that section while the preset has no job fields */
+.sec-add { display: flex; align-items: baseline; gap: var(--s-2); min-width: 0; padding: var(--s-2) 0 var(--s-2) calc(var(--h-sm) + var(--s-3)); border-top: var(--bw) solid var(--line); }
+.sec-add .link { flex: none; color: var(--accent-text); }
+.sec-add .link:hover { color: var(--text); }
+.sec-add .hint { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The summary: one line, cut with "…" rather than wrapping. Only shown while the section is closed. */
+.sec-sum {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--s-1); overflow: hidden; white-space: nowrap;
+  font: var(--w-regular) var(--t-sm)/var(--lh-sm) var(--font-ui); letter-spacing: 0; color: var(--muted);
+}
+.sec-sum > span:not(.mid) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sec-sum.is-warn { color: var(--warn); font-weight: var(--w-medium); }
+.sec-sum .i { flex: none; }
+.sec.open .sec-sum { visibility: hidden; }   /* keeps the header the same height open or closed */
+.sec-chev { flex: none; margin-left: auto; color: var(--muted); transition: transform var(--dur-1) var(--ease); }
+.sec:not(.open) .sec-chev { transform: rotate(-90deg); }   /* points right while closed, down while open */
+.sec-btn:hover .sec-chev, .sec-btn:hover .sec-sum:not(.is-warn) { color: var(--text); }
+/* The body folds to nothing. It's only hidden (never rebuilt), so typing in it is never lost.
+   The inner box clips while it folds; its side padding (taken back by the margin) leaves room for focus rings. */
+.sec-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-1) var(--ease), visibility var(--dur-1); }
+.sec:not(.open) .sec-body { grid-template-rows: 0fr; visibility: hidden; }
+.sec-inner { min-height: 0; overflow: hidden; padding: 0 var(--s-1); margin: 0 calc(-1 * var(--s-1)); }
+.sec-inner::before { content: ""; display: block; height: var(--s-2); }   /* space under the header, inside the fold */
+.sec-inner::after { content: ""; display: block; height: var(--s-4); }
+.sec-inner > .hint:first-child, .sec-row .hint { margin: 0 0 var(--s-3); }
+.sec-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+@media (prefers-reduced-motion: reduce) { .sec-body, .sec-chev { transition: none; } }
 /* Everything under a section title starts at the title's text, not at its number */
 .org-config > .panel > :not(.panel-h) { margin-left: calc(var(--h-sm) + var(--s-3)); }
+/* A path cut in the middle: "/Volumes/T7/Foo…/Library". The start gives way first; the last folder keeps up to 70%. */
+.mid { display: flex; min-width: 0; max-width: 100%; }
+.mid-head { flex: 0 1 auto; min-width: var(--s-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mid-tail { flex: 0 0 auto; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The settings column: the sections scroll; the run bar under them stays put, so the Organise button
+   and what it will do are always in view, right under "What to do with files" */
+.org-col { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.org-col > .org-config { flex: 1 1 auto; min-height: 0; padding-bottom: var(--s-4); }
+.org-runbar {
+  flex: none; display: flex; align-items: center; gap: var(--s-3); min-width: 0;
+  padding: var(--s-3) var(--s-3) 0 0; border-top: var(--bw) solid var(--line);
+}
+.org-runbar .btn { flex: none; }
+/* "Copy 65 clips to /Volumes/T7/…/Library", or why the button can't run yet */
+.run-line {
+  flex: 1 1 auto; display: flex; align-items: center; gap: var(--s-1); min-width: 0; overflow: hidden; white-space: nowrap;
+  font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--text-2);
+}
+.run-line:empty { display: none; }
+.run-line > span:not(.mid) { flex: none; }
+.run-line.is-warn { color: var(--warn); font-weight: var(--w-medium); }
+.run-line.is-warn > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.run-line .i { flex: none; }
+.run-move { color: var(--warn); font-weight: var(--w-bold); }
 /* "+ Date", "+ Month" …: quiet text buttons rather than ten outlined chips */
-#add-levels { gap: 0 var(--s-1); }
-#add-levels .chip { border-color: transparent; padding: 0 var(--s-1); color: var(--muted); }
-#add-levels .chip:first-child { margin-left: calc(-1 * var(--s-1)); }   /* line the first label up with the text above */
-#add-levels .chip:hover { border-color: transparent; background: var(--hover); color: var(--text); }
+#add-levels, #add-job { gap: 0 var(--s-1); }   /* "+ Camera", "+ Client": the same quiet add chips in both places */
+#add-levels .chip, #add-job .chip { border-color: transparent; padding: 0 var(--s-1); color: var(--muted); }
+#add-levels .chip:first-child, #add-job .chip:first-child { margin-left: calc(-1 * var(--s-1)); }   /* line the first label up with the text above */
+#add-levels .chip:hover, #add-job .chip:hover { border-color: transparent; background: var(--hover); color: var(--text); }
 .panel { background: var(--panel); border: var(--bw) solid var(--line); border-radius: var(--r-2); padding: var(--s-4); }
 .panel-h { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); min-height: var(--h-sm); font-weight: var(--w-bold); margin-bottom: var(--s-3); }
 .hint { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); margin: var(--s-2) 0 0; }
@@ -939,8 +982,8 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .level .depth { font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); width: var(--s-3); }
 .level .name { flex: 1; font-weight: var(--w-medium); }
 .level .ex { color: var(--muted); font: var(--t-xs)/var(--lh-xs) var(--font-ui); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.level .rm { width: var(--h-sm); height: var(--h-sm); background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; border-radius: var(--r-1); display: grid; place-items: center; }
-.level .rm:hover { color: var(--danger); background: var(--danger-soft); }
+.level .rm, .job-rm { width: var(--h-sm); height: var(--h-sm); background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; border-radius: var(--r-1); display: grid; place-items: center; }
+.level .rm:hover, .job-rm:hover { color: var(--danger); background: var(--danger-soft); }
 .add-levels { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: var(--s-3); }
 .chip {
   height: var(--h-sm); padding: 0 var(--s-2); border-radius: var(--r-1); border: var(--bw) solid var(--line-2); background: none;
@@ -1132,10 +1175,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .preset-btn { max-width: calc(var(--s-7) * 6); min-width: 0; }
 .preset-label { font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
 .preset-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.preset-mod {
-  display: inline-flex; align-items: center; height: var(--h-sm); padding: 0 var(--s-2); border-radius: var(--r-1); border: var(--bw) solid var(--line-2);
-  font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--warn); white-space: nowrap;
-}
+.preset-update { max-width: calc(var(--s-7) * 4); overflow: hidden; text-overflow: ellipsis; }   /* long preset names */
 .menu.down { top: calc(100% + var(--s-1)); bottom: auto; z-index: 40; }
 .preset-menu { width: calc(var(--menu-w) * 1.5); }
 .preset-menu button { gap: var(--s-2); }
@@ -1146,9 +1186,11 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .preset-menu [data-pact] { padding-left: calc(var(--s-2) * 2 + var(--i-sm)); }   /* actions line up with the preset names */
 .preset-menu [data-pact="default"] { padding-left: var(--s-2); }
 .menu-note { margin: 0; padding: var(--s-1) var(--s-2) var(--s-2) calc(var(--s-2) * 2 + var(--i-sm)); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
-/* Job › which fields this preset shows */
-.job-show { display: flex; gap: var(--s-1); font-weight: var(--w-regular); }
-.chip[aria-pressed="true"] { border-color: var(--accent-line); color: var(--text); }
+/* Job › a shown field's label with its × (removed fields come back as chips in #add-job) */
+.job-label { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); height: var(--h-sm); margin-bottom: var(--s-1); }
+.org-config .job-label label { margin: 0; }
+.job-grid:not(.hidden) + .add-job:not(:empty) { margin-top: var(--s-3); }
+.job-grid.hidden + .add-job { margin-top: 0; }
 .dest-remember { margin-top: var(--s-2); padding-bottom: 0; }
 .modal .field { margin-bottom: var(--s-4); }
 .modal .field .input { width: 100%; }
@@ -1323,8 +1365,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 }
 .viewer-marks button:hover { border-color: var(--hover-line); color: var(--text); }
 .viewer-marks button:disabled { opacity: var(--o-disabled); cursor: default; }
-.viewer-marks button.on[data-mark="A-Roll"] { background: var(--a-soft); border-color: var(--a-roll); color: var(--a-roll); }
-.viewer-marks button.on[data-mark="B-Roll"] { background: var(--b-soft); border-color: var(--b-roll); color: var(--b-roll); }
+.viewer-marks button.on[data-mark="A-Roll"], .viewer-marks button.on[data-mark="B-Roll"] { background: var(--panel-2); border-color: var(--text-2); color: var(--text); }
 .viewer-marks button.on[data-mark="exclude"] { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 .viewer[data-kind="photo"] .viewer-bar, .viewer[data-kind="photo"] .viewer-keys > span:not(:last-child) { display: none; }
 

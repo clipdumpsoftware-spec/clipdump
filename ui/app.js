@@ -229,7 +229,7 @@ function show(view) {
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
   $$(".step").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   $$(".rail-link").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
-  if (view === "organise") renderOrganise();
+  if (view === "organise") { arriveOrganise(); renderOrganise(); }
   if (view === "settings") renderSettings();
   if (view === "import") refreshCardList();
   if (view === "review") { renderContinue(); maybeShowPreviewHint(); }  // "Skip duplicates" may have changed in Organise
@@ -644,7 +644,7 @@ $("#offload-history").addEventListener("click", async (e) => {
 
 /* ------------------------------------------------------------------ review: facets */
 const FACETS = [
-  { key: "roll", label: "Roll", get: (c) => roll(c), dot: (v) => ({ "A-Roll": "var(--a-roll)", "B-Roll": "var(--b-roll)", Stills: "var(--still)", Audio: "var(--audio)" }[v]) },
+  { key: "roll", label: "Roll", get: (c) => roll(c), mark: (v) => ({ "A-Roll": '<span class="dot a"></span>', "B-Roll": '<span class="dot b"></span>', Stills: icon("photo", "sm"), Audio: icon("audio", "sm") }[v] || "") },
   { key: "orientation", label: "Orientation", get: (c) => c.orientation },
   { key: "media_type", label: "Type", get: (c) => ({ video: "Video", photo: "Photo", audio: "Audio" }[c.media_type]) },
   { key: "camera", label: "Camera", get: (c) => c.camera },
@@ -686,7 +686,7 @@ function renderFacets() {
     const vals = [...all].sort((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0) || String(a).localeCompare(String(b)));
     return `<div class="facet"><div class="facet-h"><span>${f.label}</span><span class="facet-h-r">${quick}${sel.size ? `<button class="link" data-clear="${f.key}">Clear</button>` : ""}</span></div>
       ${vals.map((v) => `<button class="fopt ${sel.has(v) ? "on" : ""}" data-f="${f.key}" data-v="${esc(v)}"><span class="box"></span>
-        ${f.dot ? `<span class="dot" style="background:${f.dot(v) || "var(--muted)"}"></span>` : ""}<span class="lbl">${esc(v)}</span><span class="cnt">${counts.get(v) || 0}</span></button>`).join("")}</div>`;
+        ${f.mark ? f.mark(v) : ""}<span class="lbl">${esc(v)}</span><span class="cnt">${counts.get(v) || 0}</span></button>`).join("")}</div>`;
   }).join("");
   $("#facets").innerHTML = html;
 }
@@ -734,7 +734,7 @@ function cardHtml(c) {
   const rollCtl = c.media_type === "video"
     ? `<div class="ab" title="${c.roll_override ? "Set by you" : `Auto: ${Math.round((c.speech_ratio || 0) * 100)}% speech`}">${manual ? "" : ""}
         <button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}">A</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}">B</button></div>`
-    : `<span class="tag ${r}">${r}</span>`;
+    : `<span class="tag ${r}">${icon(r === "Stills" ? "photo" : "audio", "sm")}${r}</span>`;
   const ticked = S.selected.has(c.id);
   // The tick box (top-left of the picture) adds or removes this clip from the selection without
   // touching the others or the inspector. It's a real checkbox, so screen readers say "checked".
@@ -1566,7 +1566,8 @@ function renderInspector() {
       <div class="seg-sm" id="ins-roll"><button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}">A-Roll</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}">B-Roll</button></div>
       <div class="meter"><div class="meter-fg" style="width:${sp}%"></div><div class="meter-th" style="left:30%" title="A-Roll threshold"></div></div>
       <div class="muted small">${sp}% sustained speech · ${c.roll_override ? "set by you" : "auto-detected"}</div>
-      ${needsRollCheck(c) ? `<div class="note is-warn">${icon("warn", "sm")} ${esc(rollCheckReason(c))}. Pick A-Roll or B-Roll to confirm.</div>` : ""}</div>
+      ${needsRollCheck(c) ? `<div class="note is-warn">${icon("warn", "sm")} ${esc(rollCheckReason(c))}. Pick A-Roll or B-Roll to confirm.</div>` : ""}
+      ${!c.roll_override && c.roll_note === "ambient" ? `<div class="muted small">Lots of speech, but it sounds like background noise</div>` : ""}</div>
     <div class="ins-sec"><h4>Colour profile</h4>
       <select class="select" id="ins-profile"><option value="">Auto (${esc(c.profile)})</option>
         ${Object.entries(PROFILE_GROUPS).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((p) =>
@@ -2458,6 +2459,7 @@ $("#btn-to-organise").addEventListener("click", () => show("organise"));
 const DEFAULT_LEVELS = ["client", "project", "shoot", "roll", "orientation"];
 const OPTIONS = ["skip_duplicates", "separate_misfires", "tag_filenames", "verify", "export_csv", "rename_files", "remember_destination"];
 const JOB_FIELDS = ["client", "project", "job_ref"];  // the job fields a preset can show or hide
+const JOB_FIELD_LABELS = { client: "Client", project: "Project", job_ref: "Reference" };
 // Common file-name templates. "Camera name + specs" is the template version of the "Add specs to the camera's name" switch.
 const NAME_PRESETS = [
   ["{client}_{project}_{date}_{original}", "Client, project, date, camera name"],
@@ -2485,11 +2487,13 @@ function exampleFor(level) {
     type: { video: "Video", photo: "Photos", audio: "Audio" }[c.media_type], content: contentTag(c) || "Untagged" }[level] || "";
 }
 
+// The folder levels in use. The "Content" level only exists while auto-tagging is on.
+const orgLevels = () => (S.settings.levels && S.settings.levels.length ? S.settings.levels : DEFAULT_LEVELS).filter((k) => k !== "content" || autotagOn());
+
 function renderOrganise() {
   const st = S.settings;
   $("#dest-path").value = st.destination || "";
-  // The "Content" level only exists while auto-tagging is on
-  const lv = (st.levels && st.levels.length ? st.levels : DEFAULT_LEVELS).filter((k) => k !== "content" || autotagOn());
+  const lv = orgLevels();
   $("#levels").innerHTML = lv.map((k, i) => `<div class="level" draggable="true" data-i="${i}" data-k="${k}">
       <span class="grip">${icon("grip", "sm")}</span><span class="depth">${i + 1}</span><span class="name">${esc(S.levelsMeta[k] || k)}</span>
       <span class="ex">${esc(exampleFor(k))}</span><button class="rm" data-rm="${i}" title="Remove">${icon("x", "sm")}</button></div>`).join("")
@@ -2502,7 +2506,146 @@ function renderOrganise() {
   renderShootRows();
   renderPresetBar();
   renderOrgSummary();
+  renderSections();
   schedulePreview(0);
+}
+
+/* Organise › the six settings sections fold open and shut (an accordion). A closed section's header
+   says what it's set to. Opening or closing one never changes a setting: the fields are only
+   hidden, never rebuilt, so anything typed stays.
+   Which sections are open:
+   - ORG.open: the ones you left open, saved as the organise_open setting. On the very first visit
+     (the setting is still None) that's Shoots and Folder structure.
+   - ORG.auto: opened for you on this visit and not saved: What to do with files while Move is
+     chosen, and Destination when it's missing or its drive can't be used. If you close one, it
+     stays closed (its header still shows the warning). */
+const SECTIONS = ["shoots", "folders", "job", "names", "destination", "action"];  // ORGANISE_SECTIONS in server.py, in screen order
+const ORG = { open: null, auto: new Set(), destProblem: undefined, preview: null, previewKey: "" };
+
+function orgOpenSet() {
+  if (!ORG.open) {
+    const saved = S.settings.organise_open;
+    ORG.open = new Set(Array.isArray(saved) ? saved : ["shoots", "folders"]);
+  }
+  return ORG.open;
+}
+
+// Coming to Organise (from Review, say): Move and a missing destination open their sections
+function arriveOrganise() {
+  ORG.auto = new Set();
+  if (S.settings.action === "move") ORG.auto.add("action");
+  if (!(S.settings.destination || "").trim()) ORG.auto.add("destination");
+  ORG.destProblem = undefined;  // so a drive problem found by the first preview opens Destination too
+}
+
+function renderSections() {
+  const open = orgOpenSet();
+  // Project and client only shows while the preset has job fields (General shoot has none);
+  // otherwise a "+ Add project and client" line stands in for it
+  const hasJob = JOB_FIELDS.some(jobFieldShown);
+  $('.sec[data-sec="job"]').classList.toggle("hidden", !hasJob);
+  $("#job-add-row").classList.toggle("hidden", hasJob);
+  $$(".org-config .sec").forEach((sec) => {
+    const on = open.has(sec.dataset.sec) || ORG.auto.has(sec.dataset.sec);
+    sec.classList.toggle("open", on);
+    sec.querySelector(".sec-btn").setAttribute("aria-expanded", String(on));
+    sec.querySelector(".sec-body").inert = !on;  // a closed section's fields can't be tabbed into
+  });
+  renderSummaries();
+}
+
+function toggleSection(key, show = null) {
+  const open = orgOpenSet();
+  const wasOpen = open.has(key) || ORG.auto.has(key);
+  ORG.auto.delete(key);
+  if (show ?? !wasOpen) open.add(key); else open.delete(key);
+  renderSections();
+  // Saved on its own, without redrawing the screen or touching any other setting
+  S.settings.organise_open = SECTIONS.filter((k) => open.has(k));
+  api("save_settings", { settings: { organise_open: S.settings.organise_open } }).catch((e) => toast(e.message, true));
+}
+$(".org-config").addEventListener("click", (e) => {
+  const b = e.target.closest(".sec-btn"); if (b) toggleSection(b.closest(".sec").dataset.sec);
+});
+// "+ Add project and client": shows those two fields for this job (the picker then reads "Custom"),
+// opens the section and puts the cursor in Project
+$("#btn-add-job").addEventListener("click", async () => {
+  const on = new Set([...JOB_FIELDS.filter(jobFieldShown), "client", "project"]);
+  await saveSettings({ job_fields: JOB_FIELDS.filter((k) => on.has(k)) });
+  toggleSection("job", true);
+  $("#job-project").focus();
+});
+
+// A path cut short in the middle: the start gives way first, so the last folder's name stays readable
+function midPath(path) {
+  const p = String(path).replace(/\/+$/, "") || "/";
+  const cut = p.lastIndexOf("/") + 1;
+  return `<span class="mid"><span class="mid-head">${esc(p.slice(0, cut))}</span><span class="mid-tail">${esc(p.slice(cut))}</span></span>`;
+}
+
+// The preview's example file, but only while the preview matches what's on screen now
+// (between a change and the next preview, the old example would name the wrong rule)
+const previewKey = () => JSON.stringify([jobConfig(), S.settings.tag_filenames, S.settings.destination, orgLevels(), scopeIds()]);
+function currentExample() {
+  const p = ORG.preview;
+  return p && ORG.previewKey === previewKey() ? exampleFile(p) : null;
+}
+
+/* One line per section, shown while it's closed. Names come from the engine: shoot names are the
+   scanner's, level names are organiser.LEVELS, and example file names come from build_plan()
+   through the preview. Nothing here rebuilds a naming rule. */
+function renderSummaries() {
+  const st = S.settings;
+  const set = (key, html, warn = false) => {
+    const el = $("#sum-" + key);
+    el.innerHTML = html.startsWith("<") ? html : `<span>${html}</span>`;  // plain text in a span, so it can end in "…"
+    el.classList.toggle("is-warn", warn);
+    el.title = el.textContent.trim();
+  };
+  const job = ["project", "client", "job_ref"].filter(jobFieldShown).map((k) => (st[k] || "").trim()).filter(Boolean);
+  set("job", job.length ? esc(job.join(" · ")) : "Not set");
+
+  const counts = shootCounts();
+  const going = S.sessions.filter((s) => counts.get(s.id));
+  set("shoots", going.length === 1 ? esc(going[0].name) : going.length ? plural(going.length, "shoot") : "No clips going");
+
+  const dest = (st.destination || "").trim();
+  if (!dest) set("destination", `${icon("warn", "sm")}<span>Choose a destination</span>`, true);
+  else if (ORG.destProblem) set("destination", `${icon("warn", "sm")}<span>${esc(ORG.destProblem)}</span>`, true);
+  else set("destination", midPath(dest));
+
+  const folders = [...((st.root_folder || "").trim() ? ["Top folder"] : []), ...orgLevels().map((k) => S.levelsMeta[k] || k)];
+  set("folders", folders.length ? esc(folders.join(" › ")) : "Everything in one folder");
+
+  // File names. The specs switch adds resolution, frame rate and profile (organiser.tagged_filename);
+  // project and client are added only when the template really puts them in the names
+  if (!st.rename_files) set("names", st.tag_filenames ? "Tagged: resolution, frame rate, profile" : "Keep original names");
+  else {
+    const ex = currentExample();
+    const used = [["project", "project"], ["client", "client"], ["job", "job_ref"]]
+      .filter(([tok, k]) => (st.name_template || "").includes(`{${tok}}`) && jobFieldShown(k) && (st[k] || "").trim())
+      .map(([, k]) => st[k].trim());
+    // "Renamed · Spring Launch · Acme" when the names carry the job, else the engine's example name
+    set("names", ["Renamed", ...(used.length ? used : ex ? [ex.name] : [])].map(esc).join(" · "));
+  }
+
+  if (st.action === "move") set("action", `${icon("warn", "sm")}<span>Move · originals leave their folders</span>`, true);
+  else set("action", "Copy · originals stay put");
+}
+
+// The line beside the Organise button: what will happen, or why it can't run yet
+function setRunLine(html, warn = false) {
+  const el = $("#run-line");
+  el.innerHTML = html;
+  el.classList.toggle("is-warn", warn);
+  el.title = el.textContent.trim();
+}
+
+// A destination problem (missing, drive unplugged …) opens Destination when it first appears
+function noteDestProblem(message) {
+  if (message && !ORG.destProblem) ORG.auto.add("destination");
+  ORG.destProblem = message || null;
+  renderSections();
 }
 
 /* Organise › Shoots: every shoot with clips going, its date, a title box and how many clips go.
@@ -2635,12 +2778,17 @@ function renderJob() {
   const st = S.settings;
   // Which job fields this preset shows. A hidden field isn't used (the engine treats it as empty).
   const shown = JOB_FIELDS.filter(jobFieldShown);
-  $$(".job-show [data-field]").forEach((b) => b.setAttribute("aria-pressed", String(shown.includes(b.dataset.field))));
+  // Shown: the field with a × to remove it. Hidden: a "+ Client" chip, like the folder levels.
   $$("#job-grid [data-job]").forEach((f) => f.classList.toggle("hidden", !shown.includes(f.dataset.job)));
   $("#job-grid").classList.toggle("hidden", !shown.length);
+  // Client and Project share a row; if only one of them is shown, it takes the whole row
+  const pair = ["client", "project"].filter((k) => shown.includes(k));
+  $$('#job-grid [data-job="client"], #job-grid [data-job="project"]').forEach((f) => f.classList.toggle("wide", pair.length === 1));
+  $("#add-job").innerHTML = JOB_FIELDS.filter((k) => !shown.includes(k))
+    .map((k) => `<button class="chip" data-show="${k}">+ ${JOB_FIELD_LABELS[k]}</button>`).join("");
   $("#job-hint").textContent = shown.length
     ? "Used for the Client and Project folders and in file names. Leave empty to skip them."
-    : "This preset has no job fields. Turn on Client, Project or Reference above if this job needs them.";
+    : "No job fields in this preset. Add one if this job needs it.";
   const fill = (sel, v) => { const el = $(sel); if (document.activeElement !== el) el.value = v || ""; };
   fill("#job-client", st.client); fill("#job-project", st.project); fill("#job-ref", st.job_ref);
   fill("#root-folder", st.root_folder); fill("#name-template", st.name_template || S.defaultTemplate);
@@ -2741,12 +2889,19 @@ $("#levels").addEventListener("click", (e) => {
 $("#add-levels").addEventListener("click", (e) => { const b = e.target.closest("[data-add]"); if (b) setLevels([...(S.settings.levels || []), b.dataset.add]); });
 // Reset puts back the folder levels of the preset in use
 $("#btn-reset-levels").addEventListener("click", () => setLevels([...(currentPreset()?.config.levels || DEFAULT_LEVELS)]));
-$(".job-show").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-field]"); if (!b) return;
+// Job fields: × removes a field, "+ Client" adds it back. Removing keeps what you typed, so
+// adding the field again brings it back (while removed, the engine treats it as empty).
+async function setJobFieldShown(key, show) {
   const on = new Set(JOB_FIELDS.filter(jobFieldShown));
-  if (on.has(b.dataset.field)) on.delete(b.dataset.field); else on.add(b.dataset.field);
-  saveSettings({ job_fields: JOB_FIELDS.filter((k) => on.has(k)) });
-});
+  if (show) on.add(key); else on.delete(key);
+  await saveSettings({ job_fields: JOB_FIELDS.filter((k) => on.has(k)) });
+  // Keep keyboard focus somewhere sensible: on the field just added, or on its "+" chip
+  const target = show ? $(`#job-grid [data-job="${key}"] input`) : $(`#add-job [data-show="${key}"]`);
+  if (target && target.offsetParent) target.focus();
+  else $("#btn-add-job").focus();  // the last field went, so the whole section did too
+}
+$("#job-grid").addEventListener("click", (e) => { const b = e.target.closest("[data-hide]"); if (b) setJobFieldShown(b.dataset.hide, false); });
+$("#add-job").addEventListener("click", (e) => { const b = e.target.closest("[data-show]"); if (b) setJobFieldShown(b.dataset.show, true); });
 let dragIdx = null;
 $("#levels").addEventListener("dragstart", (e) => { const l = e.target.closest(".level"); if (!l) return; dragIdx = +l.dataset.i; l.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
 $("#levels").addEventListener("dragend", () => $$(".level").forEach((l) => l.classList.remove("dragging", "over")));
@@ -2777,16 +2932,28 @@ async function renderPreview() {
   const btn = $("#btn-run");
   if (!S.settings.destination) {
     $("#tree").innerHTML = `<div class="empty">Choose a destination to preview the folders.</div>`;
-    $("#preview-stats").textContent = ""; $("#skipped").innerHTML = ""; btn.disabled = true; return;
+    $("#preview-stats").textContent = ""; $("#skipped").innerHTML = ""; btn.disabled = true;
+    $("#btn-run-label").textContent = "Organise";  // not a count left over from an earlier preview
+    ORG.preview = null;
+    setRunLine(`${icon("warn", "sm")}<span>Choose a destination first</span>`, true);  // never a grey button with no reason
+    noteDestProblem("Choose a destination");
+    return;
   }
   let p;
+  const key = previewKey();
   try { p = await api("preview", { config: jobConfig(), scope: scopeIds() }); } catch (e) { return toast(e.message, true); }
   if (!p.ok) {
     // e.g. the destination's drive is unplugged: say why, and clear the figures from the last preview
     $("#tree").innerHTML = `<div class="empty">${esc(p.message)}</div>`;
     $("#preview-stats").textContent = ""; $("#skipped").innerHTML = ""; $("#name-example").innerHTML = "";
-    btn.disabled = true; return;
+    btn.disabled = true;
+    $("#btn-run-label").textContent = "Organise";
+    ORG.preview = null;
+    setRunLine(`${icon("warn", "sm")}<span>${esc(p.message)}</span>`, true);
+    noteDestProblem(p.message);
+    return;
   }
+  ORG.preview = p; ORG.previewKey = key;
   const rows = [`<div class="trow root">${icon("folder", "sm")}<span class="tn">${esc(p.destination)}</span><span class="tc">${p.count}</span></div>`];
   treeRows(p.tree, 1, rows);
   $("#tree").innerHTML = rows.join("");
@@ -2806,13 +2973,20 @@ async function renderPreview() {
   if (long) $("#skipped").innerHTML = `<span class="is-warn">${icon("warn", "sm")} ${plural(long, "file")} would have a path too long for macOS. Shorten the destination or the template.</span>`;
   renderNameExample(p);
   const verb = S.settings.action === "move" ? "Move" : "Copy";
-  $("#btn-run-label").textContent = `${verb} ${plural(p.count, "file")}`;
+  $("#btn-run-label").textContent = verb;  // the line beside it gives the count and where they go
   btn.disabled = p.count === 0;
+  // "Copy 65 clips to …": p.count is the number build_plan() gives the run (ticks, exclusions and duplicates applied)
+  if (!p.count) setRunLine(`${icon("warn", "sm")}<span>No clips to organise: every one is excluded or skipped</span>`, true);
+  else setRunLine(`<span class="${verb === "Move" ? "run-move" : ""}">${verb}</span><span>${plural(p.count, "clip")} to</span>${midPath(p.destination)}`);
+  noteDestProblem(null);
 }
+
+// The example file the preview shows: the first video, else the first file
+const exampleFile = (p) => p.examples.find((e) => /\.(mov|mp4|mxf|m4v|avi|mts)$/i.test(e.name)) || p.examples[0];
 
 function renderNameExample(p) {
   const box = $("#name-example");
-  const ex = p.examples.find((e) => /\.(mov|mp4|mxf|m4v|avi|mts)$/i.test(e.name)) || p.examples[0];
+  const ex = exampleFile(p);
   if (!ex || !S.settings.rename_files) { box.innerHTML = ""; return; }
   box.innerHTML = `<div class="ex-label">Example</div><div class="ex-name">${esc(ex.name)}</div>
     <div class="ex-was">was ${esc(ex.original)} · in ${esc(ex.rel || "the destination")}</div>`;
@@ -2842,21 +3016,27 @@ function presetChanges() {
 function renderPresetBar() {
   const p = currentPreset(); if (!p) return;
   const changed = presetChanges();
-  $("#preset-name").textContent = p.name;
-  $("#btn-preset").title = p.about || p.name;
-  const mod = $("#preset-mod");
-  mod.classList.toggle("hidden", !changed.length);
-  mod.title = changed.length ? "Changed since it was saved: " + changed.map((k) => PRESET_LABELS[k] || k).join(", ") : "";
+  // Once anything differs from the preset, the picker says "Custom". The preset it came from is
+  // still the one Update would overwrite, so the tooltip and the Update button name it.
+  const what = changed.map((k) => PRESET_LABELS[k] || k).join(", ");
+  $("#preset-name").textContent = changed.length ? "Custom" : p.name;
+  $("#btn-preset").title = changed.length ? `Custom: changed from “${p.name}” (${what})` : p.about || p.name;
+  $("#btn-preset").setAttribute("aria-label", changed.length
+    ? `Preset: Custom, changed from ${p.name}. Choose a preset` : `Preset: ${p.name}. Choose a preset`);
   // Built-in presets can't be overwritten, so they only offer Save as new
-  $("#btn-preset-update").classList.toggle("hidden", !changed.length || p.builtin);
+  const update = $("#btn-preset-update");
+  update.textContent = `Update “${p.name}”`;
+  update.title = `Save these settings into “${p.name}”`;
+  update.classList.toggle("hidden", !changed.length || p.builtin);
   $("#btn-preset-save").classList.toggle("hidden", !changed.length);
 }
 
 function renderPresetMenu() {
   const list = S.presets.presets, cur = S.presets.current, p = currentPreset();
+  const edited = presetChanges().length > 0;  // the picker says "Custom"
   const item = (x) => `<button role="menuitemradio" aria-checked="${x.id === cur}" data-preset-id="${esc(x.id)}" title="${esc(x.about || x.name)}">
       <span class="pm-check">${x.id === cur ? icon("check", "sm") : ""}</span><span class="pm-name">${esc(x.name)}</span>
-      ${x.id === S.presets.default_id ? `<span class="pm-tag">New imports</span>` : ""}</button>`;
+      ${x.id === cur && edited ? `<span class="pm-tag">Changed</span>` : x.id === S.presets.default_id ? `<span class="pm-tag">New imports</span>` : ""}</button>`;
   const mine = list.filter((x) => !x.builtin);
   const isDefault = p && p.id === S.presets.default_id;
   $("#menu-preset").innerHTML = `<div class="menu-h">Built in</div>${list.filter((x) => x.builtin).map(item).join("")}
@@ -3185,7 +3365,7 @@ function showDone(res) {
   d.classList.remove("hidden");
   d.innerHTML = `<div class="done-icon ${res.errors.length ? "has-errors" : ""}">${icon(res.errors.length ? "warn" : "check")}</div>
     <h2 id="run-done-title">${res.cancelled ? "Stopped early" : res.errors.length ? "Done, with a few problems" : "Library organised"}</h2>
-    <p class="muted">${res.scope ? `${esc(plural(res.scope.organised, "selected clip"))} · ` : ""}${moved ? "Moved" : "Copied"} into ${esc(res.destination)}${res.preset ? ` with the “${esc(res.preset.name)}” preset${res.preset.modified ? " (modified)" : ""}` : ""}</p>
+    <p class="muted">${res.scope ? `${esc(plural(res.scope.organised, "selected clip"))} · ` : ""}${moved ? "Moved" : "Copied"} into ${esc(res.destination)}${res.preset ? (res.preset.modified ? ` with custom settings (from “${esc(res.preset.name)}”)` : ` with the “${esc(res.preset.name)}” preset`) : ""}</p>
     <div class="stats">
       <div class="stat"><b>${res.processed}</b><span>${moved ? "moved" : "copied"}</span></div>
       <div class="stat"><b>${skipped + res.already_there}</b><span>skipped${res.already_there ? ` (${res.already_there} already there)` : ""}</span></div>
@@ -3237,7 +3417,7 @@ async function renderSettings() {
     : `<span class="is-warn">ExifTool couldn't start.</span> It needs the Perl that ships with macOS (/usr/bin/perl). You can still use ${APP_NAME}, with less detail.`;
   try {
     const h = await api("history", {});
-    $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${plural(r.count, "file")}${r.scope ? ` · ${plural(r.scope.organised, "selected clip")}` : ""}${r.shoots?.length === 1 ? ` · ${esc(r.shoots[0])}` : r.shoots?.length > 1 ? ` · <span title="${esc(r.shoots.join("\n"))}">${plural(r.shoots.length, "shoot")}</span>` : ""}${r.preset ? ` · ${esc(r.preset)}${r.preset_modified ? " (modified)" : ""}` : ""}</span>
+    $("#history").innerHTML = h.length ? h.map((r) => `<div class="hist"><span class="grow">${esc(r.created.replace("T", " "))} · ${r.action === "move" ? "Moved" : "Copied"} ${plural(r.count, "file")}${r.scope ? ` · ${plural(r.scope.organised, "selected clip")}` : ""}${r.shoots?.length === 1 ? ` · ${esc(r.shoots[0])}` : r.shoots?.length > 1 ? ` · <span title="${esc(r.shoots.join("\n"))}">${plural(r.shoots.length, "shoot")}</span>` : ""}${r.preset ? ` · ${r.preset_modified ? `Custom (from ${esc(r.preset)})` : esc(r.preset)}` : ""}</span>
       ${r.undone ? `<span class="muted small">Undone</span>` : `<button class="btn sm" data-undo="${esc(r.manifest)}" data-action="${r.action}">${icon("undo", "sm")}Undo</button>`}</div>`).join("")
       : `<p class="hint">No runs yet in ${st.destination ? `${esc(st.destination)}` : "your destination"}.</p>`;
   } catch (e) { /* ignore */ }
