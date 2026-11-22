@@ -2168,7 +2168,7 @@ stage.addEventListener("dblclick", (e) => {
 
 function openExternally(id) {
   const c = S.byId.get(id); if (!c) return;
-  api("open_file", { path: c.path }).then((ok) => { if (!ok) toast("That file isn't where it was when you scanned.", true); }).catch((e) => toast(e.message, true));
+  api("open_file", { id: c.id }).then((ok) => { if (!ok) toast("That file isn't where it was when you scanned.", true); }).catch((e) => toast(e.message, true));
 }
 
 /* playback controls */
@@ -2456,7 +2456,7 @@ $("#btn-to-organise").addEventListener("click", () => show("organise"));
 /* ------------------------------------------------------------------ organise */
 // Client and Project come first but are skipped while their fields are empty (same list as server.py)
 const DEFAULT_LEVELS = ["client", "project", "shoot", "roll", "orientation"];
-const OPTIONS = ["skip_duplicates", "separate_misfires", "tag_filenames", "verify", "export_csv", "rename_files", "remember_destination"];
+const OPTIONS = ["skip_duplicates", "separate_misfires", "keep_proxies", "tag_filenames", "verify", "export_csv", "rename_files", "remember_destination"];
 const JOB_FIELDS = ["client", "project", "job_ref"];  // the job fields a preset can show or hide
 const JOB_FIELD_LABELS = { client: "Client", project: "Project", job_ref: "Reference" };
 // Common file-name templates. "Camera name + specs" is the template version of the "Add specs to the camera's name" switch.
@@ -2999,7 +2999,7 @@ const currentPreset = () => S.presets?.presets.find((p) => p.id === S.presets.cu
 const PRESET_LABELS = {
   levels: "folder structure", job_fields: "job fields shown", root_folder: "top folder", rename_files: "Rename files",
   name_template: "file-name template", seq_scope: "numbering", tag_filenames: "Add specs to the camera's name",
-  skip_duplicates: "Skip duplicates", separate_misfires: "Set aside misfires", verify: "Verify copies",
+  skip_duplicates: "Skip duplicates", separate_misfires: "Set aside misfires", keep_proxies: "Bring camera proxy files along", verify: "Verify copies",
   export_csv: "CSV export", remember_destination: "Remember with preset", destination: "destination",
 };
 // Which settings on screen differ from the preset in use. Same rule as presets.differences() in Python:

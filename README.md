@@ -85,6 +85,7 @@ A desktop app that sorts creator footage into a clean folder library. Point it a
 - **DaVinci Resolve CSV:** keywords, scene (shoot), shot (A/B) and a description for every clip. With a Client or Project filled in, they're added as columns and keywords; with renaming on, an *Original filename* column is added. *File Name* is always the name on disk. In Resolve, use *File › Import Metadata To › Media Pool* and match by file name.
 - **Daylight / Night / Match Mac:** the appearance switch at the bottom of the sidebar. Match Mac follows your system setting live.
 - **Camera sidecars travel with their clips:** Sony `M01.XML`, DJI `.SRT` and so on, renamed to match the clip's new name.
+- **Camera proxy files can come too:** switch on *Bring camera proxy files along* (What to do with files) and the small low-res copies some cameras record next to each clip (DJI `.LRF`, GoPro and Insta360 `.LRV`) follow their clip, renamed with it, and are undone with it. Off by default; presets remember it. A proxy whose clip isn't there stays where it is.
 - **Catalogue CSV** (`clipdump-catalogue-<date>-<time>.csv`) and **Resolve CSV** (`clipdump-resolve-metadata-<date>-<time>.csv`): every technical detail for every clip, which you can open in Excel or Power BI, and metadata DaVinci Resolve can import.
 
 ---

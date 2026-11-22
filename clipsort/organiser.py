@@ -18,6 +18,40 @@ from pathlib import Path
 from . import APP_NAME
 from .errors import plain_error
 from .logprofiles import sidecar_files
+
+# Camera proxy files: small low-resolution copies some cameras record next to each clip, for quick
+# editing on a phone (DJI .LRF, GoPro and Insta360 .LRV). They aren't clips themselves, so they're
+# never listed in Review; with "Bring camera proxy files along" (keep_proxies) they follow their clip.
+PROXY_SUFFIXES = (".LRF", ".lrf", ".LRV", ".lrv")
+_GOPRO_CLIP = re.compile(r"G[XH](\d{6})", re.I)  # GoPro: GX010123.MP4 has its proxy in GL010123.LRV
+
+
+def proxy_files(path: Path) -> list[Path]:
+    """The camera's proxy files for one clip: the same name with .LRF / .LRV (DJI, Insta360), or
+    GoPro's GL… name for a GX… / GH… clip. Only files that are really there."""
+    path = Path(path)
+    names = [path.stem + suf for suf in PROXY_SUFFIXES]
+    gopro = _GOPRO_CLIP.fullmatch(path.stem)
+    if gopro:
+        names += [f"GL{gopro.group(1)}.LRV", f"GL{gopro.group(1)}.lrv"]
+    seen, out = set(), []
+    for name in names:
+        p = path.with_name(name)
+        if name.lower() not in seen and p.is_file():
+            seen.add(name.lower())
+            out.append(p)
+    return out
+
+
+def companion_name(companion: Path, src: Path, dst: Path) -> str:
+    """What a file travelling with a clip is called at the destination. While the clip keeps the
+    camera's name, so does the companion; when the clip gets a new name, the companion takes that
+    name with its own ending (P1000101M01.XML -> new name + M01.XML, DJI_0072_D.LRF -> new name + .LRF)."""
+    if dst.name == src.name:
+        return companion.name
+    if companion.name.lower().startswith(src.stem.lower()):
+        return dst.stem + companion.name[len(src.stem):]
+    return dst.stem + companion.suffix  # a GoPro GL….LRV has its own stem: keep only its ending
 from .scanner import TimeLeft, effective
 
 # Each destination keeps its undo logs in a hidden folder. New runs write to RUNS_DIR. Runs made
@@ -26,6 +60,15 @@ from .scanner import TimeLeft, effective
 RUNS_DIR = ".clipdump"
 OLD_RUNS_DIRS = (".clipsort",)
 RUNS_DIRS = (RUNS_DIR, *OLD_RUNS_DIRS)
+
+
+def is_run_record(path, prefix: str) -> bool:
+    """Is this path an undo log (prefix "run-") or card offload record ("offload-") where clipdump
+    keeps them: a .json file of that name, directly inside a .clipdump or .clipsort folder? Undo and
+    the offload actions only accept these, so no other file can be used to move or remove things."""
+    p = Path(str(path))
+    return (p.suffix == ".json" and p.name.startswith(prefix) and p.parent.name in RUNS_DIRS
+            and p.is_file())
 
 
 def run_files(root, pattern: str) -> list[Path]:
@@ -341,6 +384,7 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict, only_ids=N
         levels = [lv for lv in levels if lv != "content"]
     skip_dupes = config.get("skip_duplicates", True)
     review_misfires = config.get("separate_misfires", True)
+    keep_proxies = bool(config.get("keep_proxies", False))
     tag_names = config.get("tag_filenames", False)
     job = job_values(config)
     template = str(config.get("name_template") or "").strip()
@@ -437,10 +481,13 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict, only_ids=N
             skipped.append({"id": c["id"], "name": c["name"], "reason": "Path too long"})
             continue
         sidecars = [str(p) for p in sidecar_files(Path(c["path"]))] if c.get("media_type") == "video" else []
+        proxies = [p for p in proxy_files(Path(c["path"]))] if keep_proxies and c.get("media_type") == "video" else []
+        proxy_bytes = sum(p.stat().st_size for p in proxies)
         rel_parts = ([root] if root else []) + parts
         items.append({"id": c["id"], "src": c["path"], "dst": str(target), "size": c.get("size", 0),
                       "shoot": session["name"] if session else "",
                       "rel": "/".join(rel_parts), "sidecars": sidecars,
+                      "proxies": [str(p) for p in proxies], "proxy_bytes": proxy_bytes,
                       "original_name": original_name(c), "renamed": rename, "already": already})
 
     if scope_info is not None:  # how many of the ticked clips this plan organises ("68 selected clips")
@@ -459,7 +506,7 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict, only_ids=N
         "items": items,
         "skipped": skipped,
         "tree": tree,
-        "total_bytes": sum(i["size"] for i in items),
+        "total_bytes": sum(i["size"] + i.get("proxy_bytes", 0) for i in items),
         "levels": levels,
         "job": job,
         "renamed": rename,
@@ -584,15 +631,16 @@ class Organiser:
                 break
             src, dst = Path(it["src"]), Path(it["dst"])
             self._set(current=src.name)
-            item_work = it["size"] * work_per_byte
+            item_bytes = it["size"] + it.get("proxy_bytes", 0)   # the clip and its camera proxies
+            item_work = item_bytes * work_per_byte
             counted = {"work": 0, "copied": 0}
 
             def on_bytes(n, base=bytes_done, counted=counted):
                 """Called for every 8 MB piece: moves the bar and the time left within a big clip."""
                 counted["work"] += n
                 self._count_work(n)
-                if counted["copied"] < it["size"]:  # the copying part, not the checking reads
-                    counted["copied"] = min(it["size"], counted["copied"] + n)
+                if counted["copied"] < item_bytes:  # the copying part, not the checking reads
+                    counted["copied"] = min(item_bytes, counted["copied"] + n)
                     self._set(bytes_done=base + counted["copied"])
             try:
                 if not src.exists():
@@ -604,7 +652,7 @@ class Organiser:
                     same_clip = it.get("already") or not it.get("renamed")
                     if same_clip and dst.stat().st_size == src.stat().st_size and action == "copy":
                         already += 1
-                        bytes_done += it["size"]
+                        bytes_done += item_bytes
                         self._count_work(item_work)
                         self._set(done=i, bytes_done=bytes_done)
                         continue
@@ -622,21 +670,29 @@ class Organiser:
                 # name; original_name is there too so a renamed file can be traced by eye.
                 manifest["entries"].append({"src": str(src), "dst": str(dst), "action": action, "size": it["size"],
                                             "original_name": src.name})
-                # Camera sidecars (Sony XML, DJI SRT…) travel with their clip, renamed to match.
-                for sc in it.get("sidecars", []):
-                    scp = Path(sc)
-                    sdst = dst.with_name(dst.stem + scp.name[len(src.stem):])
-                    if sdst.exists() or not scp.exists():
-                        continue
-                    try:
-                        (self._move if action == "move" else self._copy)(scp, sdst, verify)
-                        manifest["entries"].append({"src": str(scp), "dst": str(sdst), "action": action,
-                                                    "size": 0, "sidecar": True, "original_name": scp.name})
-                    except OSError:
-                        pass
+                # Camera sidecars (Sony XML, DJI SRT…) travel with their clip, renamed to match. So do
+                # its camera proxies (DJI .LRF, GoPro .LRV) when "Bring camera proxy files along" is on.
+                # Both are logged as companions ("sidecar": True), so Undo handles them and they
+                # aren't counted as clips.
+                for kind, files in (("sidecar", it.get("sidecars", [])), ("proxy", it.get("proxies", []))):
+                    for sc in files:
+                        scp = Path(sc)
+                        sdst = dst.with_name(companion_name(scp, src, dst))
+                        if sdst.exists() or not scp.exists():
+                            continue
+                        try:
+                            report = on_bytes if kind == "proxy" else None
+                            (self._move if action == "move" else self._copy)(scp, sdst, verify, report)
+                            entry = {"src": str(scp), "dst": str(sdst), "action": action, "size": 0,
+                                     "sidecar": True, "original_name": scp.name}
+                            if kind == "proxy":
+                                entry["proxy"] = True
+                            manifest["entries"].append(entry)
+                        except OSError:
+                            pass
             except Exception as e:
                 errors.append({"name": src.name, "error": plain_error(e, name_file=False)})
-            bytes_done += it["size"]
+            bytes_done += item_bytes
             # Whatever this clip didn't report (an instant same-drive move, a failure) still counts as done
             self._count_work(max(0, item_work - counted["work"]))
             self._set(done=i, bytes_done=bytes_done)

@@ -49,6 +49,7 @@ BASE = {
     "tag_filenames": False,
     "skip_duplicates": True,
     "separate_misfires": True,
+    "keep_proxies": False,               # bring camera proxy files (DJI .LRF, GoPro .LRV) along with their clips
     "verify": False,
     "export_csv": True,
     "remember_destination": False,       # off: the destination isn't part of the preset
@@ -181,7 +182,7 @@ def clean_config(raw, label: str = "This preset") -> tuple[dict, list[str]]:
     else:
         use_default("seq_scope", "the numbering choice wasn't “folder” or “job”")
 
-    for key in ("rename_files", "tag_filenames", "skip_duplicates", "separate_misfires", "verify",
+    for key in ("rename_files", "tag_filenames", "skip_duplicates", "separate_misfires", "keep_proxies", "verify",
                 "export_csv", "remember_destination"):
         v = raw.get(key, BASE[key])
         if isinstance(v, bool):

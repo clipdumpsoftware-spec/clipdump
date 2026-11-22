@@ -37,6 +37,7 @@ DEFAULT_SETTINGS = {
     "verify": False,
     "skip_duplicates": True,
     "separate_misfires": True,
+    "keep_proxies": False,           # off: camera proxy files (.LRF / .LRV) stay where they are, as before
     "tag_filenames": False,
     "export_csv": True,
     "gap_hours": 2.0,
@@ -108,6 +109,55 @@ def save_settings(s: dict) -> None:
         pass
 
 
+GAP_HOURS_RANGE = (0.01, 72.0)  # the slider offers 0.5-8 h; the engine (and the tests) can go further
+
+
+def _clamped_hours(value) -> float:
+    """The shoot gap in hours, kept to a sensible range. Text, NaN or nothing becomes the default."""
+    try:
+        hours = float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_SETTINGS["gap_hours"]
+    if hours != hours:  # NaN is the only value not equal to itself
+        return DEFAULT_SETTINGS["gap_hours"]
+    return min(GAP_HOURS_RANGE[1], max(GAP_HOURS_RANGE[0], hours))
+
+
+def _same_kind(value, default) -> bool:
+    """Is a value from the page the same kind as the setting's default? Whole and decimal numbers
+    count as the same kind; True/False don't count as numbers."""
+    if isinstance(default, bool) or isinstance(value, bool):
+        return isinstance(value, bool) and isinstance(default, bool)
+    if isinstance(default, (int, float)):
+        return isinstance(value, (int, float))
+    return isinstance(value, type(default))
+
+
+def _clip_value_ok(field: str, value) -> bool:
+    """The four fields Review can change, and the values each may take."""
+    if field == "roll_override":
+        return value in (None, "A-Roll", "B-Roll")
+    if field == "excluded":
+        return isinstance(value, bool)
+    if field == "tag_override":
+        return value is None or value == "" or value in autotag.CONTENT_TAGS
+    if field == "profile_override":
+        return value is None or isinstance(value, str) and len(value) <= 200  # tidied by clean_profile_name below
+    return False
+
+
+def _plain_folder(p: Path) -> bool:
+    """A folder the Finder would simply open: not an app or other package (which macOS treats as
+    one item, and "opening" would launch)."""
+    if not p.is_dir():
+        return False
+    try:
+        from AppKit import NSWorkspace  # PyObjC: installed with pywebview
+        return not NSWorkspace.sharedWorkspace().isFilePackageAtPath_(str(p))
+    except Exception:
+        return p.suffix == ""  # without AppKit: only folders with no extension, to be safe
+
+
 class Api:
     def __init__(self):
         self.scanner = Scanner()
@@ -151,6 +201,11 @@ class Api:
             if k == "organise_open":
                 # Only the six section names, each once; anything else from the page is ignored
                 v = [s for s in ORGANISE_SECTIONS if isinstance(v, list) and s in v]
+            if k == "gap_hours":
+                v = _clamped_hours(v)
+            default = DEFAULT_SETTINGS.get(k)
+            if default is not None and not _same_kind(v, default):
+                continue  # a value of the wrong kind (text for a switch, a number for a list…) is ignored
             if k in DEFAULT_SETTINGS or k == "job_levels_added":
                 self.settings[k] = v
         save_settings(self.settings)
@@ -472,7 +527,10 @@ class Api:
         """Apply edits from Review. A colour profile that isn't one of clipdump's own (typed with
         "Other…") is tidied with clean_profile_name() and remembered for the pickers. Returns the
         profile lists so the page can refresh them."""
-        changes = dict(changes)
+        if not isinstance(ids, list) or not isinstance(changes, dict):
+            raise ValueError("The edit wasn't in the expected form.")
+        ids = [str(i) for i in ids]
+        changes = {k: v for k, v in changes.items() if _clip_value_ok(k, v)}  # anything else is ignored
         name = changes.get("profile_override")
         if name and name not in PROFILE_KNOWN:
             name = clean_profile_name(name)
@@ -507,16 +565,19 @@ class Api:
         return {"sessions": self.scanner.sessions, "note": note}
 
     def regroup(self, gap_hours: float):
-        self.settings["gap_hours"] = float(gap_hours)
+        gap_hours = _clamped_hours(gap_hours)
+        self.settings["gap_hours"] = gap_hours
         save_settings(self.settings)
-        self.scanner.regroup(float(gap_hours), self.settings.get("geocode", True))
+        self.scanner.regroup(gap_hours, self.settings.get("geocode", True))
         # Titles that no longer match a shoot (its first clip is now in another one), so the page can say so
         return self.results() | {"dropped_titles": self.scanner.dropped_titles}
 
     # ---------------------------------------------------------------- organising
     def _config(self, config: dict, fresh: bool = False) -> dict:
         cfg = dict(self.settings)
-        cfg.update({k: v for k, v in (config or {}).items() if k in DEFAULT_SETTINGS})
+        # Only known settings, each of the right kind (a list of levels, text for a name, …)
+        cfg.update({k: v for k, v in (config or {}).items() if k in DEFAULT_SETTINGS
+                    and (DEFAULT_SETTINGS[k] is None or _same_kind(v, DEFAULT_SETTINGS[k]))})
         # A job field the preset hides isn't used, even if it still has a value from an earlier job
         # (the value is kept in settings, so showing the field again brings it back).
         shown = cfg.get("job_fields")
@@ -657,6 +718,8 @@ class Api:
                     c.pop("original_name", None)
 
     def undo(self, manifest: str):
+        if not organiser.is_run_record(manifest, "run-"):
+            return {"ok": False, "message": "That isn't an undo record from an organise run."}
         res = self.organiser.undo(manifest)
         self._listing = None
         if res.get("ok"):
@@ -712,15 +775,23 @@ class Api:
         return True
 
     def resume_offload(self, manifest: str, backup_later: bool = False):
+        if not organiser.is_run_record(manifest, "offload-"):
+            return {"ok": False, "message": "That isn't a card offload record."}
         return self.offloader.resume(manifest, backup_later)
 
     def sync_backup(self, manifest: str, backup: str | None = None):
+        if not organiser.is_run_record(manifest, "offload-"):
+            return {"ok": False, "message": "That isn't a card offload record."}
         return self.offloader.sync_backup(manifest, backup)
 
     def undo_offload(self, manifest: str, confirm: bool = False):
+        if not organiser.is_run_record(manifest, "offload-"):
+            return {"ok": False, "message": "That isn't a card offload record."}
         return self.offloader.undo(manifest, confirm)
 
     def eject_card(self, manifest: str):
+        if not organiser.is_run_record(manifest, "offload-"):
+            return {"ok": False, "message": "That isn't a card offload record."}
         return self.offloader.eject(manifest)
 
     # ---------------------------------------------------------------- previewer
@@ -770,11 +841,13 @@ class Api:
 
     # ---------------------------------------------------------------- OS helpers
     def reveal(self, path: str):
-        p = Path(path)
+        """Show a file or folder in the Finder. Never opens anything: a file, an app or any other
+        package (which macOS treats as a folder) is selected in its folder; only a plain folder is opened."""
+        p = Path(str(path))
         if not p.exists():
             return False
         if sys.platform == "darwin":
-            subprocess.Popen(["open", "-R", str(p)] if p.is_file() else ["open", str(p)])
+            subprocess.Popen(["open", str(p)] if _plain_folder(p) else ["open", "-R", str(p)])
         elif os.name == "nt":
             subprocess.Popen(["explorer", "/select,", str(p)] if p.is_file() else ["explorer", str(p)])
         else:
@@ -822,9 +895,13 @@ class Api:
         subprocess.Popen(["open", url])
         return True
 
-    def open_file(self, path: str):
-        p = Path(path)
-        if not p.exists():
+    def open_file(self, id: str):
+        """Open a clip from the current scan in its default app (Review's "Open in default app").
+        Only a clip id is accepted: the path is looked up here, never taken from the page, so this
+        can't be used to open (or run) anything else on the Mac."""
+        c = self.scanner.clip(str(id))
+        p = Path(c["path"]) if c else None
+        if not p or not p.is_file():
             return False
         if sys.platform == "darwin":
             subprocess.Popen(["open", str(p)])
@@ -835,8 +912,15 @@ class Api:
         return True
 
 
+MAX_REQUEST_BYTES = 16 * 1024 * 1024  # the biggest call the page makes (thousands of clip ids) is well under 1 MB
+
+
 def make_server(api: Api, port: int = 0):
     token = secrets.token_urlsafe(18)
+
+    def token_ok(given) -> bool:
+        """Compare in constant time, so the token can't be guessed a character at a time."""
+        return isinstance(given, str) and secrets.compare_digest(given.encode(), token.encode())
     ui_dir = resource_path("ui")
 
     class Handler(BaseHTTPRequestHandler):
@@ -918,7 +1002,7 @@ def make_server(api: Api, port: int = 0):
             """GET /media/<clip id>?t=<token>[&proxy=1]. The <video> element can't send the token
             header, so it comes in the query, like thumbnails. Only a clip id from the current scan
             is accepted: the file path is looked up here, never taken from the request."""
-            if parse_qs(u.query).get("t", [""])[0] != token:
+            if not token_ok(parse_qs(u.query).get("t", [""])[0]):
                 return self._send(403, b'{"error":"forbidden"}')
             clip_id = u.path[len("/media/"):]
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", clip_id):
@@ -945,7 +1029,7 @@ def make_server(api: Api, port: int = 0):
             if u.path.startswith("/media/"):
                 return self._media_request(u)
             if u.path.startswith("/thumb/"):
-                if parse_qs(u.query).get("t", [""])[0] != token:
+                if not token_ok(parse_qs(u.query).get("t", [""])[0]):
                     return self._send(403, b"{}")
                 name = os.path.basename(u.path)
                 f = thumbs_dir() / name
@@ -961,15 +1045,23 @@ def make_server(api: Api, port: int = 0):
             return self._send(200, f.read_bytes(), ctype, cache="no-cache")
 
         def do_POST(self):
-            if not self._host_ok() or self.headers.get("X-ClipSort-Token") != token:
+            if not self._host_ok() or not token_ok(self.headers.get("X-ClipSort-Token")):
                 return self._send(403, b'{"error":"forbidden"}')
             name = urlparse(self.path).path.rsplit("/", 1)[-1]
             fn = getattr(api, name, None)
             if name.startswith("_") or not callable(fn):
                 return self._send(404, b'{"error":"unknown method"}')
-            length = int(self.headers.get("Content-Length") or 0)
+            try:  # a sensible size, or the request is refused before anything is read
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = -1
+            if not 0 <= length <= MAX_REQUEST_BYTES:
+                self.close_connection = True
+                return self._send(413, b'{"ok":false,"error":"That request is too big."}')
             try:
                 args = json.loads(self.rfile.read(length) or b"{}") if length else {}
+                if not isinstance(args, (dict, list)):
+                    raise ValueError("The request wasn't in the expected form.")
                 result = fn(**args) if isinstance(args, dict) else fn(*args)
                 return self._send(200, json.dumps({"ok": True, "data": result}, default=str).encode())
             except Exception as e:
@@ -978,5 +1070,9 @@ def make_server(api: Api, port: int = 0):
 
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     httpd.daemon_threads = True
+    # Two slow first-time checks the page asks for as it opens (ExifTool's version: ~100 ms, it
+    # starts perl; whether auto-tagging's face model loads: ~60 ms). Both are remembered once done,
+    # so doing them now, while the window is still appearing, takes them off the first screen.
+    threading.Thread(target=lambda: (exiftool_info(), autotag.available()), daemon=True).start()
     url = f"http://127.0.0.1:{httpd.server_address[1]}/index.html?t={token}"
     return httpd, url
