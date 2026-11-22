@@ -450,7 +450,7 @@ class Scanner:
             return
         self.clips = clips
         step("Grouping shoots", 0, label="Finishing up")
-        self.regroup(settings.get("gap_hours", 2.0), settings.get("geocode", True))
+        self.regroup(settings.get("gap_hours", 2.0), settings.get("geocode", False))
         self._set(state="done", phase="Done", done=len(files), total=len(files), current="")
 
     def _suggest_tags(self, clips: list[dict], cache: dict, workers: int) -> bool:
@@ -551,7 +551,7 @@ class Scanner:
                     seen[h] = c
 
     # ------------------------------------------------------------------ shoots
-    def regroup(self, gap_hours: float, use_geocode: bool = True) -> None:
+    def regroup(self, gap_hours: float, use_geocode: bool = False) -> None:
         """Split clips into shoots wherever there's a gap longer than `gap_hours`.
 
         Each shoot has a `date` (its first clip's capture date, so a shoot that runs past midnight

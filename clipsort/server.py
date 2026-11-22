@@ -41,7 +41,7 @@ DEFAULT_SETTINGS = {
     "tag_filenames": False,
     "export_csv": True,
     "gap_hours": 2.0,
-    "geocode": True,
+    "geocode": False,                # off: place names come from GPS offline; on = OpenStreetMap lookups (network)
     "recent_sources": [],
     "destination": "",
     "theme": "system",
@@ -568,7 +568,7 @@ class Api:
         gap_hours = _clamped_hours(gap_hours)
         self.settings["gap_hours"] = gap_hours
         save_settings(self.settings)
-        self.scanner.regroup(gap_hours, self.settings.get("geocode", True))
+        self.scanner.regroup(gap_hours, self.settings.get("geocode", False))
         # Titles that no longer match a shoot (its first clip is now in another one), so the page can say so
         return self.results() | {"dropped_titles": self.scanner.dropped_titles}
 

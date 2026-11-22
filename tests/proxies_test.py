@@ -98,6 +98,8 @@ def main():
 
     print("Off (the default)")
     check("keep_proxies is off for a fresh install", api.settings.get("keep_proxies") is False)
+    from clipsort.server import DEFAULT_SETTINGS
+    check("online neighbourhood names are off for a fresh install", DEFAULT_SETTINGS["geocode"] is False)
     dest = TMP / "lib-off"
     plan = api.preview({"destination": str(dest)})
     res = organise(api, destination=str(dest))
