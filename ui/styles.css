@@ -14,7 +14,7 @@
 /* None bundled: the Mac's own fonts, through --font-ui and --font-data in section 3 */
 
 /* ================================================================== 2. colour tokens */
-/* ---------- Night (default): Charcoal (#1D1D1F) with a blue accent (#0066CC).
+/* ---------- Night (default): Charcoal (#1D1D1F) with a Medium Blue accent (#0000CD, lightened on these dark surfaces).
    The surfaces are the charcoal made one even step lighter or darker each time, so they stay
    neutral grey: a coloured surround would change how the footage looks. ---------- */
 :root, :root[data-theme="dark"] {
@@ -30,22 +30,22 @@
   --press: #3a3a3d;            /* a button while it's held down: one step past hover */
   --text: #ececee;             /* 11:1 or better on every surface */
   --card-ring: #ececee;        /* the active card's 2px ring (the text colour) */
-  --roll-a-bg: #4292f7;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
-  --roll-a-text: #1d1d1f;       /* the A on it (Night: near-black; white on the lighter blue is only ~3:1) */
-  --roll-a-press: #5a9ff8;      /* that fill while held down */
-  --roll-b-line: #4292f7;       /* B chosen: a 1.5px accent outline */
-  --roll-b-text: #80b7ff;       /* ...accent text */
+  --roll-a-bg: #8080e6;   /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
+  --roll-a-text: #1d1d1f;   /* the A on it (Night: near-black, 4.9:1; white on the lighter blue is under 4.5:1) */
+  --roll-a-press: #8c8ce8;   /* that fill while held down */
+  --roll-b-line: #8080e6;   /* B chosen: a 1.5px accent outline */
+  --roll-b-text: #a6a6ee;   /* ...accent text */
   --roll-b-bg: #252527;         /* ...on the panel colour */
   --text-2: #c5c5c7;
   --muted: #a5a5a7;            /* still 5.2:1 on the lightest surface */
-  --accent: #0066CC;           /* faces with white text on them: the primary button, the active step */
-  --accent-2: #005abf;         /* primary button hover (white text gets stronger, 6.5:1) */
-  --accent-3: #004f9f;         /* primary button held down */
-  --accent-soft: rgba(0, 102, 204, .18);   /* ticked card, pressed chip */
-  --on-accent: #ffffff;        /* 5.6:1 on the accent */
-  --accent-text: #80b7ff;      /* the accent when it's read: links, playback speed (#0066CC is too dark to read here) */
-  --accent-line: #4292f7;      /* outlines, rings, bars and ticked boxes: 3:1 on every panel */
-  --focus-ring: #6dadff;       /* keyboard focus and the text caret */
+  --accent: #5959de;   /* faces with white text on them: the primary button, the active step. Medium Blue (#0000CD) lightened for Night: white on it 5.4:1, the face 3.1:1 on the page */
+  --accent-2: #4c4cdc;   /* primary button hover (white text gets stronger, 6.2:1) */
+  --accent-3: #4040da;   /* primary button held down */
+  --accent-soft: rgba(89, 89, 222, .18);   /* ticked card, pressed chip */
+  --on-accent: #ffffff;        /* 5.4:1 on the accent (11.2:1 on Medium Blue in Daylight) */
+  --accent-text: #a6a6ee;   /* the accent when it's read: links, playback speed (Medium Blue itself is far too dark to read here) */
+  --accent-line: #8080e6;   /* outlines, rings, bars and ticked boxes: 3:1 on every panel */
+  --focus-ring: #9999eb;   /* keyboard focus and the text caret */
   --warn: #ffcc28;
   --danger: #ff7f8d;
   --danger-soft: rgba(255, 127, 141, .13);
@@ -60,7 +60,7 @@
   --stage-line: #2b2b2d;
   --on-stage: #ececee;
   --on-stage-muted: #a5a5a7;
-  --skim-line: #0066CC;
+  --skim-line: #8080e6;
   --content: #c5c5c7;          /* content tags (Interview, Talking head, …): neutral, dashed while suggested */
   --overlay: rgba(17, 17, 19, .78);   /* chips drawn on top of thumbnails */
   --on-overlay: #ececee;
@@ -82,22 +82,22 @@
   --press: #e2e2e4;
   --text: #1d1d1f;
   --card-ring: #1d1d1f;        /* the active card's 2px ring (the text colour) */
-  --roll-a-bg: #0066cc;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
+  --roll-a-bg: #0000cd;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
   --roll-a-text: #ffffff;       /* the A on it (Night: near-black; white on the lighter blue is only ~3:1) */
-  --roll-a-press: #005abf;      /* that fill while held down */
-  --roll-b-line: #0066cc;       /* B chosen: a 1.5px accent outline */
-  --roll-b-text: #005dcd;       /* ...accent text */
+  --roll-a-press: #0000b8;      /* that fill while held down */
+  --roll-b-line: #0000cd;       /* B chosen: a 1.5px accent outline */
+  --roll-b-text: #0000cd;       /* ...accent text */
   --roll-b-bg: #ffffff;         /* ...on the panel colour */
   --text-2: #404042;
   --muted: #5e5e60;            /* 5.4:1 on the sidebar, so small grey text stays readable */
-  --accent: #0066CC;
-  --accent-2: #0056bb;
-  --accent-3: #004f9f;
-  --accent-soft: rgba(0, 102, 204, .11);
+  --accent: #0000CD;
+  --accent-2: #0000b8;
+  --accent-3: #00009a;
+  --accent-soft: rgba(0, 0, 205, .11);
   --on-accent: #ffffff;
-  --accent-text: #005dcd;      /* a touch darker so text passes 4.5:1 on every Daylight background */
-  --accent-line: #0066CC;      /* the accent already passes 3:1 here */
-  --focus-ring: #0066CC;
+  --accent-text: #0000CD;   /* Medium Blue reads at 10:1 or better on every Daylight background */
+  --accent-line: #0000CD;   /* the accent already passes 3:1 here */
+  --focus-ring: #0000CD;
   --warn: #806100;
   --danger: #b22b46;
   --danger-soft: rgba(178, 43, 70, .09);
@@ -112,7 +112,7 @@
   --stage-line: #2d2e30;
   --on-stage: #ececee;
   --on-stage-muted: #9f9fa1;
-  --skim-line: #0066CC;
+  --skim-line: #0000CD;
   --content: #404042;
   --overlay: rgba(17, 17, 19, .76);
   --on-overlay: #ececee;
@@ -136,22 +136,22 @@
   --press: #e2e2e4;
   --text: #1d1d1f;
   --card-ring: #1d1d1f;        /* the active card's 2px ring (the text colour) */
-  --roll-a-bg: #0066cc;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
+  --roll-a-bg: #0000cd;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
   --roll-a-text: #ffffff;       /* the A on it (Night: near-black; white on the lighter blue is only ~3:1) */
-  --roll-a-press: #005abf;      /* that fill while held down */
-  --roll-b-line: #0066cc;       /* B chosen: a 1.5px accent outline */
-  --roll-b-text: #005dcd;       /* ...accent text */
+  --roll-a-press: #0000b8;      /* that fill while held down */
+  --roll-b-line: #0000cd;       /* B chosen: a 1.5px accent outline */
+  --roll-b-text: #0000cd;       /* ...accent text */
   --roll-b-bg: #ffffff;         /* ...on the panel colour */
   --text-2: #404042;
   --muted: #5e5e60;
-  --accent: #0066CC;
-  --accent-2: #0056bb;
-  --accent-3: #004f9f;
-  --accent-soft: rgba(0, 102, 204, .11);
+  --accent: #0000CD;
+  --accent-2: #0000b8;
+  --accent-3: #00009a;
+  --accent-soft: rgba(0, 0, 205, .11);
   --on-accent: #ffffff;
-  --accent-text: #005dcd;
-  --accent-line: #0066CC;
-  --focus-ring: #0066CC;
+  --accent-text: #0000CD;   /* Medium Blue reads at 10:1 or better on every Daylight background */
+  --accent-line: #0000CD;   /* the accent already passes 3:1 here */
+  --focus-ring: #0000CD;
   --warn: #806100;
   --danger: #b22b46;
   --danger-soft: rgba(178, 43, 70, .09);
@@ -166,7 +166,7 @@
   --stage-line: #2d2e30;
   --on-stage: #ececee;
   --on-stage-muted: #9f9fa1;
-  --skim-line: #0066CC;
+  --skim-line: #0000CD;
   --content: #404042;
   --overlay: rgba(17, 17, 19, .76);
   --on-overlay: #ececee;
