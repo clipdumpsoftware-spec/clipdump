@@ -3330,6 +3330,9 @@ function pollRun() {
     $("#run-files").textContent = `${p.done} / ${plural(p.total, "file")}`;
     $("#run-bytes").textContent = `${fmtBytes(p.bytes_done)} of ${fmtBytes(p.bytes_total)}`;
     $("#run-current").textContent = p.current || "";
+    // Time left, worked out the same way as the scan and card offload (from this drive's real speed)
+    $("#run-eta").textContent = p.state !== "running" ? "" : p.eta == null ? "Working out the time left…" : fmtLeft(p.eta);
+    $("#run-elapsed").textContent = p.elapsed != null ? `${fmtDur(p.elapsed)} elapsed` : "";
     if (p.state === "running") return setTimeout(tick, 300);
     if (p.state === "error") {
       closeRun();

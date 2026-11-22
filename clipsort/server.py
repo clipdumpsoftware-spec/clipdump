@@ -623,7 +623,7 @@ class Api:
         return {"ok": True}
 
     def organise_progress(self):
-        p = dict(self.organiser.progress)
+        p = self.organiser.snapshot()  # the progress plus eta and elapsed, like the scan and card offload
         res = p.get("result")
         if p.get("state") in ("done", "error"):
             self._listing = None  # the destination has changed: list it again for the next preview

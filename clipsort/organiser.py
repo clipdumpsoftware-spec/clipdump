@@ -18,7 +18,7 @@ from pathlib import Path
 from . import APP_NAME
 from .errors import plain_error
 from .logprofiles import sidecar_files
-from .scanner import effective
+from .scanner import TimeLeft, effective
 
 # Each destination keeps its undo logs in a hidden folder. New runs write to RUNS_DIR. Runs made
 # before the rename to clipdump (Nov 2026) are in ".clipsort": still found, read and undone, but
@@ -468,11 +468,17 @@ def build_plan(clips: list[dict], sessions: list[dict], config: dict, only_ids=N
     }
 
 
-def _file_hash(path: str) -> str:
+COPY_CHUNK = 8 * 1024 * 1024   # files are copied (and checked) in 8 MB pieces, so progress moves within a big clip
+MIB = 1024 * 1024              # the time-left estimate counts work in MiB, like card offload
+
+
+def _file_hash(path: str, on_bytes=None) -> str:
     h = hashlib.blake2b(digest_size=20)
     with open(path, "rb") as f:
-        for block in iter(lambda: f.read(8 * 1024 * 1024), b""):
+        for block in iter(lambda: f.read(COPY_CHUNK), b""):
             h.update(block)
+            if on_bytes:
+                on_bytes(len(block))
     return h.hexdigest()
 
 
@@ -482,6 +488,30 @@ class Organiser:
         self.progress = {"state": "idle", "done": 0, "total": 0, "bytes_done": 0, "bytes_total": 0,
                          "current": "", "message": "", "result": None}
         self._cancel = False
+        # Time left: the same calm estimate as the scan and card offload (scanner.TimeLeft), fed with
+        # the MiB actually copied (and checked, when verify is on), so it's based on this drive's real speed.
+        self.time_left = TimeLeft()
+        self._work_done = 0.0     # bytes of work done this run
+        self._mib_reported = 0    # ...of which this many whole MiB have been passed to time_left
+        self._started = 0.0
+
+    def snapshot(self) -> dict:
+        """What the progress screen shows: the progress plus time left and elapsed, in seconds."""
+        with self.lock:
+            p = dict(self.progress)
+            running = p["state"] == "running"
+            p["eta"] = self.time_left.seconds_left() if running else None
+        p["elapsed"] = time.monotonic() - self._started if running and self._started else None
+        return p
+
+    def _count_work(self, nbytes: int) -> None:
+        """Count some bytes of copying or checking towards the time-left estimate."""
+        self._work_done += nbytes
+        whole = int(self._work_done // MIB)
+        if whole > self._mib_reported:
+            with self.lock:
+                self.time_left.advance(whole - self._mib_reported, (whole - self._mib_reported) * MIB)
+            self._mib_reported = whole
 
     def _set(self, **kw):
         with self.lock:
@@ -506,6 +536,13 @@ class Organiser:
         items = plan["items"]
         self._set(state="running", done=0, total=len(items), bytes_done=0,
                   bytes_total=plan["total_bytes"], message="", result=None)
+        # Each byte is written once, and read twice more when verify is on (the original and the copy).
+        work_per_byte = 3 if verify else 1
+        total_work = plan["total_bytes"] * work_per_byte
+        with self.lock:
+            self.time_left = TimeLeft()
+            self.time_left.start("Organising", max(1, total_work // MIB), [], total_work)
+        self._work_done, self._mib_reported, self._started = 0.0, 0, time.monotonic()
 
         dest.mkdir(parents=True, exist_ok=True)
         free = shutil.disk_usage(dest).free
@@ -547,6 +584,16 @@ class Organiser:
                 break
             src, dst = Path(it["src"]), Path(it["dst"])
             self._set(current=src.name)
+            item_work = it["size"] * work_per_byte
+            counted = {"work": 0, "copied": 0}
+
+            def on_bytes(n, base=bytes_done, counted=counted):
+                """Called for every 8 MB piece: moves the bar and the time left within a big clip."""
+                counted["work"] += n
+                self._count_work(n)
+                if counted["copied"] < it["size"]:  # the copying part, not the checking reads
+                    counted["copied"] = min(it["size"], counted["copied"] + n)
+                    self._set(bytes_done=base + counted["copied"])
             try:
                 if not src.exists():
                     raise FileNotFoundError(errno.ENOENT, "source file is missing", str(src))
@@ -558,6 +605,7 @@ class Organiser:
                     if same_clip and dst.stat().st_size == src.stat().st_size and action == "copy":
                         already += 1
                         bytes_done += it["size"]
+                        self._count_work(item_work)
                         self._set(done=i, bytes_done=bytes_done)
                         continue
                     stem, ext = dst.stem, dst.suffix
@@ -567,9 +615,9 @@ class Organiser:
                         n += 1
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 if action == "move":
-                    self._move(src, dst, verify)
+                    self._move(src, dst, verify, on_bytes)
                 else:
-                    self._copy(src, dst, verify)
+                    self._copy(src, dst, verify, on_bytes)
                 # The undo log keeps the full original path, so undo restores both the folder and the
                 # name; original_name is there too so a renamed file can be traced by eye.
                 manifest["entries"].append({"src": str(src), "dst": str(dst), "action": action, "size": it["size"],
@@ -589,6 +637,8 @@ class Organiser:
             except Exception as e:
                 errors.append({"name": src.name, "error": plain_error(e, name_file=False)})
             bytes_done += it["size"]
+            # Whatever this clip didn't report (an instant same-drive move, a failure) still counts as done
+            self._count_work(max(0, item_work - counted["work"]))
             self._set(done=i, bytes_done=bytes_done)
             if time.time() - last_save > 2:
                 save_manifest()
@@ -619,22 +669,33 @@ class Organiser:
         }
         self._set(state="done", current="", result=result)
 
-    def _copy(self, src: Path, dst: Path, verify: bool) -> None:
+    def _copy(self, src: Path, dst: Path, verify: bool, on_bytes=None) -> None:
+        """Copy to "<name>.partial" in 8 MB pieces (on_bytes is told after each one), keep the original's
+        timestamps, check the size (and the checksum when verify is on), and only then give it its name."""
         partial = dst.with_name(dst.name + ".partial")
-        shutil.copy2(src, partial)  # copy2 keeps the original timestamps
+        try:
+            with open(src, "rb") as fin, open(partial, "wb") as fout:
+                for block in iter(lambda: fin.read(COPY_CHUNK), b""):
+                    fout.write(block)
+                    if on_bytes:
+                        on_bytes(len(block))
+            shutil.copystat(src, partial)  # the original's timestamps, as shutil.copy2 kept them
+        except BaseException:
+            partial.unlink(missing_ok=True)  # never leave half a copy behind
+            raise
         if partial.stat().st_size != src.stat().st_size:
             partial.unlink(missing_ok=True)
             raise IOError("The copy came out a different size from the original, so it was removed.")
-        if verify and _file_hash(str(src)) != _file_hash(str(partial)):
+        if verify and _file_hash(str(src), on_bytes) != _file_hash(str(partial), on_bytes):
             partial.unlink(missing_ok=True)
             raise IOError("The copy didn't match the original when checked, so it was removed.")
         os.replace(partial, dst)
 
-    def _move(self, src: Path, dst: Path, verify: bool) -> None:
+    def _move(self, src: Path, dst: Path, verify: bool, on_bytes=None) -> None:
         try:
             os.rename(src, dst)  # instant when on the same drive
         except OSError:
-            self._copy(src, dst, verify)  # different drive: copy, check, then remove original
+            self._copy(src, dst, verify, on_bytes)  # different drive: copy, check, then remove original
             src.unlink()
 
     # ------------------------------------------------------------------ undo
