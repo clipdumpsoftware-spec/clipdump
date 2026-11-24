@@ -14,7 +14,7 @@
 /* None bundled: the Mac's own fonts, through --font-ui and --font-data in section 3 */
 
 /* ================================================================== 2. colour tokens */
-/* ---------- Night (default): Charcoal (#1D1D1F) with a Medium Blue accent (#0000CD, lightened on these dark surfaces).
+/* ---------- Night (default): Charcoal (#1D1D1F) with a Pastelle Blue accent (#547AFD).
    The surfaces are the charcoal made one even step lighter or darker each time, so they stay
    neutral grey: a coloured surround would change how the footage looks. ---------- */
 :root, :root[data-theme="dark"] {
@@ -30,22 +30,20 @@
   --press: #3a3a3d;            /* a button while it's held down: one step past hover */
   --text: #ececee;             /* 11:1 or better on every surface */
   --card-ring: #ececee;        /* the active card's 2px ring (the text colour) */
-  --roll-a-bg: #8080e6;   /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
-  --roll-a-text: #1d1d1f;   /* the A on it (Night: near-black, 4.9:1; white on the lighter blue is under 4.5:1) */
-  --roll-a-press: #8c8ce8;   /* that fill while held down */
-  --roll-b-line: #8080e6;   /* B chosen: a 1.5px accent outline */
-  --roll-b-text: #a6a6ee;   /* ...accent text */
-  --roll-b-bg: #252527;         /* ...on the panel colour */
+  --roll-a-bg: #547afd;        /* a roll toggle with A chosen: the accent fill */
+  --roll-a-text: #1d1d1f;      /* the A on it: near-black, 4.5:1 (white on it is only 3.8:1) */
+  --roll-a-press: #7695fd;     /* that fill while held down: lighter, so the dark letter gains contrast */
+  --roll-b-text: #8ea8ff;      /* B chosen: accent ink on the soft tint over the track, 4.6:1 (--accent-text #8aa5ff is 4.45:1 there) */
   --text-2: #c5c5c7;
   --muted: #a5a5a7;            /* still 5.2:1 on the lightest surface */
-  --accent: #5959de;   /* faces with white text on them: the primary button, the active step. Medium Blue (#0000CD) lightened for Night: white on it 5.4:1, the face 3.1:1 on the page */
-  --accent-2: #4c4cdc;   /* primary button hover (white text gets stronger, 6.2:1) */
-  --accent-3: #4040da;   /* primary button held down */
-  --accent-soft: rgba(89, 89, 222, .18);   /* ticked card, pressed chip */
-  --on-accent: #ffffff;        /* 5.4:1 on the accent (11.2:1 on Medium Blue in Daylight) */
-  --accent-text: #a6a6ee;   /* the accent when it's read: links, playback speed (Medium Blue itself is far too dark to read here) */
-  --accent-line: #8080e6;   /* outlines, rings, bars and ticked boxes: 3:1 on every panel */
-  --focus-ring: #9999eb;   /* keyboard focus and the text caret */
+  --accent: #547afd;           /* Pastelle Blue, the same in both themes: faces (the primary button, the active step) */
+  --accent-2: #6587fd;         /* hover: the accent with 10% white, lighter so the dark text on it gains contrast (5.2:1) */
+  --accent-3: #7695fd;         /* held down: 20% white (6.0:1) */
+  --accent-soft: rgba(84, 122, 253, .22);   /* ticked card, pressed chip: the accent at 22% over the panel */
+  --on-accent: #1d1d1f;        /* text on an accent face: near-black, 4.5:1 (white on #547afd is only 3.8:1) */
+  --accent-text: #8aa5ff;      /* accent ink, the accent when it's read: links, playback speed (5.8:1 or better on every surface) */
+  --accent-line: #547afd;      /* outlines, rings, bars and ticked boxes: 3.6:1 or better on every surface */
+  --focus-ring: #547afd;       /* keyboard focus and the text caret */
   --warn: #ffcc28;
   --danger: #ff7f8d;
   --danger-soft: rgba(255, 127, 141, .13);
@@ -60,15 +58,17 @@
   --stage-line: #2b2b2d;
   --on-stage: #ececee;
   --on-stage-muted: #a5a5a7;
-  --skim-line: #8080e6;
+  --skim-line: #547afd;
   --content: #c5c5c7;          /* content tags (Interview, Talking head, …): neutral, dashed while suggested */
   --overlay: rgba(17, 17, 19, .78);   /* chips drawn on top of thumbnails */
   --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;  /* thumbnail chips are always dark, so these match in both themes */
   --knob: #ffffff;             /* the dot inside a switch */
+  --logo-tile: #547afd;        /* the sidebar logo: the app icon's own colours in both themes, not the theme's accent */
+  --logo-mark: #ffffff;
 }
 
-/* ---------- Daylight: white panels on a light grey page (#F5F5F7), charcoal text, the same blue ---------- */
+/* ---------- Daylight: white panels on a light grey page (#F5F5F7), charcoal text, the same Pastelle Blue ---------- */
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f5f5f7;
@@ -82,22 +82,20 @@
   --press: #e2e2e4;
   --text: #1d1d1f;
   --card-ring: #1d1d1f;        /* the active card's 2px ring (the text colour) */
-  --roll-a-bg: #0000cd;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
-  --roll-a-text: #ffffff;       /* the A on it (Night: near-black; white on the lighter blue is only ~3:1) */
-  --roll-a-press: #0000b8;      /* that fill while held down */
-  --roll-b-line: #0000cd;       /* B chosen: a 1.5px accent outline */
-  --roll-b-text: #0000cd;       /* ...accent text */
-  --roll-b-bg: #ffffff;         /* ...on the panel colour */
+  --roll-a-bg: #547afd;         /* a roll toggle with A chosen: the accent fill */
+  --roll-a-text: #1d1d1f;       /* the A on it: near-black, 4.5:1 (white on it is only 3.8:1) */
+  --roll-a-press: #7695fd;      /* that fill while held down: lighter, so the dark letter gains contrast */
+  --roll-b-text: #3355d6;       /* B chosen: accent ink on the soft tint (4.6:1 or better) */
   --text-2: #404042;
   --muted: #5e5e60;            /* 5.4:1 on the sidebar, so small grey text stays readable */
-  --accent: #0000CD;
-  --accent-2: #0000b8;
-  --accent-3: #00009a;
-  --accent-soft: rgba(0, 0, 205, .11);
-  --on-accent: #ffffff;
-  --accent-text: #0000CD;   /* Medium Blue reads at 10:1 or better on every Daylight background */
-  --accent-line: #0000CD;   /* the accent already passes 3:1 here */
-  --focus-ring: #0000CD;
+  --accent: #547afd;           /* Pastelle Blue: faces only; dark text on it 4.5:1, white only 3.8:1 */
+  --accent-2: #6587fd;         /* hover: 10% white, lighter so the dark text gains contrast (5.2:1) */
+  --accent-3: #7695fd;         /* held down: 20% white (6.0:1) */
+  --accent-soft: rgba(84, 122, 253, .14);   /* the accent at 14% over the panel (#e7ecff on white) */
+  --on-accent: #1d1d1f;        /* text on an accent face: near-black in both themes */
+  --accent-text: #3355d6;      /* accent ink: links and accent-coloured words (5.2:1 or better on every Daylight background; #547afd itself is only 3.5:1) */
+  --accent-line: #547afd;      /* outlines, rings, bars and ticked boxes: 3.2:1 or better on every surface (3:1 needed) */
+  --focus-ring: #547afd;
   --warn: #806100;
   --danger: #b22b46;
   --danger-soft: rgba(178, 43, 70, .09);
@@ -112,12 +110,14 @@
   --stage-line: #2d2e30;
   --on-stage: #ececee;
   --on-stage-muted: #9f9fa1;
-  --skim-line: #0000CD;
+  --skim-line: #547afd;
   --content: #404042;
   --overlay: rgba(17, 17, 19, .76);
   --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;
   --knob: #ffffff;
+  --logo-tile: #547afd;        /* the sidebar logo: the app icon's own colours */
+  --logo-mark: #ffffff;
 }
 
 /* ---------- Match Mac: same values as Daylight when macOS is in light mode
@@ -136,22 +136,20 @@
   --press: #e2e2e4;
   --text: #1d1d1f;
   --card-ring: #1d1d1f;        /* the active card's 2px ring (the text colour) */
-  --roll-a-bg: #0000cd;         /* a roll toggle with A chosen: an accent fill (Night: the lighter blue) */
-  --roll-a-text: #ffffff;       /* the A on it (Night: near-black; white on the lighter blue is only ~3:1) */
-  --roll-a-press: #0000b8;      /* that fill while held down */
-  --roll-b-line: #0000cd;       /* B chosen: a 1.5px accent outline */
-  --roll-b-text: #0000cd;       /* ...accent text */
-  --roll-b-bg: #ffffff;         /* ...on the panel colour */
+  --roll-a-bg: #547afd;         /* a roll toggle with A chosen: the accent fill */
+  --roll-a-text: #1d1d1f;       /* the A on it: near-black, 4.5:1 (white on it is only 3.8:1) */
+  --roll-a-press: #7695fd;      /* that fill while held down: lighter, so the dark letter gains contrast */
+  --roll-b-text: #3355d6;       /* B chosen: accent ink on the soft tint (4.6:1 or better) */
   --text-2: #404042;
-  --muted: #5e5e60;
-  --accent: #0000CD;
-  --accent-2: #0000b8;
-  --accent-3: #00009a;
-  --accent-soft: rgba(0, 0, 205, .11);
-  --on-accent: #ffffff;
-  --accent-text: #0000CD;   /* Medium Blue reads at 10:1 or better on every Daylight background */
-  --accent-line: #0000CD;   /* the accent already passes 3:1 here */
-  --focus-ring: #0000CD;
+  --muted: #5e5e60;            /* 5.4:1 on the sidebar, so small grey text stays readable */
+  --accent: #547afd;           /* Pastelle Blue: faces only; dark text on it 4.5:1, white only 3.8:1 */
+  --accent-2: #6587fd;         /* hover: 10% white, lighter so the dark text gains contrast (5.2:1) */
+  --accent-3: #7695fd;         /* held down: 20% white (6.0:1) */
+  --accent-soft: rgba(84, 122, 253, .14);   /* the accent at 14% over the panel (#e7ecff on white) */
+  --on-accent: #1d1d1f;        /* text on an accent face: near-black in both themes */
+  --accent-text: #3355d6;      /* accent ink: links and accent-coloured words (5.2:1 or better on every Daylight background; #547afd itself is only 3.5:1) */
+  --accent-line: #547afd;      /* outlines, rings, bars and ticked boxes: 3.2:1 or better on every surface (3:1 needed) */
+  --focus-ring: #547afd;
   --warn: #806100;
   --danger: #b22b46;
   --danger-soft: rgba(178, 43, 70, .09);
@@ -166,12 +164,14 @@
   --stage-line: #2d2e30;
   --on-stage: #ececee;
   --on-stage-muted: #9f9fa1;
-  --skim-line: #0000CD;
+  --skim-line: #547afd;
   --content: #404042;
   --overlay: rgba(17, 17, 19, .76);
   --on-overlay: #ececee;
   --on-overlay-warn: #ffcc4d;
   --knob: #ffffff;
+  --logo-tile: #547afd;        /* the sidebar logo: the app icon's own colours */
+  --logo-mark: #ffffff;
   }
 }
 
@@ -316,10 +316,10 @@ kbd {
   margin: 0 calc(-1 * var(--s-3)) var(--s-4); padding: 0 var(--s-5);
   border-bottom: var(--bw) solid var(--line);
 }
-/* The app icon in miniature: a blue tile with the four clips in white. The shapes come from
+/* The app icon in miniature: white clips on the icon's #547AFD tile in both themes (--logo-tile, --logo-mark), so it always matches the Dock icon. The shapes come from
    assets/clipdump-mark.svg (scripts/make_icons.py copies them in); only the colours live here. */
 .logo { width: var(--h-md); height: var(--h-md); border-radius: var(--r-2); display: grid; place-items: center; flex: none;
-  background: var(--accent); color: var(--on-accent); }
+  background: var(--logo-tile); color: var(--logo-mark); }
 .logo svg { height: calc(var(--s-5) - var(--s-1) / 2); width: auto; fill: currentColor; }   /* 22px: the icon's bars fill 69% of its tile */
 .brand-name { font-weight: var(--w-bold); font-size: var(--t-md); line-height: var(--lh-sm); }
 .brand-sub { color: var(--muted); font-size: var(--t-xs); line-height: var(--lh-xs); }
@@ -443,7 +443,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .org-sum b { color: var(--text); font-weight: var(--w-medium); }
 .summary .link { margin-left: var(--s-3); color: var(--accent-text); font-family: var(--font-ui); }
 .summary .link:hover { color: var(--text); }
-/* With clips ticked, the line takes the ticked cards' blue tint, so it reads as "only those" */
+/* With clips ticked, the line takes the ticked cards' accent tint, so it reads as "only those" */
 .org-summary.scoped { align-self: start; justify-self: start; padding: var(--s-2) var(--s-3); border-radius: var(--r-2); background: var(--accent-soft); color: var(--text-2); }
 /* Continue: the full label, or "Continue · 68" in a narrow window (the count always shows) */
 #btn-to-organise-label .short { display: none; }
@@ -592,9 +592,9 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .fopt .lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fopt .cnt { font: var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
 .dot { width: var(--s-2); height: var(--s-2); border-radius: var(--r-round); flex: none; }
-/* Roll in the filters: A-Roll a filled accent dot, B-Roll a hollow ring (shape, not hue, tells them apart) */
+/* Roll in the filters: A-Roll a solid accent dot, B-Roll a soft tint with a thin accent edge (fill strength, not hue, tells them apart) */
 .dot.a { background: var(--roll-a-bg); }
-.dot.b { border: calc(var(--bw) * 1.5) solid var(--roll-b-line); }   /* the same blue outline as a chosen B */
+.dot.b { background: var(--accent-soft); box-shadow: inset 0 0 0 var(--bw) var(--accent-line); }   /* B: the soft tint of a chosen B, with a 1px accent edge so it shows on any surface */
 .fopt > .i { color: var(--muted); }
 
 /* Middle column: the cards scroll, the selection bar stays below them */
@@ -644,7 +644,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 }
 .card:hover { border-color: var(--hover-line); }
 /* Two different looks, so they can't be confused:
-   ticked (part of the selection) = a blue border, a faint blue body and a ticked box;
+   ticked (part of the selection) = an accent border, a faint accent body and a ticked box;
    active (the clip the inspector and player show) = a 2px ring in --card-ring, inside the card. A card can be both.
    Hover only changes the border colour (and shows the tick box and play button); nothing lifts. */
 .card.sel { border-color: var(--accent-line); }
@@ -663,7 +663,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .card.excluded .thumb img { opacity: var(--o-disabled); filter: grayscale(1); }
 .card.excluded .card-name { color: var(--text-2); font-weight: var(--w-medium); }
 .card.excluded .cam { color: var(--muted); }
-/* On a ticked card the grey lines sit on the blue tint, where --muted falls just under 4.5:1, so they step up a shade */
+/* On a ticked card the grey lines sit on the accent tint, where --muted falls just under 4.5:1, so they step up a shade */
 .card.sel .card-sub, .card.sel .cam { color: var(--text-2); }
 .card.excluded .thumb::after {
   content: "Excluded"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -703,25 +703,48 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .cam { color: var(--text-2); font-size: var(--t-xs); line-height: var(--lh-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ab button { font: var(--w-bold) var(--t-xs)/1 var(--font-ui); width: var(--h-sm); height: calc(var(--h-sm) - 2 * var(--bw)); }
-/* Roll toggles (on each card and in the inspector): the chosen side is always blue, and fill
-   against outline says which,
-   like the filters' filled dot (A) and hollow ring (B). The letter is always there, so colour is
-   never the only signal. The outline is an inset ring, so no state changes any size. The frame
-   doesn't clip here, so the focus ring sits outside the button where it's always visible. */
-.card .ab, #ins-roll { overflow: visible; }
-.card .ab button, #ins-roll button { position: relative; color: var(--muted); }
-.card .ab button:first-child, #ins-roll button:first-child { border-radius: calc(var(--r-1) - var(--bw)) 0 0 calc(var(--r-1) - var(--bw)); }
-.card .ab button:last-child, #ins-roll button:last-child { border-radius: 0 calc(var(--r-1) - var(--bw)) calc(var(--r-1) - var(--bw)) 0; }
-.card .ab button:not(.on):hover, #ins-roll button:not(.on):hover { background: var(--hover); color: var(--text); }
-.card .ab button:not(.on):active, #ins-roll button:not(.on):active { background: var(--press); color: var(--text); }
-.card .ab button.on[data-roll="A-Roll"], #ins-roll button.on[data-roll="A-Roll"] { background: var(--roll-a-bg); color: var(--roll-a-text); box-shadow: none; }
-.card .ab button.on[data-roll="A-Roll"]:active, #ins-roll button.on[data-roll="A-Roll"]:active { background: var(--roll-a-press); }
-.card .ab button.on[data-roll="B-Roll"], #ins-roll button.on[data-roll="B-Roll"] {
-  background: var(--roll-b-bg); color: var(--roll-b-text);
-  box-shadow: inset 0 0 0 calc(var(--bw) * 1.5) var(--roll-b-line);   /* 1.5px, drawn inside: takes no space */
+/* Roll toggles (the A | B on each card, and A-Roll | B-Roll in the inspector).
+   One track, two borderless buttons, and one "thumb" behind them that slides to the chosen side.
+   Only the thumb is ever drawn, so there are no neighbouring borders to overlap and no ring to
+   land on half a pixel. A chosen = a solid accent thumb; B chosen = a soft accent tint with accent
+   text. The letter is always shown, so colour is never the only signal. Every size is a whole
+   number of pixels: --seg-w and --seg-h set each button, and the track is those plus its padding.
+   The page sets data-roll on the track (and data-from for one frame, so the thumb slides). */
+.roll-toggle {
+  --seg-w: var(--h-sm); --seg-h: var(--h-xs); --seg-pad: calc(var(--s-1) / 2);   /* card: 24 x 20 buttons in a 52 x 24 track */
+  position: relative; isolation: isolate; display: inline-flex; flex: none; box-sizing: border-box;
+  width: calc(var(--seg-w) * 2 + var(--seg-pad) * 2); height: calc(var(--seg-h) + var(--seg-pad) * 2);
+  padding: var(--seg-pad); border-radius: var(--r-2); background: var(--panel-2);
 }
-.card .ab button.on[data-roll="B-Roll"]:active, #ins-roll button.on[data-roll="B-Roll"]:active { background: var(--press); }
-.card .ab button:focus-visible, #ins-roll button:focus-visible { outline-offset: var(--bw); z-index: 1; }   /* outside the button, above its neighbour */
+#ins-roll { --seg-w: calc(var(--s-7) + var(--s-6)); --seg-h: var(--h-sm); }   /* inspector: 80 x 24 buttons in a 164 x 28 track */
+.roll-toggle::before {
+  content: ""; position: absolute; z-index: -1; top: var(--seg-pad); left: var(--seg-pad);
+  width: var(--seg-w); height: var(--seg-h); border-radius: calc(var(--r-2) - var(--seg-pad));   /* concentric: 8 - 2 = 6 */
+  background: var(--roll-a-bg); opacity: 0;
+  transition: transform var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease);
+}
+.roll-toggle[data-roll="A-Roll"]::before { opacity: 1; }
+.roll-toggle[data-roll="B-Roll"]::before { opacity: 1; transform: translateX(100%); background: var(--accent-soft); }
+/* One frame on the old side (set by slideRolls() in app.js), with no transition, so the move can be seen */
+.roll-toggle[data-from]::before { transition: none; }
+.roll-toggle[data-from="A-Roll"]::before { transform: none; background: var(--roll-a-bg); }
+.roll-toggle[data-from="B-Roll"]::before { transform: translateX(100%); background: var(--accent-soft); }
+.roll-toggle button {
+  box-sizing: border-box; width: var(--seg-w); height: var(--seg-h); padding: 0; border: 0; border-radius: calc(var(--r-2) - var(--seg-pad));
+  background: none; color: var(--text-2); font: var(--w-bold) var(--t-sm)/1 var(--font-ui); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: color var(--dur-2) var(--ease);
+}
+.roll-toggle button:not(.on):hover { color: var(--text); }   /* hover changes the text only: no background, nothing lifts */
+.roll-toggle button.on[data-roll="A-Roll"] { color: var(--roll-a-text); }
+.roll-toggle button.on[data-roll="B-Roll"] { color: var(--roll-b-text); }
+/* Keyboard focus: one ring round the whole track, and the focused letter underlined so you can
+   still tell A from B. Without :has() (older WebKit) each button keeps its own ring instead. */
+@supports selector(:has(*)) {
+  .roll-toggle button:focus-visible { outline: none; text-decoration: underline; text-underline-offset: calc(var(--s-1) / 2); }
+  .roll-toggle:has(button:focus-visible) { outline: var(--ring-w) solid var(--focus-ring); outline-offset: var(--ring-w); }
+}
+@media (prefers-reduced-motion: reduce) { .roll-toggle::before, .roll-toggle button { transition: none; } }
 /* The bottom bar's A-Roll / B-Roll are actions on the ticked clips, not a state: never shown as chosen. */
 .tag { display: inline-flex; align-items: center; height: var(--h-sm); padding: 0 var(--s-2); border-radius: var(--r-1);
   font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font-ui); flex: none; }
@@ -730,6 +753,12 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 
 .empty { color: var(--muted); padding: var(--s-7) var(--s-5); text-align: center; }
 .empty p { margin: 0 0 var(--s-3); }
+.btn-link {
+  color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px;
+  background: none; border: none; padding: 0; font: inherit; cursor: pointer;
+}
+.btn-link:hover { color: var(--text); }
+.btn-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-1); }
 
 /* inspector */
 /* A permanent column: it keeps its width whether or not a clip is active, so the grid never reflows
@@ -1088,9 +1117,9 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
   opacity: 0; transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 .card-cbx:hover .box { border-color: var(--on-overlay); }
-.card-cbx input:checked + .box { background: var(--accent-line); border-color: var(--on-accent); }
+.card-cbx input:checked + .box { background: var(--accent-line); border-color: var(--on-overlay); }   /* a light edge against any picture, in both themes */
 .card-cbx input:checked + .box::after { width: var(--s-3); height: calc(var(--s-3) / 2); }
-/* A dark band inside the focus ring keeps it visible on bright and blue-tinted frames */
+/* A dark band inside the focus ring keeps it visible on bright and accent-tinted frames */
 .card-cbx input:focus-visible + .box { box-shadow: 0 0 0 var(--ring-w) var(--overlay); }
 /* Shown on hover, on keyboard focus (focus-visible, so a box you clicked doesn't stay up), and on every card once anything is ticked */
 .card:hover .card-cbx .box, .card-cbx input:focus-visible + .box, .card.sel .card-cbx .box, #grid.ticking .card-cbx .box { opacity: 1; }
@@ -1397,12 +1426,10 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 }
 .viewer-marks button:hover { border-color: var(--hover-line); color: var(--text); }
 .viewer-marks button:disabled { opacity: var(--o-disabled); cursor: default; }
-/* Same rule as the roll toggles: A chosen = accent fill, B chosen = 1.5px accent outline (1px border + 0.5px inside) */
+/* Same rule as the roll toggles: A chosen = solid accent, B chosen = soft accent tint with accent text, no outline.
+   The border turns transparent so the face is one even shape (the tint shows through it). */
 .viewer-marks button.on[data-mark="A-Roll"] { background: var(--roll-a-bg); border-color: var(--roll-a-bg); color: var(--roll-a-text); }
-.viewer-marks button.on[data-mark="B-Roll"] {
-  background: var(--roll-b-bg); border-color: var(--roll-b-line); color: var(--roll-b-text);
-  box-shadow: inset 0 0 0 calc(var(--bw) / 2) var(--roll-b-line);
-}
+.viewer-marks button.on[data-mark="B-Roll"] { background: var(--accent-soft); border-color: transparent; color: var(--roll-b-text); }
 .viewer-marks button.on[data-mark="A-Roll"] kbd, .viewer-marks button.on[data-mark="B-Roll"] kbd { background: transparent; border-color: currentColor; color: inherit; }
 .viewer-marks button.on[data-mark="exclude"] { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 .viewer[data-kind="photo"] .viewer-bar, .viewer[data-kind="photo"] .viewer-keys > span:not(:last-child) { display: none; }

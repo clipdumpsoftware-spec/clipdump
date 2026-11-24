@@ -732,7 +732,7 @@ function cardHtml(c) {
   if (c.duplicate_of) badges.push(`<span class="badge dup" title="Identical file found elsewhere">${icon("dup", "sm")}Dup</span>`);
   const manual = c.roll_override ? '<span class="edited" title="Changed by you"></span>' : "";
   const rollCtl = c.media_type === "video"
-    ? `<div class="ab" role="group" aria-label="Roll for ${esc(c.name)}" title="${c.roll_override ? "Set by you" : `Auto: ${Math.round((c.speech_ratio || 0) * 100)}% speech`}">${manual ? "" : ""}
+    ? `<div class="roll-toggle" role="group" data-roll="${r}" data-key="card:${esc(c.id)}" aria-label="Roll for ${esc(c.name)}" title="${c.roll_override ? "Set by you" : `Auto: ${Math.round((c.speech_ratio || 0) * 100)}% speech`}">${manual ? "" : ""}
         <button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}" aria-pressed="${r === "A-Roll"}" aria-label="A-Roll">A</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}" aria-pressed="${r === "B-Roll"}" aria-label="B-Roll">B</button></div>`
     : `<span class="tag ${r}">${icon(r === "Stills" ? "photo" : "audio", "sm")}${r}</span>`;
   const ticked = S.selected.has(c.id);
@@ -786,8 +786,37 @@ function renderReview() {
 }
 
 function refreshCards(ids) {
-  ids.forEach((id) => { const el = $(`.card[data-id="${id}"]`); if (el) el.outerHTML = cardHtml(S.byId.get(id)); });
+  ids.forEach((id) => {
+    const el = $(`.card[data-id="${id}"]`);
+    if (!el) return;
+    const before = rollsBefore(el);
+    const focused = el.contains(document.activeElement) ? document.activeElement.closest(".roll-toggle button")?.dataset.roll : null;
+    el.outerHTML = cardHtml(S.byId.get(id));
+    const card = $(`.card[data-id="${id}"]`);
+    slideRolls(card, before);
+    // Keep the keyboard on the A or B button you just pressed, rather than losing it with the old card
+    if (focused) card?.querySelector(`.roll-toggle button[data-roll="${focused}"]`)?.focus({ preventScroll: true });
+  });
   renderSummary(); renderFacets(); renderSelection();
+}
+
+// The A | B roll toggles redraw from scratch when a clip changes, so the sliding thumb would just
+// jump. These two make it slide: note each toggle's roll before the redraw (by data-key, e.g.
+// "card:<id>"), then start the new thumb where the old one was and let the CSS move it across.
+function rollsBefore(root) {
+  const seen = new Map();
+  root?.querySelectorAll(".roll-toggle[data-key]").forEach((t) => seen.set(t.dataset.key, t.dataset.roll));
+  return seen;
+}
+function slideRolls(root, before) {
+  if (!root || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  root.querySelectorAll(".roll-toggle[data-key]").forEach((t) => {
+    const was = before.get(t.dataset.key);
+    if (!was || was === t.dataset.roll || !["A-Roll", "B-Roll"].includes(was)) return;
+    t.dataset.from = was;   // the CSS puts the thumb back on the old side, with no transition…
+    void t.offsetWidth;     // …the browser draws it there…
+    delete t.dataset.from;  // …then it slides to the new side
+  });
 }
 
 /* selection */
@@ -1116,7 +1145,7 @@ $("#grid-scroll").addEventListener("click", async (e) => {
   if (e.target.closest(".card-cbx")) return tickClip(id, e.shiftKey);
   // The play badge on a card: make it the active clip and play it in the inspector
   if (e.target.closest(".play-badge")) { setActive(id); return togglePlay(); }
-  const rb = e.target.closest(".ab button");
+  const rb = e.target.closest(".roll-toggle button");
   if (rb) {
     const ids = S.selected.has(id) && S.selected.size > 1 ? [...S.selected] : [id];
     return setRoll(ids, rb.dataset.roll);
@@ -1136,7 +1165,7 @@ $("#grid-scroll").addEventListener("click", async (e) => {
 });
 $("#grid").addEventListener("dblclick", (e) => {
   const card = e.target.closest(".card");
-  if (card && !e.target.closest(".ab, .card-cbx, .play-badge")) openBig(card.dataset.id);
+  if (card && !e.target.closest(".roll-toggle, .card-cbx, .play-badge")) openBig(card.dataset.id);
 });
 
 $("#grid").addEventListener("change", async (e) => {
@@ -1557,12 +1586,13 @@ function renderInspector() {
   $("#ins-title").textContent = !n ? "This clip" : S.selected.has(c.id) ? `1 of ${n} selected` : "Viewing (not selected)";
   $("#ins-close").title = n ? "Close this clip (Esc). Your ticked clips stay ticked" : "Close this clip (Esc)";
   $("#ins-close").setAttribute("aria-label", "Close this clip");
+  const rollWas = rollsBefore($("#ins-info"));
   $("#ins-info").innerHTML = `
     <div class="ins-name" title="${esc(c.name)}">${breakable(c.name)}</div><div class="ins-path" title="${esc(c.folder)}">${breakable(c.folder)}</div>
     ${c.error ? `<p class="hint is-err">Couldn't fully read this file: ${esc(c.error)}</p>` : ""}
     ${c.media_type === "video" ? `
     <div class="ins-sec"><h4>Roll</h4>
-      <div class="seg-sm" id="ins-roll" role="group" aria-label="Roll"><button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}" aria-pressed="${r === "A-Roll"}">A-Roll</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}" aria-pressed="${r === "B-Roll"}">B-Roll</button></div>
+      <div class="roll-toggle" id="ins-roll" role="group" data-roll="${r}" data-key="ins:${esc(c.id)}" aria-label="Roll"><button data-roll="A-Roll" class="${r === "A-Roll" ? "on" : ""}" aria-pressed="${r === "A-Roll"}">A-Roll</button><button data-roll="B-Roll" class="${r === "B-Roll" ? "on" : ""}" aria-pressed="${r === "B-Roll"}">B-Roll</button></div>
       <div class="meter"><div class="meter-fg" style="width:${sp}%"></div><div class="meter-th" style="left:30%" title="A-Roll threshold"></div></div>
       <div class="muted small">${sp}% sustained speech · ${c.roll_override ? "set by you" : "auto-detected"}</div>
       ${needsRollCheck(c) ? `<div class="note is-warn">${icon("warn", "sm")} ${esc(rollCheckReason(c))}. Pick A-Roll or B-Roll to confirm.</div>` : ""}
@@ -1580,6 +1610,7 @@ function renderInspector() {
       <button class="btn sm" id="ins-open">${icon("open", "sm")}Open in default app</button>
       <button class="btn sm" id="ins-exclude">${icon("exclude", "sm")}${c.excluded ? "Include" : "Exclude"}</button>
     </div>`;
+  slideRolls($("#ins-info"), rollWas);
   renderPlayerInfo();
   $("#ins-open").addEventListener("click", () => openExternally(c.id));
   $("#ins-roll")?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setRoll([c.id], b.dataset.roll); });
@@ -2913,7 +2944,33 @@ $("#seg-action").addEventListener("click", (e) => { const b = e.target.closest("
 OPTIONS.forEach((k) =>
   $("#opt-" + k).addEventListener("change", (e) => saveSettings({ [k]: e.target.checked })));
 $("#btn-choose-dest").addEventListener("click", async () => { const p = await chooseFolder(); if (p) saveSettings({ destination: p }); });
+
+// Link in the Preview pane's empty state: opens the Destination section and focuses the Choose button
+function openDestinationSection() {
+  const section = "destination";
+  const open = orgOpenSet();
+  if (!open.has(section)) {
+    // Open the section if it's closed
+    toggleSection(section, true);
+  }
+  // Scroll the section into view
+  const secElement = $(`[data-sec="${section}"]`);
+  const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  secElement.scrollIntoView({ block: "nearest", behavior });
+  // Focus the first interactive control after the section finishes opening
+  requestAnimationFrame(() => {
+    $("#btn-choose-dest").focus();
+  });
+}
 $("#dest-path").addEventListener("change", (e) => saveSettings({ destination: e.target.value.trim() }));
+
+// Event delegation for the dynamically created destination link in the Preview pane
+$("#tree").addEventListener("click", (e) => {
+  if (e.target.id === "link-choose-dest") {
+    e.preventDefault();
+    openDestinationSection();
+  }
+});
 
 function schedulePreview(ms = 200) { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, ms); }
 
@@ -2930,7 +2987,7 @@ function treeRows(node, depth, rows) {
 async function renderPreview() {
   const btn = $("#btn-run");
   if (!S.settings.destination) {
-    $("#tree").innerHTML = `<div class="empty">Choose a destination to preview the folders.</div>`;
+    $("#tree").innerHTML = `<div class="empty"><button type="button" class="btn-link" id="link-choose-dest">Choose a destination</button> to preview the folders.</div>`;
     $("#preview-stats").textContent = ""; $("#skipped").innerHTML = ""; btn.disabled = true;
     $("#btn-run-label").textContent = "Organise";  // not a count left over from an earlier preview
     ORG.preview = null;
