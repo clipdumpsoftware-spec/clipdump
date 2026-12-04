@@ -52,6 +52,32 @@ def companion_name(companion: Path, src: Path, dst: Path) -> str:
     if companion.name.lower().startswith(src.stem.lower()):
         return dst.stem + companion.name[len(src.stem):]
     return dst.stem + companion.suffix  # a GoPro GL….LRV has its own stem: keep only its ending
+
+
+# macOS marks a file "dataless" when iCloud has moved its contents off this Mac (Desktop & Documents
+# with Optimise Mac Storage): only a placeholder is left, and reading it has to download it first.
+SF_DATALESS = 0x40000000
+
+
+def is_in_icloud_only(path: Path) -> bool:
+    try:
+        return bool(getattr(Path(path).stat(), "st_flags", 0) & SF_DATALESS)
+    except OSError:
+        return False
+
+
+def keep_times(src: Path, dst: Path) -> None:
+    """Give a copy the original's dates and permissions. Not shutil.copystat: that also copies
+    macOS file flags, and the flag iCloud and Finder put on Desktop files is refused by exFAT
+    drives such as a T7 or a card ("Invalid argument", 3 Dec 2026), which failed every copy."""
+    st = Path(src).stat()
+    os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))
+    try:
+        os.chmod(dst, st.st_mode & 0o7777)
+    except OSError:
+        pass  # exFAT has no permissions to set; the dates are what matter
+
+
 from .scanner import TimeLeft, effective
 
 # Each destination keeps its undo logs in a hidden folder. New runs write to RUNS_DIR. Runs made
@@ -735,9 +761,12 @@ class Organiser:
                     fout.write(block)
                     if on_bytes:
                         on_bytes(len(block))
-            shutil.copystat(src, partial)  # the original's timestamps, as shutil.copy2 kept them
-        except BaseException:
+            keep_times(src, partial)  # the original's dates, as shutil.copy2 kept them
+        except BaseException as e:
             partial.unlink(missing_ok=True)  # never leave half a copy behind
+            if isinstance(e, OSError) and is_in_icloud_only(src):
+                raise IOError(f"“{src.name}” is stored in iCloud and couldn't be downloaded to this Mac. "
+                              "In the Finder, Control-click it and choose Download Now, then try again.") from e
             raise
         if partial.stat().st_size != src.stat().st_size:
             partial.unlink(missing_ok=True)
@@ -772,7 +801,8 @@ class Organiser:
                         try:
                             os.rename(dst, src)
                         except OSError:
-                            shutil.copy2(dst, src)
+                            shutil.copyfile(dst, src)
+                            keep_times(dst, src)  # not copy2: see keep_times()
                             dst.unlink()
                         restored += 0 if e.get("sidecar") else 1
                     else:
