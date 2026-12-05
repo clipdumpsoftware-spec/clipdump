@@ -327,10 +327,16 @@
             <div class="levels" id="levels"></div>
             <div class="add-levels" id="add-levels"></div>
             <div class="field root-field">
-              <label for="root-folder">Top folder <span class="muted">(optional)</span></label>
-              <input id="root-folder" class="input mono" placeholder="{client} - {project}" spellcheck="false" autocomplete="off">
+              <label for="root-folder">Wrap everything in one folder <span class="muted">(optional)</span></label>
+              <input id="root-folder" class="input mono" placeholder="e.g. Client - Project" spellcheck="false" autocomplete="off" aria-describedby="root-hint root-example">
             </div>
-            <p class="hint">One folder around everything, named from <span class="mono">{client}</span>, <span class="mono">{project}</span> and <span class="mono">{job}</span>.</p>
+            <div class="tokens root-tokens" id="root-tokens" role="group" aria-label="Insert a name into the outer folder">
+              <button class="chip token" data-root-token="client" title="Insert the client name" aria-label="Insert the client name">Client</button>
+              <button class="chip token" data-root-token="project" title="Insert the project name" aria-label="Insert the project name">Project</button>
+              <button class="chip token" data-root-token="job" title="Insert the job reference" aria-label="Insert the job reference">Job reference</button>
+            </div>
+            <p class="hint" id="root-hint">All your shoot folders go inside this one. Handy for client work. Use the buttons above to fill in the names from Project and client.</p>
+            <p class="hint" id="root-example" aria-live="polite" hidden></p>
             </div></div>
           </div>
 

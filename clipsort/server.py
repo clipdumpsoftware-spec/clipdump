@@ -650,6 +650,7 @@ class Api:
         return {"ok": True, "tree": plan["tree"], "count": len(plan["items"]), "skipped": plan["skipped"],
                 "scope": plan["scope"], "shoots": len({i["shoot"] for i in plan["items"]}),
                 "total_bytes": plan["total_bytes"], "destination": plan["destination"],
+                "root_folder": (plan["naming"] or {}).get("root_folder", ""),
                 "examples": [{"name": Path(i["dst"]).name, "rel": i["rel"], "id": i["id"],
                               "original": i["original_name"]} for i in examples]}
 

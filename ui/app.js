@@ -2644,7 +2644,13 @@ function renderSummaries() {
   else if (ORG.destProblem) set("destination", `${icon("warn", "sm")}<span>${esc(ORG.destProblem)}</span>`, true);
   else set("destination", midPath(dest));
 
-  const folders = [...((st.root_folder || "").trim() ? ["Top folder"] : []), ...orgLevels().map((k) => S.levelsMeta[k] || k)];
+  // The outer folder's real name comes from the engine (build_plan), so this never rebuilds the rule
+  const rootEl = $("#root-example"), p = ORG.preview;
+  const rootName = p && ORG.previewKey === previewKey() ? p.root_folder : "";
+  rootEl.hidden = !(st.root_folder || "").trim();
+  const fresh = p && ORG.previewKey === previewKey();   // out of date: say nothing rather than something wrong
+  rootEl.textContent = rootName ? `Example: ${rootName}` : fresh ? "Empty so far: fill in Project and client to name it." : "";
+  const folders = [...((st.root_folder || "").trim() ? ["One outer folder"] : []), ...orgLevels().map((k) => S.levelsMeta[k] || k)];
   set("folders", folders.length ? esc(folders.join(" › ")) : "Everything in one folder");
 
   // File names. The specs switch adds resolution, frame rate and profile (organiser.tagged_filename);
@@ -2903,6 +2909,21 @@ $("#name-tokens").addEventListener("click", (e) => {
   templateCaret = at + sep.length + tok.length;
   setJob({ name_template: el.value });
 });
+// Outer-folder chips: insert {client} / {project} / {job} where the cursor was, with " - " between names
+let rootCaret = null;
+["keyup", "click", "input", "select"].forEach((ev) =>
+  $("#root-folder").addEventListener(ev, (e) => (rootCaret = e.target.selectionStart)));
+$("#root-tokens").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-root-token]"); if (!b) return;
+  const el = $("#root-folder"), v = el.value, tok = `{${b.dataset.rootToken}}`;
+  const at = Math.min(rootCaret ?? v.length, v.length);
+  const before = v.slice(0, at), after = v.slice(at);
+  const sep = before.trim() && !/[ _.\-]$/.test(before) ? " - " : "";
+  el.value = before + sep + tok + after;
+  rootCaret = at + sep.length + tok.length;
+  el.focus(); el.setSelectionRange(rootCaret, rootCaret);
+  setJob({ root_folder: el.value });
+});
 $("#name-preset").addEventListener("change", (e) => {
   if (!e.target.value) return;
   $("#name-template").value = e.target.value;
@@ -3028,6 +3049,7 @@ async function renderPreview() {
   $("#skipped").innerHTML = "";
   if (long) $("#skipped").innerHTML = `<span class="is-warn">${icon("warn", "sm")} ${plural(long, "file")} would have a path too long for macOS. Shorten the destination or the template.</span>`;
   renderNameExample(p);
+  renderSummaries();   // the outer folder's example and the closed sections' summaries use this preview
   const verb = S.settings.action === "move" ? "Move" : "Copy";
   $("#btn-run-label").textContent = verb;  // the line beside it gives the count and where they go
   btn.disabled = p.count === 0;
@@ -3054,7 +3076,7 @@ function renderNameExample(p) {
 // controls and the preview, never starts a run, and always sets Copy.
 const currentPreset = () => S.presets?.presets.find((p) => p.id === S.presets.current) || null;
 const PRESET_LABELS = {
-  levels: "folder structure", job_fields: "job fields shown", root_folder: "top folder", rename_files: "Rename files",
+  levels: "folder structure", job_fields: "job fields shown", root_folder: "outer folder", rename_files: "Rename files",
   name_template: "file-name template", seq_scope: "numbering", tag_filenames: "Add specs to the camera's name",
   skip_duplicates: "Skip duplicates", separate_misfires: "Set aside misfires", keep_proxies: "Bring camera proxy files along", verify: "Verify copies",
   export_csv: "CSV export", remember_destination: "Remember with preset", destination: "destination",

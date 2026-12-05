@@ -36,11 +36,11 @@
   --roll-b-text: #8ea8ff;      /* B chosen: accent ink on the soft tint over the track, 4.6:1 (--accent-text #8aa5ff is 4.45:1 there) */
   --text-2: #c5c5c7;
   --muted: #a5a5a7;            /* still 5.2:1 on the lightest surface */
-  --accent: #547afd;           /* Pastelle Blue, the same in both themes: faces (the primary button, the active step) */
-  --accent-2: #6587fd;         /* hover: the accent with 10% white, lighter so the dark text on it gains contrast (5.2:1) */
-  --accent-3: #7695fd;         /* held down: 20% white (6.0:1) */
+  --accent: #4466ee;           /* button blue, the same in both themes: faces (the primary button, the active step); white text on it 4.8:1 */
+  --accent-2: #3b5ee0;         /* hover: a step deeper, so the white text gains contrast (5.4:1) */
+  --accent-3: #3355d6;         /* held down: deeper again (6.2:1) */
   --accent-soft: rgba(84, 122, 253, .22);   /* ticked card, pressed chip: the accent at 22% over the panel */
-  --on-accent: #1d1d1f;        /* text on an accent face: near-black, 4.5:1 (white on #547afd is only 3.8:1) */
+  --on-accent: #ffffff;        /* text on an accent face: white, 4.8:1 or better */
   --accent-text: #8aa5ff;      /* accent ink, the accent when it's read: links, playback speed (5.8:1 or better on every surface) */
   --accent-line: #547afd;      /* outlines, rings, bars and ticked boxes: 3.6:1 or better on every surface */
   --focus-ring: #547afd;       /* keyboard focus and the text caret */
@@ -88,11 +88,11 @@
   --roll-b-text: #3355d6;       /* B chosen: accent ink on the soft tint (4.6:1 or better) */
   --text-2: #404042;
   --muted: #5e5e60;            /* 5.4:1 on the sidebar, so small grey text stays readable */
-  --accent: #547afd;           /* Pastelle Blue: faces only; dark text on it 4.5:1, white only 3.8:1 */
-  --accent-2: #6587fd;         /* hover: 10% white, lighter so the dark text gains contrast (5.2:1) */
-  --accent-3: #7695fd;         /* held down: 20% white (6.0:1) */
+  --accent: #4466ee;           /* button blue, the same in both themes: faces (the primary button, the active step); white text on it 4.8:1 */
+  --accent-2: #3b5ee0;         /* hover: a step deeper, so the white text gains contrast (5.4:1) */
+  --accent-3: #3355d6;         /* held down: deeper again (6.2:1) */
   --accent-soft: rgba(84, 122, 253, .14);   /* the accent at 14% over the panel (#e7ecff on white) */
-  --on-accent: #1d1d1f;        /* text on an accent face: near-black in both themes */
+  --on-accent: #ffffff;        /* text on an accent face: white, 4.8:1 or better */
   --accent-text: #3355d6;      /* accent ink: links and accent-coloured words (5.2:1 or better on every Daylight background; #547afd itself is only 3.5:1) */
   --accent-line: #547afd;      /* outlines, rings, bars and ticked boxes: 3.2:1 or better on every surface (3:1 needed) */
   --focus-ring: #547afd;
@@ -142,11 +142,11 @@
   --roll-b-text: #3355d6;       /* B chosen: accent ink on the soft tint (4.6:1 or better) */
   --text-2: #404042;
   --muted: #5e5e60;            /* 5.4:1 on the sidebar, so small grey text stays readable */
-  --accent: #547afd;           /* Pastelle Blue: faces only; dark text on it 4.5:1, white only 3.8:1 */
-  --accent-2: #6587fd;         /* hover: 10% white, lighter so the dark text gains contrast (5.2:1) */
-  --accent-3: #7695fd;         /* held down: 20% white (6.0:1) */
+  --accent: #4466ee;           /* button blue, the same in both themes: faces (the primary button, the active step); white text on it 4.8:1 */
+  --accent-2: #3b5ee0;         /* hover: a step deeper, so the white text gains contrast (5.4:1) */
+  --accent-3: #3355d6;         /* held down: deeper again (6.2:1) */
   --accent-soft: rgba(84, 122, 253, .14);   /* the accent at 14% over the panel (#e7ecff on white) */
-  --on-accent: #1d1d1f;        /* text on an accent face: near-black in both themes */
+  --on-accent: #ffffff;        /* text on an accent face: white, 4.8:1 or better */
   --accent-text: #3355d6;      /* accent ink: links and accent-coloured words (5.2:1 or better on every Daylight background; #547afd itself is only 3.5:1) */
   --accent-line: #547afd;      /* outlines, rings, bars and ticked boxes: 3.2:1 or better on every surface (3:1 needed) */
   --focus-ring: #547afd;
@@ -1062,7 +1062,9 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .naming .hint { margin: 0; }
 .naming .select.preset { width: calc(var(--s-7) * 2); flex: none; }
 .tokens { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.root-tokens { margin-top: var(--s-2); }
 .chip.token { font: var(--t-xs)/var(--lh-xs) var(--font-data); }
+.root-tokens .chip.token { font: var(--t-xs)/var(--lh-xs) var(--font-ui); }   /* plain words, not {tokens} */
 .name-example { padding: var(--s-2) var(--s-3); border-radius: var(--r-1); border: var(--bw) solid var(--line); background: var(--bg); min-width: 0; }
 .name-example:empty { display: none; }
 .name-example .ex-label { font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
