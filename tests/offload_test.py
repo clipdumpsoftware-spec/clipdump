@@ -243,6 +243,17 @@ def main() -> None:
           all(f["drives"] == {"primary": "verified", "backup": "verified"} and len(f["sha256"]) == 64 for f in m["files"]))
     check("manifest is in <primary>/.clipdump and a copy is on the backup",
           Path(res["manifest"]).parent == P / "two" / ".clipdump" and (B / "two" / ".clipdump" / Path(res["manifest"]).name).is_file())
+    sm = offload.summary(m, res["manifest"])
+    check("summary: both folders found, so Scan and Sync stay available",
+          sm["drives"]["primary"]["found"] is True and sm["drives"]["backup"]["found"] is True and sm["can_scan"], str(sm["drives"]))
+    gone = pf.with_name(pf.name + " moved")
+    pf.rename(gone)  # what happens when someone deletes or moves the folder in the Finder
+    sm = offload.summary(m, res["manifest"])
+    check("summary: a primary folder that was moved is reported as not found, with no Scan or Sync",
+          sm["drives"]["primary"]["found"] is False and not sm["can_scan"] and not sm["can_sync"]
+          and sm["drives"]["backup"]["found"] is True, str(sm["drives"]))
+    gone.rename(pf)
+    check("summary: found again once it's back", offload.summary(m, res["manifest"])["drives"]["primary"]["found"] is True)
     check("progress counts every file copied and verified on each drive",
           all(p["drives"][r]["verified_files"] == len(want) and p["drives"][r]["copied_bytes"] == p["bytes_total"] for r in ("primary", "backup")),
           str(p["drives"]))

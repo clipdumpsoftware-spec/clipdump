@@ -364,6 +364,13 @@ const OFF = { source: null, name: "", cardsKey: null, seq: 0, nameTouched: false
 const DRIVE_STATUS = { verified: "Verified", pending: "Back up later", stopped: "Stopped", cancelled: "Stopped",
   copying: "Not finished", verifying: "Not finished", undone: "Undone" };
 
+// A drive's status in words. A copy recorded as verified whose folder is no longer on the (connected)
+// drive says so, instead of still claiming it's there: it was moved or deleted outside clipdump.
+function driveStatusText(d) {
+  if (d.connected && d.found === false && ["verified", "copying", "verifying"].includes(d.status)) return "Copy not found";
+  return DRIVE_STATUS[d.status] || d.status;
+}
+
 // Which part of the Import screen shows: the start, a scan, or one of the offload screens
 function importPane(id) {
   ["import-idle", "import-scanning", "offload-setup", "offload-running", "offload-done"]
@@ -537,9 +544,9 @@ function showOffloadDone(res) {
   const roles = Object.entries(s.drives);
   const verifiedOn = roles.filter(([, d]) => d.status === "verified").map(([, d]) => `“${esc(d.label)}”`);
   const problems = res.problems || [];
-  const statusHtml = (d) => d.status === "verified" ? `<span class="is-ok">${icon("check", "sm")} Verified</span>`
+  const statusHtml = (d) => d.status === "verified" && d.found !== false ? `<span class="is-ok">${icon("check", "sm")} Verified</span>`
     : d.status === "pending" ? `<span class="is-warn">Back up later</span>`
-    : `<span class="is-bad">${icon("warn", "sm")} ${esc(DRIVE_STATUS[d.status] || d.status)}</span>`;
+    : `<span class="is-bad">${icon("warn", "sm")} ${esc(driveStatusText(d))}</span>`;
   const backup = s.drives.backup;
   // The backup drive went away: offer to finish on the primary alone and back up later
   const stoppedBackup = backup && ["stopped", "cancelled"].includes(backup.status) && !backup.connected;
@@ -597,7 +604,7 @@ async function offloadAction(act, manifest) {
 
 /* Settings › History: the card offloads, with what can be done with each one now */
 function offloadHistoryRow(r) {
-  const drives = Object.values(r.drives).map((d) => `${esc(d.label || "Backup")}: ${esc((DRIVE_STATUS[d.status] || d.status).toLowerCase())}`).join(" · ");
+  const drives = Object.values(r.drives).map((d) => `${esc(d.label || "Backup")}: ${esc(driveStatusText(d).toLowerCase())}`).join(" · ");
   const acts = [
     r.can_resume ? `<button class="btn sm" data-off-hist="resume">Resume</button>` : "",
     r.can_sync ? `<button class="btn sm" data-off-hist="sync">Sync backup</button>` : "",

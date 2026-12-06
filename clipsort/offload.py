@@ -317,8 +317,11 @@ def summary(m: dict, path) -> dict:
     drives = {}
     for role, d in m["destinations"].items():
         here = bool(d.get("root")) and not missing_drive(d["root"]) and Path(d["root"]).is_dir()
+        # found: is the offload's folder still on the drive? None = can't tell (drive unplugged).
+        # Only the folder is looked for, not the files in it (that would mean re-reading them).
+        found = Path(d["folder"]).is_dir() if here and d.get("folder") else None
         drives[role] = {"label": d.get("label") or "", "status": d["status"], "folder": d.get("folder"),
-                        "connected": here, "message": d.get("message", ""),
+                        "connected": here, "found": found, "message": d.get("message", ""),
                         "verified": sum(f["drives"].get(role) == "verified" for f in m["files"])}
     primary_done = all(f["drives"].get("primary") == "verified" for f in m["files"])
     undone = any(m.get("undone", {}).values()) or m.get("state") == "undone"
@@ -332,8 +335,8 @@ def summary(m: dict, path) -> dict:
         "card_connected": Path(m["source"]["mount"]).is_dir(),
         # stopped, cancelled, or a run that never finished (clipdump quit or crashed): Resume carries on
         "can_resume": not undone and m["state"] in ("stopped", "cancelled", "copying", "verifying"),
-        "can_sync": not undone and primary_done and bool(backup) and backup["status"] in ("pending", "stopped", "cancelled"),
-        "can_scan": not undone and drives.get("primary", {}).get("connected", False) and bool(m["destinations"]["primary"].get("folder")),
+        "can_sync": not undone and primary_done and drives.get("primary", {}).get("found") is not False and bool(backup) and backup["status"] in ("pending", "stopped", "cancelled"),
+        "can_scan": not undone and drives.get("primary", {}).get("connected", False) and drives["primary"]["found"] is not False and bool(m["destinations"]["primary"].get("folder")),
         "can_undo": not undone,
     }
 
