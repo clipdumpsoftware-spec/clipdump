@@ -2822,9 +2822,6 @@ function renderJob() {
   $$('#job-grid [data-job="client"], #job-grid [data-job="project"]').forEach((f) => f.classList.toggle("wide", pair.length === 1));
   $("#add-job").innerHTML = JOB_FIELDS.filter((k) => !shown.includes(k))
     .map((k) => `<button class="chip" data-show="${k}">+ ${JOB_FIELD_LABELS[k]}</button>`).join("");
-  $("#job-hint").textContent = shown.length
-    ? "Used for the Client and Project folders and in file names. Leave empty to skip them."
-    : "No job fields in this preset. Add one if this job needs it.";
   const fill = (sel, v) => { const el = $(sel); if (document.activeElement !== el) el.value = v || ""; };
   fill("#job-client", st.client); fill("#job-project", st.project); fill("#job-ref", st.job_ref);
   fill("#root-folder", st.root_folder); fill("#name-template", st.name_template || S.defaultTemplate);

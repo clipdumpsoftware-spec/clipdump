@@ -314,7 +314,6 @@
           <div class="panel sec" data-sec="shoots">
             <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-shoots" aria-expanded="false" aria-controls="sec-shoots"><span class="sec-title">Shoots</span><span class="sec-sum" id="sum-shoots"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
             <div class="sec-body" id="sec-shoots" role="region" aria-labelledby="sec-btn-shoots"><div class="sec-inner">
-            <p class="hint">Each shoot's folder is its date plus a title. Leave a title empty for the automatic name.</p>
             <div class="shoot-rows" id="shoot-rows"></div>
             <p class="hint" id="shoots-idle"></p>
             </div></div>
@@ -323,19 +322,18 @@
           <div class="panel sec" data-sec="folders">
             <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-folders" aria-expanded="false" aria-controls="sec-folders"><span class="sec-title">Folder structure</span><span class="sec-sum" id="sum-folders"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
             <div class="sec-body" id="sec-folders" role="region" aria-labelledby="sec-btn-folders"><div class="sec-inner">
-            <div class="sec-row"><p class="hint">Drag to reorder. Each level becomes a folder.</p><button class="link" id="btn-reset-levels">Reset</button></div>
+            <div class="sec-row"><button class="link" id="btn-reset-levels">Reset</button></div>
             <div class="levels" id="levels"></div>
             <div class="add-levels" id="add-levels"></div>
             <div class="field root-field">
               <label for="root-folder">Wrap everything in one folder <span class="muted">(optional)</span></label>
-              <input id="root-folder" class="input mono" placeholder="e.g. Client - Project" spellcheck="false" autocomplete="off" aria-describedby="root-hint root-example">
+              <input id="root-folder" class="input mono" placeholder="e.g. Client - Project" spellcheck="false" autocomplete="off" aria-describedby="root-example">
             </div>
             <div class="tokens root-tokens" id="root-tokens" role="group" aria-label="Insert a name into the outer folder">
               <button class="chip token" data-root-token="client" title="Insert the client name" aria-label="Insert the client name">Client</button>
               <button class="chip token" data-root-token="project" title="Insert the project name" aria-label="Insert the project name">Project</button>
               <button class="chip token" data-root-token="job" title="Insert the job reference" aria-label="Insert the job reference">Job reference</button>
             </div>
-            <p class="hint" id="root-hint">All your shoot folders go inside this one. Handy for client work. Use the buttons above to fill in the names from Project and client.</p>
             <p class="hint" id="root-example" aria-live="polite" hidden></p>
             </div></div>
           </div>
@@ -355,12 +353,11 @@
             <div class="add-levels add-job" id="add-job"></div>
             <datalist id="recent-clients"></datalist>
             <datalist id="recent-projects"></datalist>
-            <p class="hint" id="job-hint">Used for the Client and Project folders and in file names. Leave empty to skip them.</p>
             </div></div>
           </div>
 
           <!-- Shown instead of the section above while the preset has no job fields (General shoot) -->
-          <div class="sec-add hidden" id="job-add-row"><button class="link" id="btn-add-job">+ Add project and client</button><span class="hint">For client work: names folders and files after the job</span></div>
+          <div class="sec-add hidden" id="job-add-row"><button class="link" id="btn-add-job">+ Add project and client</button></div>
 
           <div class="panel sec" data-sec="names">
             <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-names" aria-expanded="false" aria-controls="sec-names"><span class="sec-title">File names</span><span class="sec-sum" id="sum-names"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
@@ -399,7 +396,6 @@
               <input id="dest-path" class="input" placeholder="Choose where the organised library goes" spellcheck="false">
               <button class="btn" id="btn-choose-dest"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
             </div>
-            <p class="hint" id="dest-hint">A folder on the same drive (e.g. T7/Library) makes moving instant.</p>
             <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Saved with the preset and set again when you apply it</small></span></label>
             </div></div>
           </div>

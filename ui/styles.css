@@ -993,6 +993,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .sec-inner::after { content: ""; display: block; height: var(--s-4); }
 .sec-inner > .hint:first-child, .sec-row .hint { margin: 0 0 var(--s-3); }
 .sec-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+.sec-row .link:only-child { margin: 0 0 var(--s-2) auto; }   /* Reset alone: stays on the right, with room above the levels */
 @media (prefers-reduced-motion: reduce) { .sec-body, .sec-chev { transition: none; } }
 /* Everything under a section title starts at the title's text, not at its number */
 .org-config > .panel > :not(.panel-h) { margin-left: calc(var(--h-sm) + var(--s-3)); }
