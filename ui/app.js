@@ -556,7 +556,7 @@ function showOffloadDone(res) {
       <span class="grow" title="${esc(dr.folder || "")}">${esc(dr.folder || (role !== "backup" ? "" : dr.label ? "Its folder is made when you sync" : "Choose the drive when you sync"))}</span>
       ${dr.folder && dr.connected ? `<button class="btn sm" data-reveal="${esc(dr.folder)}">${icon("folder", "sm")}Show</button>` : ""}</div>`).join("")}</div>
     ${res.backup_pending && ok ? `<p class="off-note">Only one drive has a copy so far. Keep the card safe, and don't format it, until you've synced the backup.</p>` : ""}
-    ${problems.length ? `<div class="errs" tabindex="0" aria-label="Problems">${problems.map((x) => `<div class="err-row"><b>${esc(x.path)}</b>: ${esc(x.error)}</div>`).join("")}</div>` : ""}
+    ${problems.length ? `<div class="errs" tabindex="0" aria-label="Problems">${problems.map((x) => `<div class="err-row"><b>${esc(x.path)}</b>: ${x.error === res.message ? "was being copied when the offload stopped" : esc(x.error)}</div>`).join("")}</div>` : ""}
     <div class="done-actions">
       ${ok ? `<button class="btn primary" data-off="scan">${icon("arrow", "sm")}Scan this offload</button>` : `<button class="btn primary" data-off="resume">Resume</button>`}
       ${stoppedBackup ? `<button class="btn" data-off="without">Continue without the backup</button>` : ""}

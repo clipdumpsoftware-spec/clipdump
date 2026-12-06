@@ -224,6 +224,10 @@ def main() -> None:
     pre = o.preflight(str(card), str(fresh_dir(P, "two")), str(fresh_dir(B, "two")))
     check("preflight passes and counts the files (junk left out)", pre["ok"] and pre["files"] == len(want), str(pre))
     check("default name is today's date + the card's name", pre["name"] == f"{time.strftime('%Y-%m-%d')} CSCARD", pre["name"])
+    dated = fresh_dir(P, "dated-source") / "2026-11-30 Vienna Light Show"
+    dated.mkdir()
+    check("a source name that already starts with a date isn't given a second one",
+          offload.default_name(dated) == "2026-11-30 Vienna Light Show", offload.default_name(dated))
     p = run(o, o.start(str(card), str(P / "two"), str(B / "two")))
     res = p["result"]
     check("finishes as done", p["state"] == "done", p.get("message"))

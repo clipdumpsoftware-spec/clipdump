@@ -28,6 +28,7 @@ import json
 import os
 import plistlib
 import queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -213,10 +214,13 @@ def load_manifest(path) -> dict:
 
 
 def default_name(source: Path) -> str:
-    """"2026-11-16 LUMIX": today's date and the card's (or folder's) name."""
+    """"2026-11-16 LUMIX": today's date and the card's (or folder's) name. A name that already
+    starts with a date ("2026-11-30 Vienna Light Show") is used as it is, not given a second one."""
     vol = volume_info(source)
-    label = vol["name"] if Path(vol["mount"]) == source.resolve() else source.name
-    return f"{datetime.now():%Y-%m-%d} {safe_name(label)}"
+    label = safe_name(vol["name"] if Path(vol["mount"]) == source.resolve() else source.name)
+    if re.match(r"\d{4}-\d{2}-\d{2}\b", label):
+        return label
+    return f"{datetime.now():%Y-%m-%d} {label}"
 
 
 def clean_name(name: str | None, source: Path) -> str:
