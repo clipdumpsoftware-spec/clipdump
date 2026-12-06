@@ -1059,13 +1059,12 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .job-grid .input, .root-field .input, .naming .field > .input { width: 100%; }
 .org-config .field label, .field-label { display: block; color: var(--text-2); margin: 0 0 var(--s-2); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .root-field { margin-top: var(--s-4); }
+.root-field .input { margin-top: var(--s-2); }
 .naming { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-2); }
 .naming .hint { margin: 0; }
 .naming .select.preset { width: calc(var(--s-7) * 2); flex: none; }
 .tokens { display: flex; flex-wrap: wrap; gap: var(--s-1); }
-.root-tokens { margin-top: var(--s-2); }
 .chip.token { font: var(--t-xs)/var(--lh-xs) var(--font-data); }
-.root-tokens .chip.token { font: var(--t-xs)/var(--lh-xs) var(--font-ui); }   /* plain words, not {tokens} */
 .name-example { padding: var(--s-2) var(--s-3); border-radius: var(--r-1); border: var(--bw) solid var(--line); background: var(--bg); min-width: 0; }
 .name-example:empty { display: none; }
 .name-example .ex-label { font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }

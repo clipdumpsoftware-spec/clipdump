@@ -326,13 +326,16 @@
             <div class="levels" id="levels"></div>
             <div class="add-levels" id="add-levels"></div>
             <div class="field root-field">
-              <label for="root-folder">Wrap everything in one folder <span class="muted">(optional)</span></label>
-              <input id="root-folder" class="input mono" placeholder="e.g. Client - Project" spellcheck="false" autocomplete="off" aria-describedby="root-example">
-            </div>
-            <div class="tokens root-tokens" id="root-tokens" role="group" aria-label="Insert a name into the outer folder">
-              <button class="chip token" data-root-token="client" title="Insert the client name" aria-label="Insert the client name">Client</button>
-              <button class="chip token" data-root-token="project" title="Insert the project name" aria-label="Insert the project name">Project</button>
-              <button class="chip token" data-root-token="job" title="Insert the job reference" aria-label="Insert the job reference">Job reference</button>
+              <label for="root-choice">Wrap everything in one folder</label>
+              <select id="root-choice" class="select" aria-describedby="root-example">
+                <option value="">None</option>
+                <option value="{client}">Client</option>
+                <option value="{project}">Project</option>
+                <option value="{client} - {project}">Client - Project</option>
+                <option value="{job}">Job reference</option>
+                <option value="custom">Custom…</option>
+              </select>
+              <input id="root-folder" class="input mono hidden" placeholder="e.g. {client} - {project}" aria-label="Custom folder name" spellcheck="false" autocomplete="off">
             </div>
             <p class="hint" id="root-example" aria-live="polite" hidden></p>
             </div></div>

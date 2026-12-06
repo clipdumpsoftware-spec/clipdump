@@ -2824,7 +2824,7 @@ function renderJob() {
     .map((k) => `<button class="chip" data-show="${k}">+ ${JOB_FIELD_LABELS[k]}</button>`).join("");
   const fill = (sel, v) => { const el = $(sel); if (document.activeElement !== el) el.value = v || ""; };
   fill("#job-client", st.client); fill("#job-project", st.project); fill("#job-ref", st.job_ref);
-  fill("#root-folder", st.root_folder); fill("#name-template", st.name_template || S.defaultTemplate);
+  fill("#root-folder", st.root_folder); syncRootChoice(); fill("#name-template", st.name_template || S.defaultTemplate);
   const opts = (list) => (list || []).map((v) => `<option value="${esc(v)}"></option>`).join("");
   $("#recent-clients").innerHTML = opts(st.recent_clients);
   $("#recent-projects").innerHTML = opts(st.recent_projects);
@@ -2906,20 +2906,20 @@ $("#name-tokens").addEventListener("click", (e) => {
   templateCaret = at + sep.length + tok.length;
   setJob({ name_template: el.value });
 });
-// Outer-folder chips: insert {client} / {project} / {job} where the cursor was, with " - " between names
-let rootCaret = null;
-["keyup", "click", "input", "select"].forEach((ev) =>
-  $("#root-folder").addEventListener(ev, (e) => (rootCaret = e.target.selectionStart)));
-$("#root-tokens").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-root-token]"); if (!b) return;
-  const el = $("#root-folder"), v = el.value, tok = `{${b.dataset.rootToken}}`;
-  const at = Math.min(rootCaret ?? v.length, v.length);
-  const before = v.slice(0, at), after = v.slice(at);
-  const sep = before.trim() && !/[ _.\-]$/.test(before) ? " - " : "";
-  el.value = before + sep + tok + after;
-  rootCaret = at + sep.length + tok.length;
-  el.focus(); el.setSelectionRange(rootCaret, rootCaret);
-  setJob({ root_folder: el.value });
+// Outer folder: a menu of plain choices. "Custom…" shows the text field for any other pattern
+// (it takes {client}, {project} and {job}). The setting stays the same pattern text as before.
+let rootCustom = false;
+function syncRootChoice() {
+  const v = (S.settings.root_folder || "").trim(), sel = $("#root-choice");
+  const known = [...sel.options].some((o) => o.value === v && o.value !== "custom");
+  const custom = rootCustom || (v && !known);
+  sel.value = custom ? "custom" : v;
+  $("#root-folder").classList.toggle("hidden", !custom);
+}
+$("#root-choice").addEventListener("change", (e) => {
+  rootCustom = e.target.value === "custom";
+  if (rootCustom) { $("#root-folder").classList.remove("hidden"); $("#root-folder").focus(); }
+  else { setJob({ root_folder: e.target.value }); $("#root-folder").value = e.target.value; syncRootChoice(); }
 });
 $("#name-preset").addEventListener("change", (e) => {
   if (!e.target.value) return;
