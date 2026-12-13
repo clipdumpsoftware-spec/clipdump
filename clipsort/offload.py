@@ -810,7 +810,7 @@ class Offloader:
             to_verify = {r: [f for f in m["files"] if f["drives"].get(r) == "copied"] for r in roles}
             self._parallel(m, path, {r: fs for r, fs in to_verify.items() if fs}, self._verify_drive)
         except Cancelled:
-            state, message = "cancelled", "Offload cancelled. Nothing half-copied was kept. Resume carries on from here."
+            state, message = "cancelled", "Offload cancelled."
         except Stopped as e:
             state, message = "stopped", str(e)
             if e.role:
@@ -1023,11 +1023,11 @@ class Offloader:
         if ctx["from_card"]:
             if gone:
                 return Stopped(f"The card “{ctx['source_label']}” was removed before the copy finished. "
-                               "Nothing half-copied was kept. Put the card back in, then choose Resume.")
+                               "Put it back in, then Resume.")
             if e.errno in (errno.EACCES, errno.EPERM):
                 return Stopped(PERMISSION_HELP)
             return Stopped(f"Couldn't read “{src.name}” from the card. {plain_error(e, name_file=False)} "
-                           "The card may be damaged. Nothing half-copied was kept.")
+                           "The card may be damaged.")
         if gone:
             return Stopped(f"The primary drive “{ctx['source_label']}” was disconnected before the backup finished. "
                            "Plug it back in, then sync the backup again.")
@@ -1037,10 +1037,10 @@ class Offloader:
         d = (m or self._ctx["m"])["destinations"][role]
         label = d["label"]
         if missing_drive(d["root"]) or not Path(d["root"]).exists():
-            text = (f"“{label}” was disconnected before the copy finished. Nothing half-copied was kept. "
-                    "Plug it back in, then choose Resume.")
+            text = (f"“{label}” was disconnected before the copy finished. "
+                    "Plug it back in, then Resume.")
         elif e.errno == errno.ENOSPC:
-            text = f"“{label}” is full. Nothing half-copied was kept. Free up some space, then choose Resume."
+            text = f"“{label}” is full. Free up some space, then Resume."
         else:
             text = f"Copying to “{label}” stopped. {plain_error(e)}"
         return Stopped(text, role)

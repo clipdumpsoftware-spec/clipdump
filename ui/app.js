@@ -390,8 +390,8 @@ async function refreshCardList() {
   $("#cards").innerHTML = cards.map((c) => `<div class="sd-card">${icon("card")}<span class="sd-text"><span class="sd-name">${esc(c.name)}</span><span class="sd-meta">${esc(meta(c))}</span></span>
         <button class="btn primary" data-offload="${esc(c.path)}" data-name="${esc(c.name)}">Offload this card</button></div>`).join("");
   $("#offload-hint").innerHTML = cards.length
-    ? `To offload something else, <button class="link" data-offload-folder>offload a folder</button>.`
-    : `Put a card in to offload it to your drives, or <button class="link" data-offload-folder>offload a folder</button>.`;
+    ? `Or <button class="link" data-offload-folder>offload a folder</button>.`
+    : `Put a card in, or <button class="link" data-offload-folder>offload a folder</button>.`;
   // With a card in, offloading it is the first thing to do, so the folder button steps back
   $("#btn-choose-source").classList.toggle("primary", !cards.length);
 }
@@ -440,19 +440,15 @@ async function checkOffload() {
   if (later && OFF.laterAuto && backup && !r.backup_missing) { $("#off-later").checked = false; OFF.laterAuto = false; return checkOffload(); }
   const f = r.fields || {};
   const folderName = (p) => p ? p.split("/").pop() : "";
-  $("#off-lead").textContent = f.source ? "" : `${plural(r.files, "file")} · ${fmtBytes(r.bytes)}. Everything is copied and every copy checked; the card is never changed.`
+  $("#off-lead").textContent = f.source ? "" : `${plural(r.files, "file")} · ${fmtBytes(r.bytes)}.`
     + (r.skipped?.length ? ` ${plural(r.skipped.length, "shortcut")} on the card will be skipped.` : "");
   $("#off-source-msg").textContent = f.source || "";
   $("#off-source-msg").classList.toggle("hidden", !f.source);
-  if (!primary) setMsg("off-primary-msg", "Where the card is copied first. You'll scan and sort this copy.");
-  else if (f.primary) setMsg("off-primary-msg", esc(f.primary), "err");
-  else setMsg("off-primary-msg", `New folder: ${esc(r.folders.primary || "")}`);
-  if (later) setMsg("off-backup-msg", backup
-    ? esc(r.backup_missing ? `“${backup.split("/")[2] || backup}” isn't connected, so it'll be backed up later, from the primary drive.` : "It'll be backed up later, from the primary drive.")
-    : "Choose the backup drive now, or when you sync later.", r.backup_missing ? "warn" : "");
-  else if (!backup) setMsg("off-backup-msg", "A second copy on another drive keeps the footage safe if one drive fails.");
-  else if (f.backup) setMsg("off-backup-msg", esc(f.backup), "err");
-  else setMsg("off-backup-msg", `New folder: ${esc(r.folders.backup || "")}`);
+  if (f.primary && primary) setMsg("off-primary-msg", esc(f.primary), "err");
+  else setMsg("off-primary-msg", "");
+  if (later) setMsg("off-backup-msg", r.backup_missing && backup ? `“${esc(backup.split("/")[2] || backup)}” isn't connected, so it'll be backed up later.` : "", r.backup_missing ? "warn" : "");
+  else if (f.backup && backup) setMsg("off-backup-msg", esc(f.backup), "err");
+  else setMsg("off-backup-msg", "");
   $("#off-name").placeholder = r.name || "";
   const made = folderName(r.folders.primary);
   setMsg("off-folders", made && made !== r.name ? `“${esc(r.name)}” is taken, so the folder will be called “${esc(made)}”.` : "");
@@ -532,7 +528,7 @@ function renderOffloadProgress(p) {
   $("#off-current").textContent = [p.speed ? `${fmtBytes(p.speed)}/s` : "", p.current || ""].filter(Boolean).join(" · ");
 }
 $("#btn-off-cancel").addEventListener("click", async () => {
-  if (!(await confirmModal("Stop the offload?", "Nothing half-copied is kept, and the card isn't changed. You can carry on later with Resume.", "Stop offload", true))) return;
+  if (!(await confirmModal("Stop the offload?", "You can carry on later with Resume.", "Stop offload", true))) return;
   api("cancel_offload").catch((e) => toast(e.message, true));
 });
 
@@ -553,16 +549,16 @@ function showOffloadDone(res) {
   const d = $("#offload-done");
   d.innerHTML = `<div class="done-icon ${ok ? "" : "has-errors"}">${icon(ok ? "check" : "warn")}</div>
     <h2 class="off-title" id="off-done-title">${ok ? (res.backup_pending ? "Copied and verified" : "Card offloaded") : res.state === "cancelled" ? "Offload stopped" : "The offload stopped"}</h2>
-    <p class="${ok ? "muted" : ""}">${ok ? `All ${plural(s.files, "file")} copied and checked on ${verifiedOn.join(" and ")}. The card hasn't been changed.` : esc(res.message)}</p>
+    <p class="${ok ? "muted" : ""}">${ok ? `${plural(s.files, "file")} copied and checked on ${verifiedOn.join(" and ")}.` : esc(res.message)}</p>
     <div class="stats">
       <div class="stat"><b>${s.files}</b><span>${noun(s.files, "file")}</span></div>
       <div class="stat"><b>${esc(fmtBytes(s.bytes))}</b><span>from “${esc(s.source)}”</span></div>
       <div class="stat"><b>${problems.length}</b><span>${noun(problems.length, "problem")}</span></div>
     </div>
     <div class="off-rds">${roles.map(([role, dr]) => `<div class="off-rd"><b>${esc(dr.label || "Backup drive")}</b>${statusHtml(dr)}
-      <span class="grow" title="${esc(dr.folder || "")}">${esc(dr.folder || (role !== "backup" ? "" : dr.label ? "Its folder is made when you sync" : "Choose the drive when you sync"))}</span>
+      <span class="grow" title="${esc(dr.folder || "")}">${esc(dr.folder || "")}</span>
       ${dr.folder && dr.connected ? `<button class="btn sm" data-reveal="${esc(dr.folder)}">${icon("folder", "sm")}Show</button>` : ""}</div>`).join("")}</div>
-    ${res.backup_pending && ok ? `<p class="off-note">Only one drive has a copy so far. Keep the card safe, and don't format it, until you've synced the backup.</p>` : ""}
+    ${res.backup_pending && ok ? `<p class="off-note">Only one copy so far. Keep the card until the backup is synced.</p>` : ""}
     ${problems.length ? `<div class="errs" tabindex="0" aria-label="Problems">${problems.map((x) => `<div class="err-row"><b>${esc(x.path)}</b>: ${x.error === res.message ? "was being copied when the offload stopped" : esc(x.error)}</div>`).join("")}</div>` : ""}
     <div class="done-actions">
       ${ok ? `<button class="btn primary" data-off="scan">${icon("arrow", "sm")}Scan this offload</button>` : `<button class="btn primary" data-off="resume">Resume</button>`}
