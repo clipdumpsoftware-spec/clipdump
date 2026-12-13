@@ -964,8 +964,13 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .sec-btn::before {
   counter-increment: org-section; content: counter(org-section);
   width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-round); display: grid; place-items: center; flex: none;
-  font: var(--w-medium) var(--t-xs)/1 var(--font-ui); letter-spacing: 0; background: var(--panel-2); border: var(--bw) solid var(--line-2); color: var(--text-2);
+  font: var(--w-medium) var(--t-xs)/1 var(--font-ui); letter-spacing: 0; background: var(--panel-2); border: var(--bw) solid transparent; color: var(--text-2);
 }
+/* The numbered steps are the four main sections. Under More options there is no sequence, so those
+   headers keep the same width but show a small neutral dot instead of the next number. */
+.sec-more .sec-btn::before { counter-increment: none; content: ""; background: none; border-color: transparent; }
+.sec-more .sec-btn::after { content: ""; position: absolute; left: calc(var(--s-1) + var(--h-sm) / 2 - var(--s-1) / 2); width: var(--s-1); height: var(--s-1); border-radius: var(--r-round); background: var(--muted); }
+.sec-more .sec-btn { position: relative; }
 .sec-title { flex: none; white-space: nowrap; }
 .sec-opt { font-weight: var(--w-regular); color: var(--muted); }   /* "(optional)" after "Project and client" */
 /* "+ Add project and client": stands in for that section while the preset has no job fields */
@@ -1004,6 +1009,19 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .mid-tail { flex: 0 0 auto; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The settings column: the sections scroll; the run bar under them stays put, so the Organise button
    and what it will do are always in view, right under "What to do with files" */
+/* "More options": everything beyond Shoots, Destination and Copy/Move stays hidden until asked for */
+.org-more-row { display: flex; align-items: baseline; gap: var(--s-3); padding: var(--s-3) 0 var(--s-2) calc(var(--h-sm) + var(--s-3)); border-top: var(--bw) solid var(--line); }
+.org-more-row .link { flex: none; color: var(--accent-text); font-weight: var(--w-medium); }
+.org-more-row .link:hover { color: var(--text); }
+.org-more-row .link { display: inline-flex; align-items: center; gap: var(--s-1); }
+.org-more-row .link .i { transition: transform var(--dur-1) var(--ease); }
+.org-config.more .org-more-row .link .i { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .org-more-row .link .i { transition: none; } }
+.org-more-row .hint { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-config.more .org-more-row .hint { display: none; }
+.org-config:not(.more) .sec-more { display: none; }
+.org-config > .sec-more.panel:not(.sec) { border-top: var(--bw) solid var(--line); }
+#org-presets { padding-bottom: var(--s-5); }
 .org-col { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .org-col > .org-config { flex: 1 1 auto; min-height: 0; padding-bottom: var(--s-4); }
 .org-runbar {
@@ -1023,8 +1041,8 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .run-line .i { flex: none; }
 .run-move { color: var(--warn); font-weight: var(--w-bold); }
 /* "+ Date", "+ Month" …: quiet text buttons rather than ten outlined chips */
-#add-levels, #add-job { gap: 0 var(--s-1); }   /* "+ Camera", "+ Client": the same quiet add chips in both places */
-#add-levels .chip, #add-job .chip { border-color: transparent; padding: 0 var(--s-1); color: var(--muted); }
+#add-levels, #add-job { gap: var(--s-1); }   /* "+ Camera", "+ Client": the same quiet add chips in both places */
+#add-levels .chip, #add-job .chip { border-color: transparent; background: none; padding: 0 var(--s-1); color: var(--muted); }
 #add-levels .chip:first-child, #add-job .chip:first-child { margin-left: calc(-1 * var(--s-1)); }   /* line the first label up with the text above */
 #add-levels .chip:hover, #add-job .chip:hover { border-color: transparent; background: var(--hover); color: var(--text); }
 .panel { background: none; border: 0; border-top: var(--bw) solid var(--line); border-radius: 0; padding: var(--s-4) 0; }
@@ -1035,8 +1053,8 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 
 .levels { display: flex; flex-direction: column; gap: var(--s-1); }
 .level {
-  display: flex; align-items: center; gap: var(--s-3); height: var(--h-md); padding: 0 var(--s-1) 0 var(--s-2); border-radius: var(--r-1); background: var(--bg);
-  border: var(--bw) solid var(--line-2); cursor: grab; transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  display: flex; align-items: center; gap: var(--s-3); height: var(--h-md); padding: 0 var(--s-1) 0 var(--s-1); border-radius: 0; background: none;
+  border: 0; border-bottom: var(--bw) solid var(--line); cursor: grab; transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 .level:active { cursor: grabbing; }
 .level.dragging { opacity: var(--o-disabled); }
@@ -1049,7 +1067,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .level .rm:hover, .job-rm:hover { color: var(--danger); background: var(--danger-soft); }
 .add-levels { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: var(--s-3); }
 .chip {
-  height: var(--h-sm); padding: 0 var(--s-2); border-radius: var(--r-1); border: var(--bw) solid var(--line-2); background: none;
+  height: var(--h-sm); padding: 0 var(--s-2); border-radius: var(--r-1); border: var(--bw) solid transparent; background: var(--panel-2);
   color: var(--text-2); cursor: pointer; font-size: var(--t-sm); transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 .chip:hover { border-color: var(--hover-line); color: var(--text); }
@@ -1066,7 +1084,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .naming .select.preset { width: calc(var(--s-7) * 2); flex: none; }
 .tokens { display: flex; flex-wrap: wrap; gap: var(--s-1); }
 .chip.token { font: var(--t-xs)/var(--lh-xs) var(--font-data); }
-.name-example { padding: var(--s-2) var(--s-3); border-radius: var(--r-1); border: var(--bw) solid var(--line); background: var(--bg); min-width: 0; }
+.name-example { padding: var(--s-2) 0; border: 0; border-top: var(--bw) solid var(--line); background: none; min-width: 0; }
 .name-example:empty { display: none; }
 .name-example .ex-label { font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
 .name-example .ex-name { font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--text); overflow-wrap: anywhere; user-select: text; }
@@ -1077,11 +1095,12 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .tgl:has(input:disabled) b { color: var(--muted); }
 
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
-.seg button { text-align: left; padding: var(--s-2) var(--s-3); border-radius: var(--r-1); border: var(--bw) solid var(--line-2); background: var(--bg); cursor: pointer;
-  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease); }
+.seg button { text-align: left; padding: var(--s-2) var(--s-1); border-radius: 0; border: 0; border-bottom: calc(2 * var(--bw)) solid var(--line); background: none; cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease); }  /* optical: a 2px underline marks the choice */
+.seg button:hover { border-bottom-color: var(--hover-line); }
 .seg button b { display: block; font-weight: var(--w-bold); }
 .seg button small { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
-.seg button.on { border-color: var(--accent-line); background: var(--accent-soft); }
+.seg button.on { border-bottom-color: var(--accent-line); }
 
 /* Tick boxes (cards, shoot headers, the selection bar). The real checkbox is stretched over the
    whole label but invisible, so every click lands on it and Tab, Space and screen readers work;
@@ -1162,34 +1181,26 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
    split by hairlines. No accent: these are facts to check, not actions. */
 /* The hairlines are the line colour showing through a 1px grid gap, so they stay right whether
    the four figures sit in one row or, in a narrower window, two */
-.preview-figure {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--bw);
-  margin: var(--s-2) 0 var(--s-4); border-block: var(--bw) solid var(--line); background: var(--line);
-}
+.preview-figure { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-5); margin: var(--s-2) 0 var(--s-4); }
 .preview-figure:empty { display: none; }
-.pf-stat { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) var(--s-4); min-width: 0; background: var(--panel); }
-.pf-stat:first-child { padding-left: 0; }   /* the first figure lines up with the label above */
-@media (max-width: 1320px) {
-  .preview-figure { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pf-stat:nth-child(3) { padding-left: 0; }
-}
-.pf-stat b { font: var(--w-medium) var(--t-xl)/var(--lh-xl) var(--font-ui); color: var(--text); white-space: nowrap; }
-.pf-stat b small { margin-left: var(--s-1); font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--text-2); }
-.pf-stat > span { font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
+.pf-stat { display: flex; align-items: baseline; gap: var(--s-1); min-width: 0; }
+.pf-stat b { font: var(--w-bold) var(--t-lg)/var(--lh-lg) var(--font-ui); color: var(--text); white-space: nowrap; }
+.pf-stat b small { margin-left: var(--s-1); font: var(--w-regular) var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--text-2); }
+.pf-stat > span { font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--muted); }
 .tree { flex: 1; overflow: auto; padding: var(--s-1) 0; }
 /* Each level indents by one icon plus its gap, so a child's folder sits under its parent's name */
 .trow {
   display: flex; align-items: center; gap: var(--s-2); height: var(--h-sm); border-radius: var(--r-1); white-space: nowrap; min-width: 0;
-  padding: 0 var(--s-2) 0 calc(var(--s-2) + var(--depth, 0) * (var(--i-sm) + var(--s-2)));
+  padding: 0 0 0 calc(var(--depth, 0) * (var(--i-sm) + var(--s-2)));
 }
-.trow:hover { background: var(--panel-2); }
+.trow:hover { background: none; }
 .trow .i { color: var(--muted); }
 .trow .tn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .trow .tc { margin-left: auto; font: var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); padding-left: var(--s-3); }
-/* The destination is the shelf itself: a rail-coloured bar the folders hang from */
-.trow.root { height: var(--h-md); font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--text-2); background: var(--bg-2); margin-bottom: var(--s-2); }
-.trow.root:hover { background: var(--bg-2); }
-/* Each top folder (usually a shoot) is a labelled section of the shelf, split by a hairline */
+/* The destination is a quiet heading line over the folders, split off by a hairline */
+.trow.root { font: var(--t-sm)/var(--lh-sm) var(--font-ui); color: var(--muted); padding-left: 0; margin-bottom: var(--s-2); border-bottom: var(--bw) solid var(--line); border-radius: 0; height: var(--h-md); }
+.trow.root:hover { background: none; }
+/* Each top folder (usually a shoot) is a section, split by a hairline */
 .trow.top { font-weight: var(--w-bold); color: var(--text); }
 .trow.top:not(:nth-child(2)) { margin-top: var(--s-3); position: relative; }
 .trow.top:not(:nth-child(2))::before { content: ""; position: absolute; inset: calc(-1 * var(--s-2)) 0 auto; border-top: var(--bw) solid var(--line); }
@@ -1235,11 +1246,17 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 
 /* settings: one column of sections divided by hairlines */
 /* Organise › presets: the picker in the toolbar, its menu, and the Modified label */
-.preset-bar { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
-.preset-btn { max-width: calc(var(--s-7) * 6); min-width: 0; }
-.preset-label { font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
+.preset-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); min-width: 0; }
+.preset-bar .menu-wrap { display: block; flex: 1 0 100%; }
+/* The picker is a field like the other selects: a line under it, the name left, the chevron right */
+.preset-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; height: var(--h-md); min-width: 0; padding: 0 var(--s-1);
+  background: none; border: 0; border-bottom: var(--bw) solid var(--line-2); border-radius: 0; font-weight: var(--w-regular); }
+.preset-btn:hover:not(:disabled) { background: none; border-bottom-color: var(--hover-line); }
+/* Update and Save as new: two quiet text actions under the picker */
+.preset-update, #btn-preset-save { color: var(--accent-text); font-weight: var(--w-medium); }
+.preset-update:hover, #btn-preset-save:hover { color: var(--text); }
 .preset-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.preset-update { max-width: calc(var(--s-7) * 4); overflow: hidden; text-overflow: ellipsis; }   /* long preset names */
+.preset-update { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* long preset names */
 .menu.down { top: calc(100% + var(--s-1)); bottom: auto; z-index: 40; }
 .preset-menu { width: calc(var(--menu-w) * 1.5); }
 .preset-menu button { gap: var(--s-2); }

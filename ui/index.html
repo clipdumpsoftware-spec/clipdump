@@ -287,18 +287,6 @@
     <section class="view" id="view-organise">
       <header class="toolbar">
         <div class="tb-left"><h2 class="view-title">Organise</h2>
-          <!-- Presets: saved folder and naming setups. Filled in by renderPresetBar() in app.js -->
-          <div class="preset-bar" id="preset-bar">
-            <div class="menu-wrap">
-              <button class="btn preset-btn" id="btn-preset" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-preset">
-                <span class="preset-label">Preset</span><span class="preset-name" id="preset-name">General shoot</span><svg class="i sm"><use href="#i-chev"/></svg>
-              </button>
-              <div class="menu down preset-menu hidden" id="menu-preset" role="menu" aria-label="Presets"></div>
-            </div>
-            <!-- After a change the picker reads "Custom"; Update names the preset it would overwrite -->
-            <button class="btn sm hidden preset-update" id="btn-preset-update">Update preset</button>
-            <button class="btn sm hidden" id="btn-preset-save">Save as new</button>
-          </div>
         </div>
       </header>
       <div class="org-body">
@@ -341,7 +329,28 @@
             </div></div>
           </div>
 
-          <div class="panel sec" data-sec="job">
+          <div class="panel sec" data-sec="destination">
+            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-destination" aria-expanded="false" aria-controls="sec-destination"><span class="sec-title">Destination</span><span class="sec-sum" id="sum-destination"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
+            <div class="sec-body" id="sec-destination" role="region" aria-labelledby="sec-btn-destination"><div class="sec-inner">
+            <div class="dest-row">
+              <input id="dest-path" class="input" placeholder="Choose where the organised library goes" spellcheck="false">
+              <button class="btn" id="btn-choose-dest"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
+            </div>
+            <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Saved with the preset and set again when you apply it</small></span></label>
+            </div></div>
+          </div>
+
+          <div class="panel sec" data-sec="action">
+            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-action" aria-expanded="false" aria-controls="sec-action"><span class="sec-title">What to do with files</span><span class="sec-sum" id="sum-action"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
+            <div class="sec-body" id="sec-action" role="region" aria-labelledby="sec-btn-action"><div class="sec-inner">
+            <div class="seg" id="seg-action">
+              <button data-action="copy" class="on"><b>Copy</b><small>Originals stay put. Safest.</small></button>
+              <button data-action="move"><b>Move</b><small>No extra space. Undoable.</small></button>
+            </div>
+            </div></div>
+          </div>
+          <div class="org-more-row"><button class="link" id="org-more" aria-expanded="false" aria-controls="org-more-body">More options<svg class="i sm"><use href="#i-chev"/></svg></button><span class="hint">File names, project and client, extras, presets</span></div>
+          <div class="panel sec sec-more" data-sec="job">
             <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-job" aria-expanded="false" aria-controls="sec-job"><span class="sec-title">Project and client <span class="sec-opt">(optional)</span></span><span class="sec-sum" id="sum-job"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
             <div class="sec-body" id="sec-job" role="region" aria-labelledby="sec-btn-job"><div class="sec-inner">
             <div class="job-grid" id="job-grid">
@@ -360,9 +369,9 @@
           </div>
 
           <!-- Shown instead of the section above while the preset has no job fields (General shoot) -->
-          <div class="sec-add hidden" id="job-add-row"><button class="link" id="btn-add-job">+ Add project and client</button></div>
+          <div class="sec-add sec-more hidden" id="job-add-row"><button class="link" id="btn-add-job">+ Add project and client</button></div>
 
-          <div class="panel sec" data-sec="names">
+          <div class="panel sec sec-more" data-sec="names">
             <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-names" aria-expanded="false" aria-controls="sec-names"><span class="sec-title">File names</span><span class="sec-sum" id="sum-names"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
             <div class="sec-body" id="sec-names" role="region" aria-labelledby="sec-btn-names"><div class="sec-inner">
             <label class="tgl"><input type="checkbox" id="opt-rename_files"><span class="sw"></span><span><b>Rename files</b><small id="rename-sub">Off: files keep the camera's name</small></span></label>
@@ -392,24 +401,8 @@
             </div></div>
           </div>
 
-          <div class="panel sec" data-sec="destination">
-            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-destination" aria-expanded="false" aria-controls="sec-destination"><span class="sec-title">Destination</span><span class="sec-sum" id="sum-destination"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
-            <div class="sec-body" id="sec-destination" role="region" aria-labelledby="sec-btn-destination"><div class="sec-inner">
-            <div class="dest-row">
-              <input id="dest-path" class="input" placeholder="Choose where the organised library goes" spellcheck="false">
-              <button class="btn" id="btn-choose-dest"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
-            </div>
-            <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Saved with the preset and set again when you apply it</small></span></label>
-            </div></div>
-          </div>
-
-          <div class="panel sec" data-sec="action">
-            <h3 class="panel-h sec-h"><button class="sec-btn" id="sec-btn-action" aria-expanded="false" aria-controls="sec-action"><span class="sec-title">What to do with files</span><span class="sec-sum" id="sum-action"></span><svg class="i sm sec-chev"><use href="#i-chev"/></svg></button></h3>
-            <div class="sec-body" id="sec-action" role="region" aria-labelledby="sec-btn-action"><div class="sec-inner">
-            <div class="seg" id="seg-action">
-              <button data-action="copy" class="on"><b>Copy</b><small>Originals stay put. Safest.</small></button>
-              <button data-action="move"><b>Move</b><small>No extra space. Undoable.</small></button>
-            </div>
+          <div class="panel sec-more" id="org-extras">
+            <h3 class="panel-h">Extras</h3>
             <div class="toggles">
               <label class="tgl"><input type="checkbox" id="opt-skip_duplicates"><span class="sw"></span><span><b>Skip duplicates</b><small>Identical files found twice are copied once</small></span></label>
               <label class="tgl"><input type="checkbox" id="opt-separate_misfires"><span class="sw"></span><span><b>Set aside misfires</b><small>Clips under 2s go to _Review</small></span></label>
@@ -417,7 +410,21 @@
               <label class="tgl"><input type="checkbox" id="opt-verify"><span class="sw"></span><span><b>Verify copies</b><small>Checksum every file (slower, bulletproof)</small></span></label>
               <label class="tgl"><input type="checkbox" id="opt-export_csv"><span class="sw"></span><span><b>Export catalogue + DaVinci Resolve CSV</b><small>Keywords per clip, ready to import into the Media Pool</small></span></label>
             </div>
-            </div></div>
+          </div>
+          <div class="panel sec-more" id="org-presets">
+          <h3 class="panel-h">Preset</h3>
+          <!-- Presets: saved folder and naming setups. Filled in by renderPresetBar() in app.js -->
+          <div class="preset-bar" id="preset-bar">
+            <div class="menu-wrap">
+              <button class="btn preset-btn" id="btn-preset" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-preset">
+                <span class="preset-name" id="preset-name">General shoot</span><svg class="i sm"><use href="#i-chev"/></svg>
+              </button>
+              <div class="menu down preset-menu hidden" id="menu-preset" role="menu" aria-label="Presets"></div>
+            </div>
+            <!-- After a change the picker reads "Custom"; Update names the preset it would overwrite -->
+            <button class="link hidden preset-update" id="btn-preset-update">Update preset</button>
+            <button class="link hidden" id="btn-preset-save">Save as new</button>
+          </div>
           </div>
         </div>
         <!-- Under "What to do with files": "Copy 65 clips to …", or why the button can't run yet -->

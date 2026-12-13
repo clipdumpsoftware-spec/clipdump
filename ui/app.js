@@ -2584,8 +2584,28 @@ function renderSections() {
     sec.querySelector(".sec-btn").setAttribute("aria-expanded", String(on));
     sec.querySelector(".sec-body").inert = !on;  // a closed section's fields can't be tabbed into
   });
+  renderMore();
   renderSummaries();
 }
+
+// "More options" (folders, job, file names, extras, presets) stays shut unless this setup already uses
+// something from it: a project/client, renamed files, or a preset you changed
+function renderMore() {
+  if (ORG.more === undefined) {
+    ORG.more = JOB_FIELDS.some(jobFieldShown) || !!S.settings.rename_files;
+  }
+  $(".org-config").classList.toggle("more", ORG.more);
+  $("#org-more").setAttribute("aria-expanded", String(ORG.more));
+}
+$("#org-more").addEventListener("click", () => {
+  ORG.more = !ORG.more;
+  renderMore();
+  // In a short window the new rows land below the fold, so bring them into view
+  if (ORG.more) {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    $(".org-more-row").scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+  }
+});
 
 function toggleSection(key, show = null) {
   const open = orgOpenSet();
