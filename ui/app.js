@@ -676,8 +676,33 @@ function passes(c, skipKey) {
 }
 const visibleClips = () => S.clips.filter((c) => passes(c));
 
+// The facets always shown; every other one waits behind "More filters"
+const MAIN_FACETS = ["roll", "shoot"];
+// What "Needs attention" stands for: the Flags values that mean clipdump isn't sure, or something looks wrong
+const ATTENTION_FLAGS = ["Check roll", "Profile guessed", "Misfire", "Duplicate"];
+const MORE_FILTERS = { open: null };
+const attentionValues = () => {
+  const have = new Set(); S.clips.forEach((c) => FACETS.find((f) => f.key === "flags").multi(c).forEach((v) => have.add(v)));
+  return ATTENTION_FLAGS.filter((v) => have.has(v));
+};
+
 function renderFacets() {
-  const html = FACETS.filter(facetOn).map((f) => {
+  const attn = attentionValues();
+  const flagSel = S.filters.flags || new Set();
+  const attnCount = S.clips.filter((c) => passes(c, "flags") && FACETS.find((f) => f.key === "flags").multi(c).some((v) => attn.includes(v))).length;
+  const attnOn = attn.length > 0 && attn.every((v) => flagSel.has(v));
+  const attnHtml = attn.length ? `<div class="facet"><button class="fopt attn ${attnOn ? "on" : ""}" data-attn aria-pressed="${attnOn}" title="Clips worth a second look: ${attn.join(", ").toLowerCase()}"><span class="box"></span><span class="lbl">Needs attention</span><span class="cnt">${attnCount}</span></button></div>` : "";
+  // Open on its own while a filter hidden inside it is in use, so an active filter is never out of sight
+  const hiddenInUse = FACETS.some((f) => !MAIN_FACETS.includes(f.key) && [...(S.filters[f.key] || [])].some((v) => f.key !== "flags" || !ATTENTION_FLAGS.includes(v)));
+  const moreOpen = MORE_FILTERS.open ?? hiddenInUse;
+  const parts = FACETS.filter(facetOn).map((f) => ({ f, html: facetHtml(f) }));
+  const main = parts.filter((p) => MAIN_FACETS.includes(p.f.key)).map((p) => p.html).join("");
+  const rest = parts.filter((p) => !MAIN_FACETS.includes(p.f.key)).map((p) => p.html).join("");
+  $("#facets").innerHTML = attnHtml + main
+    + (rest.trim() ? `<button class="link facets-more" data-more-filters aria-expanded="${moreOpen}">${moreOpen ? "Fewer filters" : "More filters"}</button>${moreOpen ? rest : ""}` : "");
+}
+
+function facetHtml(f) {
     const counts = new Map();
     S.clips.forEach((c) => { if (passes(c, f.key)) facetVals(f, c).forEach((v) => counts.set(v, (counts.get(v) || 0) + 1)); });
     const all = new Set(); S.clips.forEach((c) => facetVals(f, c).forEach((v) => all.add(v)));
@@ -690,10 +715,26 @@ function renderFacets() {
     return `<div class="facet"><div class="facet-h"><span>${f.label}</span><span class="facet-h-r">${quick}${sel.size ? `<button class="link" data-clear="${f.key}">Clear</button>` : ""}</span></div>
       ${vals.map((v) => `<button class="fopt ${sel.has(v) ? "on" : ""}" data-f="${f.key}" data-v="${esc(v)}"><span class="box"></span>
         ${f.mark ? f.mark(v) : ""}<span class="lbl">${esc(v)}</span><span class="cnt">${counts.get(v) || 0}</span></button>`).join("")}</div>`;
-  }).join("");
-  $("#facets").innerHTML = html;
 }
 $("#facets").addEventListener("click", (e) => {
+  if (e.target.closest("[data-more-filters]")) {
+    const was = e.target.closest("[data-more-filters]").getAttribute("aria-expanded") === "true";
+    MORE_FILTERS.open = !was;
+    // Closing means "stop filtering by these", except the Needs attention flags, which have their own chip
+    if (was) FACETS.forEach((f) => {
+      if (MAIN_FACETS.includes(f.key)) return;
+      const set = S.filters[f.key];
+      if (!set) return;
+      [...set].forEach((v) => { if (f.key !== "flags" || !ATTENTION_FLAGS.includes(v)) set.delete(v); });
+    });
+    return renderReview();
+  }
+  if (e.target.closest("[data-attn]")) {
+    const attn = attentionValues(), set = S.filters.flags || (S.filters.flags = new Set());
+    const on = attn.every((v) => set.has(v));
+    attn.forEach((v) => (on ? set.delete(v) : set.add(v)));
+    return renderReview();
+  }
   const clr = e.target.closest("[data-clear]");
   if (clr) { delete S.filters[clr.dataset.clear]; return renderReview(); }
   const q = e.target.closest("[data-quick]");  // the quick "Excluded" chip: the same filter as Flags › Excluded
@@ -1007,12 +1048,15 @@ function fitSelbar() {
   if (!bar.offsetParent) return;  // Review isn't on screen, so there's nothing to measure
   // Fits = nothing sticks out of the row, and the hint (if shown) isn't cut off below its two lines
   const fits = () => row.scrollWidth <= row.clientWidth && hint.scrollHeight <= hint.clientHeight;
-  const foldable = $$("#sel-row [data-fold]").filter((b) => !b.classList.contains("hidden"))
+  const foldable = $$("#sel-row [data-fold]").filter((b) => !b.classList.contains("hidden") && !b.hasAttribute("data-minor"))
     .sort((a, b) => a.dataset.fold - b.dataset.fold);
+  // Rarely used tools (Select all, Invert, Whole shoot…) always live in More, so the bar stays calm
+  const minor = $$("#sel-row [data-minor]").filter((b) => !b.classList.contains("hidden"));
   // Start from everything showing, then give way one step at a time
   bar.classList.remove("no-kbd", "short-hint", "no-hint", "short-skip", "compact");
   foldable.forEach((b) => b.classList.remove("folded"));
-  more.classList.add("hidden");
+  minor.forEach((b) => b.classList.add("folded"));
+  more.classList.toggle("hidden", !minor.length);
   const foldNext = () => {
     const b = foldable.find((x) => !x.classList.contains("folded"));
     if (b) { more.classList.remove("hidden"); b.classList.add("folded"); }

@@ -452,9 +452,9 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 #view-review ::placeholder { color: var(--muted); opacity: 1; }
 .search {
   display: flex; align-items: center; gap: var(--s-2); height: var(--h-md); padding: 0 var(--s-2);
-  border-radius: var(--r-1); background: var(--panel); border: var(--bw) solid var(--line); color: var(--muted);
+  border-radius: 0; background: none; border: 0; border-bottom: var(--bw) solid var(--line-2); color: var(--muted);
 }
-.search:focus-within { border-color: var(--focus-ring); box-shadow: 0 0 0 var(--bw) var(--focus-ring); }
+.search:focus-within { border-bottom-color: var(--focus-ring); box-shadow: 0 var(--bw) 0 var(--focus-ring); }
 .search input { background: none; border: 0; outline: none; color: var(--text); width: var(--search-w); padding: 0; }
 .size-ctl { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); }
 
@@ -567,9 +567,11 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .facet-h button { font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font-ui); }
 .facet-h-r { display: flex; align-items: center; gap: var(--s-2); }
 /* The quick "Excluded" chip in the Flags heading: one click shows only the excluded clips */
+.facets-more { display: block; margin: 0 0 var(--s-4) var(--s-2); color: var(--accent-text); font-weight: var(--w-medium); }
+.facets-more:hover { color: var(--text); }
 .qchip {
   display: inline-flex; align-items: center; gap: var(--s-1); height: var(--h-xs); padding: 0 var(--s-1);
-  border-radius: var(--r-1); border: var(--bw) solid var(--line); background: var(--panel); color: var(--text-2); cursor: pointer;
+  border-radius: var(--r-1); border: var(--bw) solid transparent; background: var(--panel-2); color: var(--text-2); cursor: pointer;
   font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font-ui);
   transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
@@ -582,13 +584,10 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 .fopt:hover { background: var(--panel); color: var(--text); }
-.fopt .box { width: var(--i-sm); height: var(--i-sm); border-radius: var(--r-1); border: var(--bw) solid var(--hover-line); display: grid; place-items: center; flex: none; }
+.fopt .box { width: var(--i-sm); height: var(--i-sm); border-radius: var(--r-round); border: var(--bw) solid var(--hover-line); display: grid; place-items: center; flex: none; }
 .fopt.on .box { background: var(--accent-line); border-color: var(--accent-line); }
-.fopt.on .box::after {
-  content: ""; width: var(--s-2); height: var(--s-1); border: solid var(--on-accent);
-  border-width: 0 0 2px 2px; /* optical: a 2px tick reads at 14px; 1px disappears */
-  transform: translateY(-1px) rotate(-45deg); /* optical: centre the tick */
-}
+.fopt.on .box::after { content: ""; width: var(--s-2); height: var(--s-2); background: var(--on-accent); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.25 8.5 13.75 15 6.5' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.25 8.5 13.75 15 6.5' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .fopt.on { color: var(--text); }
 .fopt .lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fopt .cnt { font: var(--t-xs)/var(--lh-xs) var(--font-ui); color: var(--muted); }
@@ -617,14 +616,14 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .shoot-date { font: var(--w-bold) var(--t-lg)/var(--lh-lg) var(--font-ui); letter-spacing: var(--tracking-title); color: var(--text); white-space: nowrap; }
 .shoot-title {
   font: var(--w-bold) var(--t-lg)/var(--lh-lg) var(--font-ui); letter-spacing: var(--tracking-title);
-  height: var(--h-md); padding: 0 var(--s-2); border: var(--bw) solid var(--line-2); border-radius: var(--r-1);
-  background: var(--bg-2); color: var(--text);
+  height: var(--h-md); padding: 0 var(--s-1); border: 0; border-bottom: var(--bw) solid transparent; border-radius: 0;
+  background: none; color: var(--text);
   min-width: calc(var(--s-7) * 3); max-width: calc(var(--s-7) * 9); field-sizing: content;
   text-overflow: ellipsis;  /* a long title ends in "…" until you click into it */
 }
 .shoot-title::placeholder { color: var(--muted); font-weight: var(--w-medium); }
-.shoot-title:hover { border-color: var(--muted); }
-.shoot-title:focus { outline: none; border-color: var(--focus-ring); box-shadow: 0 0 0 var(--bw) var(--focus-ring); }
+.shoot-title:hover { border-bottom-color: var(--muted); }
+.shoot-title:focus { outline: none; border-bottom-color: var(--focus-ring); box-shadow: 0 var(--bw) 0 var(--focus-ring); }
 .shoot-note { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .shoot-loc { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .shoot-loc input {
@@ -877,7 +876,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 /* A-Roll / B-Roll: the bar's main control, a full-height segmented control like the cards' own */
 .sel-seg {
   display: inline-flex; flex: none; overflow: hidden; height: var(--h-md);
-  border: var(--bw) solid var(--line-2); border-radius: var(--r-1); background: var(--bg);
+  border: 0; border-radius: 0; background: none;
 }
 .sel-seg button {
   display: inline-flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3);
@@ -885,7 +884,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
   font-weight: var(--w-bold); white-space: nowrap;
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
-.sel-seg button + button { border-left: var(--bw) solid var(--line); }
+.sel-seg button + button { border-left: 0; }
 .sel-seg button:hover { background: var(--hover); }
 .sel-seg button:focus-visible { outline-offset: calc(-1 * var(--ring-w)); }   /* inside, since the frame clips */
 /* Lit when every selected clip has that roll */
@@ -896,7 +895,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 /* "Mixed": the selection has both, so neither segment is lit */
 .sel-mixed {
   display: inline-flex; align-items: center; height: var(--h-sm); padding: 0 var(--s-2); border-radius: var(--r-1);
-  border: var(--bw) solid var(--line-2); color: var(--text-2);
+  background: var(--panel-2); border: var(--bw) solid transparent; color: var(--text-2);
   font: var(--w-bold) var(--t-xs)/var(--lh-xs) var(--font-ui);
 }
 #btn-bulk-profile .val { color: var(--muted); font-family: var(--font-ui); }
@@ -1135,12 +1134,17 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 }
 .card-cbx input { scroll-margin-top: calc(var(--bar-h) + var(--s-2)); }   /* Tab never leaves it under the sticky shoot header */
 .card-cbx .box {
-  width: var(--h-xs); height: var(--h-xs); background: var(--overlay); border-color: var(--on-overlay);
-  opacity: 0; transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  width: var(--h-xs); height: var(--h-xs); border-radius: var(--r-round); background: var(--overlay); border-color: var(--on-overlay);
+  opacity: 0; transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 .card-cbx:hover .box { border-color: var(--on-overlay); }
-.card-cbx input:checked + .box { background: var(--accent-line); border-color: var(--on-overlay); }   /* a light edge against any picture, in both themes */
-.card-cbx input:checked + .box::after { width: var(--s-3); height: calc(var(--s-3) / 2); }
+/* Ticked: a solid accent disc with a light edge, and a check cut out of a mask (so it takes the theme's colour) */
+.card-cbx input:checked + .box { background: var(--accent-line); border-color: var(--on-overlay); }
+.card-cbx input:checked + .box::after {
+  width: var(--s-3); height: var(--s-3); border: 0; transform: none; background: var(--on-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.25 8.5 13.75 15 6.5' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.25 8.5 13.75 15 6.5' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
 /* A dark band inside the focus ring keeps it visible on bright and accent-tinted frames */
 .card-cbx input:focus-visible + .box { box-shadow: 0 0 0 var(--ring-w) var(--overlay); }
 /* Shown on hover, on keyboard focus (focus-visible, so a box you clicked doesn't stay up), and on every card once anything is ticked */
@@ -1441,7 +1445,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .viewer-files { gap: 0; }
 .viewer-marks button {
   display: inline-flex; align-items: center; gap: var(--s-2); height: var(--h-md); padding: 0 var(--s-3) 0 var(--s-2); border-radius: var(--r-1);
-  border: var(--bw) solid var(--line-2); background: var(--panel); color: var(--text-2); font: var(--w-medium) var(--t-sm)/var(--lh-sm) var(--font-ui); cursor: pointer;
+  border: var(--bw) solid transparent; background: var(--panel-2); color: var(--text-2); font: var(--w-medium) var(--t-sm)/var(--lh-sm) var(--font-ui); cursor: pointer;
   transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 .viewer-marks button:hover { border-color: var(--hover-line); color: var(--text); }
@@ -1462,7 +1466,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 
 .viewer-bar { display: flex; align-items: center; gap: var(--s-3); min-height: var(--bar-h); padding: 0 var(--s-5); border-top: var(--bw) solid var(--line); background: var(--bg-2); }
 .vw-play {
-  width: var(--h-md); height: var(--h-md); border-radius: var(--r-1); border: var(--bw) solid var(--line-2); background: var(--panel); color: var(--text);
+  width: var(--h-md); height: var(--h-md); border-radius: var(--r-1); border: var(--bw) solid transparent; background: var(--panel-2); color: var(--text);
   display: grid; place-items: center; cursor: pointer; flex: none; transition: border-color var(--dur-1) var(--ease);
 }
 .vw-play:hover { border-color: var(--hover-line); }
@@ -1472,7 +1476,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .vw-sound { display: flex; align-items: center; gap: var(--s-1); flex: none; }
 #vw-volume { width: var(--range-w); }
 .vw-src button { font: var(--w-medium) var(--t-xs)/1 var(--font-ui); height: calc(var(--h-sm) - 2 * var(--bw)); padding: 0 var(--s-2); }
-.vw-src button.on { background: var(--accent-soft); color: var(--text); }   /* accent text on an accent tint is under 4.5:1, so the tint alone shows the choice */
+.vw-src button.on { color: var(--text); box-shadow: inset 0 calc(-2 * var(--bw)) 0 var(--accent-line); }   /* accent text on an accent tint is under 4.5:1, so the tint alone shows the choice */
 .vw-src button:disabled { opacity: var(--o-disabled); cursor: default; }
 .viewer-keys { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-5) var(--s-3); background: var(--bg-2); color: var(--muted); font-size: var(--t-xs); line-height: var(--lh-xs); }
 .viewer-keys kbd { margin-right: var(--s-1); }
