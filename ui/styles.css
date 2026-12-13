@@ -287,7 +287,7 @@ input, textarea { caret-color: var(--focus-ring); }
 kbd {
   display: inline-block; min-width: var(--s-4); padding: 0 var(--s-1); text-align: center;
   font: var(--w-medium) var(--t-xs)/var(--lh-xs) var(--font-ui); border-radius: var(--r-1);
-  background: var(--panel-2); border: var(--bw) solid var(--line-2); color: var(--text-2);
+  background: var(--panel-2); border: var(--bw) solid transparent; color: var(--text-2);
 }
 
 /* Keyboard focus: one visible ring everywhere, only when using the keyboard */
@@ -336,11 +336,12 @@ kbd {
 .step small { display: block; color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .step-n {
   width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-round); display: grid; place-items: center; flex: none;
-  font: var(--w-medium) var(--t-xs)/1 var(--font-ui); background: var(--panel-2); border: var(--bw) solid var(--line-2); color: var(--text-2);
+  font: var(--w-medium) var(--t-xs)/1 var(--font-ui); background: var(--panel-2); border: var(--bw) solid transparent; color: var(--text-2);
 }
 .step:hover:not(:disabled) { background: var(--panel); }
 /* inset shadow instead of a border, so the active step doesn't shift by a pixel */
-.step.active { background: var(--panel); box-shadow: inset 0 0 0 var(--bw) var(--line); }
+.step.active { background: none; box-shadow: none; }
+.step.active b { color: var(--text); }
 .step.active .step-n { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .step.done .step-n { background: transparent; color: var(--text); border-color: var(--accent-line); }
 .step:disabled { opacity: var(--o-disabled); cursor: default; }
@@ -366,7 +367,7 @@ kbd {
 /* ------------------------------------------------------------------ controls */
 .btn {
   display: inline-flex; align-items: center; gap: var(--s-2); height: var(--h-md); padding: 0 var(--s-3);
-  border-radius: var(--r-1); border: var(--bw) solid var(--line-2); background: var(--panel-2);
+  border-radius: var(--r-1); border: var(--bw) solid transparent; background: var(--panel-2);
   cursor: pointer; font-weight: var(--w-medium); white-space: nowrap;
   transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
@@ -390,19 +391,19 @@ kbd {
 
 /* Text fields show focus as an accent border plus a 1px ring, flush with the field */
 .input {
-  height: var(--h-md); padding: 0 var(--s-3); border-radius: var(--r-1); border: var(--bw) solid var(--line-2);
-  background: var(--bg); color: var(--text); min-width: 0; flex: 1;
+  height: var(--h-md); padding: 0 var(--s-1); border-radius: 0; border: 0; border-bottom: var(--bw) solid var(--line-2);
+  background: transparent; color: var(--text); min-width: 0; flex: 1;
 }
-.input:focus, .select:focus { outline: none; border-color: var(--focus-ring); box-shadow: 0 0 0 var(--bw) var(--focus-ring); }
-.select { height: var(--h-md); width: 100%; border-radius: var(--r-1); background: var(--bg); color: var(--text);
-  border: var(--bw) solid var(--line-2); padding: 0 var(--s-2); font: inherit; }
+.input:focus, .select:focus { outline: none; border-color: var(--focus-ring); box-shadow: 0 var(--bw) 0 var(--focus-ring); }
+.select { height: var(--h-md); width: 100%; border-radius: 0; background: transparent; color: var(--text);
+  border: 0; border-bottom: var(--bw) solid var(--line-2); padding: 0 var(--s-1); font: inherit; }
 input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 
 /* Segmented controls: one shape for all of them (theme, A/B on cards, inspector roll,
    preview source). A 1px frame with flush buttons and hairline dividers. */
 .theme-seg, .ab, .seg-sm, .vw-src {
   display: inline-flex; flex: none; overflow: hidden;
-  border: var(--bw) solid var(--line-2); border-radius: var(--r-1); background: var(--bg);
+  border: 0; border-radius: 0; background: none;
 }
 .theme-seg button, .ab button, .seg-sm button, .vw-src button {
   display: inline-flex; align-items: center; justify-content: center;
@@ -410,7 +411,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 .theme-seg button + button, .ab button + button, .seg-sm button + button, .vw-src button + button {
-  border-left: var(--bw) solid var(--line);
+  border-left: 0;
 }
 .theme-seg button:hover, .ab button:hover, .seg-sm button:hover, .vw-src button:hover:not(:disabled) { color: var(--text); }
 /* focus ring sits inside, since the frame clips anything outside */
@@ -419,7 +420,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 }
 
 .theme-seg button { width: var(--h-md); height: calc(var(--h-sm) - 2 * var(--bw)); }
-.theme-seg button.on { background: var(--panel-2); color: var(--text); }
+.theme-seg button.on { color: var(--text); box-shadow: inset 0 calc(-2 * var(--bw)) 0 var(--accent-line); }   /* optical: a 2px underline marks the choice */
 
 /* ------------------------------------------------------------------ toolbar */
 .toolbar {
@@ -1026,7 +1027,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 #add-levels .chip, #add-job .chip { border-color: transparent; padding: 0 var(--s-1); color: var(--muted); }
 #add-levels .chip:first-child, #add-job .chip:first-child { margin-left: calc(-1 * var(--s-1)); }   /* line the first label up with the text above */
 #add-levels .chip:hover, #add-job .chip:hover { border-color: transparent; background: var(--hover); color: var(--text); }
-.panel { background: var(--panel); border: var(--bw) solid var(--line); border-radius: var(--r-2); padding: var(--s-4); }
+.panel { background: none; border: 0; border-top: var(--bw) solid var(--line); border-radius: 0; padding: var(--s-4) 0; }
 .panel-h { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); min-height: var(--h-sm); font-weight: var(--w-bold); margin-bottom: var(--s-3); }
 .hint { color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); margin: var(--s-2) 0 0; }
 .panel-h + .hint { margin: calc(-1 * var(--s-2)) 0 var(--s-3); }
@@ -1090,15 +1091,15 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .cbx input:disabled { cursor: default; }
 .cbx .box {
   width: var(--s-4); height: var(--s-4); flex: none; display: grid; place-items: center; pointer-events: none;
-  border-radius: var(--r-1); border: var(--bw) solid var(--hover-line); background: var(--panel);
+  border-radius: var(--r-round); border: var(--bw) solid var(--hover-line); background: none;
   transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
 .cbx:hover .box { border-color: var(--text-2); }
 .cbx input:checked + .box, .cbx input:indeterminate + .box { background: var(--accent-line); border-color: var(--accent-line); }
 .cbx input:checked + .box::after {
-  content: ""; width: var(--s-2); height: var(--s-1); border: solid var(--on-accent);
-  border-width: 0 0 2px 2px; /* optical: a 2px tick reads at this size; 1px disappears */
-  transform: translateY(-1px) rotate(-45deg); /* optical: centre the tick */
+  content: ""; width: var(--s-2); height: var(--s-2); background: var(--on-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.25 8.5 13.75 15 6.5' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.25 8.5 13.75 15 6.5' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 .cbx input:indeterminate + .box::after { content: ""; width: var(--s-2); height: 2px; background: var(--on-accent); } /* optical: a 2px dash, as thick as the tick */
 .cbx input:focus-visible + .box { outline: var(--ring-w) solid var(--focus-ring); outline-offset: var(--ring-w); }
