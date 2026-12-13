@@ -60,15 +60,16 @@
           <!-- Cards plugged in now (offload.list_cards), checked every 2 s while this screen shows.
                Only cards go here; the offload hint for when there are none sits in the notes below. -->
           <div class="sd-cards" id="cards" aria-live="polite"></div>
-          <p class="lead">Point <span data-app-name></span> at a card, a dump folder or your SSD, and it sorts every clip it finds.</p>
+          <p class="lead">Choose a card or a folder of footage to sort.</p>
           <button class="btn primary lg" id="btn-choose-source"><svg class="i sm"><use href="#i-folder"/></svg>Choose footage folder</button>
-          <div class="path-entry">
+          <button class="link path-toggle" id="btn-show-path" aria-expanded="false" aria-controls="path-entry">Paste a folder path instead</button>
+          <div class="path-entry hidden" id="path-entry">
             <input id="source-path" class="input" placeholder="…or paste a folder path, e.g. /Volumes/T7/Footage" spellcheck="false">
             <button class="btn" id="btn-scan-path">Scan</button>
           </div>
           <div class="recents" id="recents"></div>
           <div class="import-notes">
-            <p>Originals aren't touched until you press Organise, every run can be undone, and speech detection runs offline.</p>
+            <p>Nothing is changed until you press Organise, and every run can be undone.</p>
             <p id="offload-hint"></p>
           </div>
         </div>
@@ -105,11 +106,14 @@
               <button class="btn" data-choose="off-backup"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
             </div>
             <p class="off-msg" id="off-backup-msg"></p>
-            <label class="tgl"><input type="checkbox" id="off-later"><span class="sw"></span><span><b>Back up later</b><small>Copy from the primary drive another time.</small></span></label>
+            <label class="tgl hidden" id="off-later-row"><input type="checkbox" id="off-later"><span class="sw"></span><span><b>Back up later</b><small>Copy from the primary drive another time.</small></span></label>
           </div>
           <div class="off-field">
-            <label for="off-name">Folder name</label>
-            <input id="off-name" class="input" spellcheck="false">
+            <p class="off-name-line" id="off-name-line">Saved in a folder called <b id="off-name-text"></b> <button class="link" id="btn-off-rename">Change</button></p>
+            <div class="hidden" id="off-name-field">
+              <label for="off-name">Folder name</label>
+              <input id="off-name" class="input" spellcheck="false">
+            </div>
             <p class="off-msg" id="off-folders"></p>
           </div>
           <div class="off-actions">

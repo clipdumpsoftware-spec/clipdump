@@ -249,6 +249,13 @@ function renderRecents() {
 }
 $("#recents").addEventListener("click", (e) => { const b = e.target.closest(".recent"); if (b) startScan(b.dataset.path); });
 $("#btn-choose-source").addEventListener("click", async () => { const p = await chooseFolder(); if (p) startScan(p); });
+$("#btn-show-path").addEventListener("click", () => {
+  const show = $("#path-entry").classList.contains("hidden");
+  $("#path-entry").classList.toggle("hidden", !show);
+  $("#btn-show-path").setAttribute("aria-expanded", String(show));
+  $("#btn-show-path").classList.toggle("hidden", show);
+  if (show) $("#source-path").focus();
+});
 $("#btn-scan-path").addEventListener("click", () => { const p = $("#source-path").value.trim(); if (p) startScan(p); });
 $("#source-path").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-scan-path").click(); });
 $("#btn-cancel-scan").addEventListener("click", () => api("cancel_scan").catch((e) => toast(e.message, true)));
@@ -414,6 +421,7 @@ async function openOffload(path, name) {
   $("#off-backup").value = S.settings.offload_backup || "";
   $("#off-later").checked = false; OFF.laterAuto = false;
   $("#off-name").value = "";
+  showOffName(false);
   importPane("offload-setup");
   await checkOffload();
   ($("#off-primary").value ? $("#btn-off-start") : $("#off-primary")).focus();
@@ -451,10 +459,20 @@ async function checkOffload() {
   else setMsg("off-backup-msg", "");
   $("#off-name").placeholder = r.name || "";
   const made = folderName(r.folders.primary);
+  $("#off-name-text").textContent = made || r.name || "";
+  // "Back up later" only matters once there's a backup drive (or it was switched on)
+  $("#off-later-row").classList.toggle("hidden", !backup && !$("#off-later").checked);
   setMsg("off-folders", made && made !== r.name ? `“${esc(r.name)}” is taken, so the folder will be called “${esc(made)}”.` : "");
   $("#btn-off-start").disabled = !r.ok;
   $("#btn-off-start").textContent = r.ok ? `Start offload · ${fmtBytes(r.bytes)}` : "Start offload";
 }
+// The folder name is one line with a Change link; the field only shows once you ask for it
+function showOffName(edit) {
+  $("#off-name-field").classList.toggle("hidden", !edit);
+  $("#off-name-line").classList.toggle("hidden", edit);
+  if (edit) $("#off-name").focus();
+}
+$("#btn-off-rename").addEventListener("click", () => showOffName(true));
 let offCheckTimer;
 const recheckSoon = () => { clearTimeout(offCheckTimer); offCheckTimer = setTimeout(checkOffload, 350); };
 ["off-primary", "off-backup", "off-name"].forEach((id) => $("#" + id).addEventListener("input", recheckSoon));

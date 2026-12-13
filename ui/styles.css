@@ -464,6 +464,11 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .import { max-width: var(--content-w); }
 .lead { color: var(--text-2); margin: 0 0 var(--s-5); }
 .path-entry { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
+.path-toggle { display: block; margin-top: var(--s-3); color: var(--accent-text); }
+.path-toggle:hover { color: var(--text); }
+.off-name-line { margin: 0 0 var(--s-1); color: var(--text-2); }
+.off-name-line b { color: var(--text); font-weight: var(--w-medium); }
+.off-name-line .link { color: var(--accent-text); }
 .recents { margin-top: var(--s-5); display: flex; flex-direction: column; }
 .recents:empty { display: none; }
 .recents-h, .section-label {
@@ -515,7 +520,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 /* Card offload (Import): the card rows, then the setup, progress and result screens */
 .sd-cards { display: flex; flex-direction: column; gap: var(--s-2); margin: 0 0 var(--s-5); }
 .sd-cards:empty { display: none; }
-.sd-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border: var(--bw) solid var(--line-2); border-radius: var(--r-2); background: var(--panel); }
+.sd-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-top: var(--bw) solid var(--line); border-bottom: var(--bw) solid var(--line); }
 .sd-card > .i { color: var(--text-2); flex: none; }
 .sd-text { flex: 1; min-width: 0; }
 .sd-name { display: block; font-weight: var(--w-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -526,6 +531,8 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .off-field { margin-top: var(--s-4); }
 .off-field > label:first-child { display: block; color: var(--text-2); margin-bottom: var(--s-2); }
 .off-field .tgl { margin-top: var(--s-1); }
+#off-name-field > label { display: block; color: var(--text-2); margin-bottom: var(--s-2); }   /* the folder name, once Change is pressed */
+#off-name-field > .input { width: 100%; }
 .off-field > .input { width: 100%; }
 .off-msg { margin: var(--s-1) 0 0; color: var(--muted); font-size: var(--t-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
 .off-msg:empty { display: none; }
@@ -547,7 +554,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .off-rd .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .off-rd .is-ok, .off-rd .is-warn, .off-rd .is-bad { flex: none; white-space: nowrap; }
 .is-bad { color: var(--danger); }
-.off-note { margin: 0 0 var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-2); background: var(--panel-2); color: var(--text-2); font-size: var(--t-sm); line-height: var(--lh-sm); }
+.off-note { margin: 0 0 var(--s-4); padding: var(--s-2) 0; border-radius: 0; background: none; color: var(--text-2); font-size: var(--t-sm); line-height: var(--lh-sm); }
 .hist-label { margin-top: var(--s-5); }
 .hist-acts { display: flex; gap: var(--s-1); flex: none; }
 /* A small spinner inside a button while it works (Undo in History) */
