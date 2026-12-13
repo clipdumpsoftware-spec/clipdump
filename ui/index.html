@@ -461,13 +461,9 @@
         </div>
         <div class="panel">
           <div class="panel-h"><span>Auto-tagging</span></div>
-          <label class="tgl"><input type="checkbox" id="opt-autotag"><span class="sw"></span><span><b>Suggest content tags</b><small>People tags (<i>Interview</i>, <i>Talking head</i>) come from the faces in a few frames, how steady the camera is and how much talking there is. Scene tags (<i>Landscape</i>, <i>Food</i>, <i>Water</i> …) come from what the shot looks like. Everything runs on this Mac and nothing is uploaded. It finds faces, never who someone is. Suggestions can be wrong, so they're always marked as suggested and you can change any of them.</small></span></label>
+          <label class="tgl"><input type="checkbox" id="opt-autotag"><span class="sw"></span><span><b>Suggest content tags</b><small>Suggests people tags (<i>Interview</i>, <i>Talking head</i>) and scene tags (<i>Landscape</i>, <i>Food</i> …). Runs on this Mac, nothing is uploaded, and faces are never identified. Suggestions are always marked as suggested, and you can change any of them.</small></span></label>
           <p class="hint" id="autotag-status"></p>
           <div class="scene-model" id="scene-model"></div>
-        </div>
-        <div class="panel">
-          <div class="panel-h"><span>Metadata engine</span></div>
-          <p class="hint" id="exif-status"></p>
         </div>
         <div class="panel">
           <div class="panel-h"><span>History</span></div>
@@ -475,8 +471,15 @@
           <div class="section-label hist-label">Card offloads</div>
           <div id="offload-history"><p class="hint">Cards you offload will appear here.</p></div>
         </div>
+        <button class="link settings-more" id="btn-settings-more" aria-expanded="false" aria-controls="settings-adv">About and advanced<svg class="i sm"><use href="#i-chev"/></svg></button>
+        <div class="settings-adv hidden" id="settings-adv">
         <div class="panel">
-          <div class="panel-h"><span>Keyboard shortcuts (Review)</span></div>
+          <div class="panel-h"><span>Metadata engine</span></div>
+          <p class="hint" id="exif-status"></p>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><span>Keyboard shortcuts</span></div>
+          <div class="section-label">Review</div>
           <div class="shortcuts">
             <span>Click</span><span>Show a clip in the inspector and player. Your ticked clips stay ticked</span>
             <span><kbd>A</kbd> / <kbd>B</kbd></span><span>Mark the ticked clips as A-Roll / B-Roll (with nothing ticked: the clip you're viewing)</span>
@@ -494,9 +497,7 @@
             <span><kbd>⌘</kbd> <kbd>Z</kbd></span><span>Undo the last change to several clips (while its message is showing)</span>
           </div>
           <div class="shortcuts hidden" id="content-keys"></div>
-        </div>
-        <div class="panel">
-          <div class="panel-h"><span>Keyboard shortcuts (player)</span></div>
+          <div class="section-label">Player</div>
           <div class="shortcuts">
             <span><kbd>Space</kbd></span><span>Play / pause the clip in the inspector (with none showing: the only ticked clip). With the inspector collapsed, opens the larger preview</span>
             <span><kbd>,</kbd> <kbd>.</kbd></span><span>Step one frame back / forward</span>
@@ -505,9 +506,7 @@
             <span><kbd>M</kbd></span><span>Sound on / off (remembered)</span>
             <span><kbd>Enter</kbd> / double-click</span><span>Open the larger preview</span>
           </div>
-        </div>
-        <div class="panel">
-          <div class="panel-h"><span>Keyboard shortcuts (larger preview)</span></div>
+          <div class="section-label">Larger preview</div>
           <div class="shortcuts">
             <span><kbd>Esc</kbd> / <kbd>Space</kbd></span><span>Close it</span>
             <span><kbd>←</kbd> <kbd>→</kbd></span><span>Previous / next clip</span>
@@ -524,6 +523,7 @@
           <div class="panel-h"><span>Licences</span><button class="btn sm ghost" id="btn-licence-files">Show files</button></div>
           <p class="hint">These open-source tools and typefaces are included in <span data-app-name></span>. Select one to read its licence.</p>
           <div class="licences" id="licences"></div>
+        </div>
         </div>
       </div>
     </section>

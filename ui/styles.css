@@ -1288,7 +1288,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .modal .field .input { width: 100%; }
 .modal .modal-err { margin: calc(-1 * var(--s-2)) 0 var(--s-4); font-size: var(--t-sm); line-height: var(--lh-sm); color: var(--danger); }
 .settings-body { padding: 0 var(--s-5) var(--s-7); overflow-y: auto; }
-.settings-body > .panel { max-width: var(--settings-w); background: none; border: 0; border-top: var(--bw) solid var(--line); border-radius: var(--r-0); padding: var(--s-5) 0; }
+.settings-body > .panel, .settings-adv > .panel { max-width: var(--settings-w); background: none; border: 0; border-top: var(--bw) solid var(--line); border-radius: var(--r-0); padding: var(--s-5) 0; }
 .settings-body > .panel:first-child { border-top: 0; }
 .field label { display: block; color: var(--text-2); margin-bottom: var(--s-2); }
 .gap-row { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-2); }
@@ -1318,7 +1318,7 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .modal .lic-meta a { color: var(--accent-text); text-decoration: none; cursor: pointer; }
 .modal .lic-meta a:hover { text-decoration: underline; }
 .lic-text {
-  max-height: 56vh; overflow: auto; margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); background: var(--panel-2); border: var(--bw) solid var(--line);
+  max-height: 56vh; overflow: auto; margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); background: var(--panel-2); border: 0;
   border-radius: var(--r-1); font: var(--t-sm)/var(--lh-md) var(--font-ui); color: var(--text-2); white-space: pre-wrap; user-select: text;
 }
 
@@ -1495,3 +1495,13 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .is-warn { color: var(--warn); }
 .is-err { color: var(--danger); }
 .is-ok .i, .is-warn .i { vertical-align: -2px; }   /* optical: sit a 14px icon on the text baseline */
+
+/* Settings: the everyday panels first; the rest waits behind "About and advanced" */
+.settings-more { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--accent-text); font-weight: var(--w-medium); margin: var(--s-2) 0; }
+.settings-more:hover { color: var(--text); }
+.settings-more .i { transition: transform var(--dur-1) var(--ease); }
+.settings-more[aria-expanded="true"] .i { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .settings-more .i { transition: none; } }
+.settings-adv { display: flex; flex-direction: column; }
+.settings-adv.hidden { display: none; }
+.shortcuts + .section-label { margin-top: var(--s-4); }

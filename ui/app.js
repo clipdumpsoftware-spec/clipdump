@@ -3662,6 +3662,8 @@ $("#opt-autotag").addEventListener("change", async (e) => {
   try { adoptSettings(await api("save_settings", { settings: { autotag: e.target.checked } })); }
   catch (err) { e.target.checked = autotagOn(); return toast(err.message, true); }
   $("#content-keys").classList.toggle("hidden", !autotagOn());
+  $("#scene-model").classList.toggle("hidden", !autotagOn());
+  $("#autotag-status").classList.toggle("hidden", !autotagOn());
   if (!S.clips.length) return;
   renderReview();
   const missing = S.clips.filter((c) => c.media_type === "video" && !c.error && !analysed(c)).length;
@@ -3730,6 +3732,8 @@ $("#btn-licence-files").addEventListener("click", () => api("reveal_licences").t
     S.sceneModel = st.scene_model;
     renderContentMenu();
     $("#content-keys").classList.toggle("hidden", !autotagOn());
+    $("#scene-model").classList.toggle("hidden", !autotagOn());
+    $("#autotag-status").classList.toggle("hidden", !autotagOn());
     if (st.profiles) PROFILE_GROUPS = st.profiles;
     renderProfileMenu();
     applyTheme(S.settings.theme || document.documentElement.dataset.theme);
@@ -3743,3 +3747,9 @@ $("#btn-licence-files").addEventListener("click", () => api("reveal_licences").t
     toast(e.message, true);
   }
 })();
+
+// Settings: "About and advanced" holds the engine status, shortcuts, previews and licences
+$("#btn-settings-more").addEventListener("click", () => {
+  const open = $("#settings-adv").classList.toggle("hidden") === false;
+  $("#btn-settings-more").setAttribute("aria-expanded", String(open));
+});
