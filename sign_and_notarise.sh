@@ -104,7 +104,7 @@ codesign --verify --deep --strict "$APP" && echo "  signature is valid"
 # ---------------------------------------------------------------- 3. does it still work once hardened?
 # The hardened runtime blocks some things Python does. The self-check runs ffmpeg, MediaInfo,
 # ExifTool and the speech detector from inside the signed app, so a problem shows up here,
-# not on a customer's Mac.
+# not on someone else's Mac.
 step "Running $NAME's self-check inside the signed app"
 "$MAIN_EXE" --check || fail "The signed app failed its self-check (see above)."
 
@@ -143,7 +143,7 @@ step "Stapling Apple's approval to $DMG"
 xcrun stapler staple "$DMG"
 xcrun stapler validate "$DMG"
 
-step "Final Gatekeeper check (what a customer's Mac will do)"
+step "Final Gatekeeper check (what another person's Mac will do)"
 spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
 
-step "Done: $DMG is signed, notarised and stapled, ready to sell."
+step "Done: $DMG is signed, notarised and stapled, ready to share."

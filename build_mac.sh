@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds a standalone clipdump.app (and a .dmg) for Apple silicon Macs running macOS 12 or later.
-# To sell it, run sign_and_notarise.sh afterwards so Gatekeeper lets buyers open it.
+# To share it, run sign_and_notarise.sh afterwards so Gatekeeper lets other people open it.
 # Run on your Mac:   bash build_mac.sh
 set -e
 cd "$(dirname "$0")"
@@ -36,7 +36,7 @@ iconutil -c icns "$ICONSET" -o build/$NAME.icns
 $PY -m PyInstaller --noconfirm --clean $NAME.spec
 
 # 3. A .dmg for sharing: the app plus a shortcut to Applications, so people can drag it across.
-#    (This one is unsigned. sign_and_notarise.sh makes the signed .dmg you sell.)
+#    (This one is unsigned. sign_and_notarise.sh makes the signed .dmg you share.)
 rm -rf build/dmg dist/$NAME.dmg
 mkdir -p build/dmg
 cp -R dist/$NAME.app build/dmg/

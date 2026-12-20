@@ -1,6 +1,17 @@
 # clipdump
 
-A desktop app that sorts creator footage into a clean folder library. Point it at a card dump, a folder or your T7, check the results, then press **Organise**.
+A free, open-source Mac app that sorts your footage into a clean folder library. Point it at a memory card, a folder or an SSD, check what it found, then press **Organise**.
+
+clipdump copies a card to your drives and checks every copy (so you can trust it before you format the card), works out what each clip is, and files it into folders you choose. It never changes your original files unless you pick **Move**, and every run can be undone.
+
+## Install
+
+1. Download `clipdump.dmg` from the [latest release](https://github.com/clipdumpsoftware-spec/clipdump/releases/latest).
+2. Open it and drag **clipdump** into Applications.
+
+It needs a Mac with Apple silicon (M1 or newer) running macOS 12 or later. Everything it needs is inside the app, and it works offline. The only optional online features are the neighbourhood-name lookup and the scene-tagging model download, and both only run when you ask.
+
+## What it does
 
 **What it sorts by**
 
@@ -76,7 +87,7 @@ A desktop app that sorts creator footage into a clean folder library. Point it a
 - **Larger preview:** double-click a card, press `Enter` (the clip you're viewing, or the only ticked clip), or use the button under the player. `Esc` or `Space` closes it; `←` `→` go to the previous or next clip, and `A`, `B`, `X` mark the clip on screen without closing. It has **Show in Finder** and **Open in default app** (the inspector has them too). Photos show the photo; audio files get the same player without a picture.
   - **Clips that can't play directly** (MXF, AVCHD, or footage too heavy to play smoothly on your Mac) get a small 720p preview copy the first time you play them, with a *Preparing preview…* bar and **Cancel**. Copies are kept in `~/Library/Application Support/clipdump/proxies`, never next to your footage, up to 5 GB (the ones used longest ago go first). **Settings › Previews › Clear previews** deletes them all.
   - **Log footage** (V-Log, S-Log, D-Log, Apple Log …) looks flat and grey in the player. That's expected: the player shows the clip as recorded, with no colour correction, and says *Preview shows the original log image*.
-  - **When a clip can't be read,** the player says why in plain English: the drive (e.g. your T7) isn't connected, the file was moved or renamed since the scan, or macOS won't let clipdump read it. **Try again** after plugging the drive back in.
+  - **When a clip can't be read,** the player says why in plain English: the drive (for example an external SSD) isn't connected, the file was moved or renamed since the scan, or macOS won't let clipdump read it. **Try again** after plugging the drive back in.
 - **Copy or Move:**
   - Copy writes to a temporary `.partial` file and checks the size before it counts as done. You can also turn on full checksum verification.
   - Move is instant on the same drive. Before a move starts, clipdump asks you to confirm, with the exact number of files.
@@ -88,100 +99,10 @@ A desktop app that sorts creator footage into a clean folder library. Point it a
 - **Camera proxy files can come too:** switch on *Bring camera proxy files along* (What to do with files) and the small low-res copies some cameras record next to each clip (DJI `.LRF`, GoPro and Insta360 `.LRV`) follow their clip, renamed with it, and are undone with it. Off by default; presets remember it. A proxy whose clip isn't there stays where it is.
 - **Catalogue CSV** (`clipdump-catalogue-<date>-<time>.csv`) and **Resolve CSV** (`clipdump-resolve-metadata-<date>-<time>.csv`): every technical detail for every clip, which you can open in Excel or Power BI, and metadata DaVinci Resolve can import.
 
----
 
-## Quick start (on your Mac)
+## Where clipdump keeps its data
 
-1. Double-click **`Setup.command`** (once). It creates a private Python environment and installs four libraries. If you have `uv` it uses that.
-2. Double-click **`Run clipdump.command`**.
-
-ExifTool is **built in** (in `vendor/exiftool`, run with the Perl that ships with every Mac), so there's nothing else to install. It's what reads camera models, maker notes, GPS, photo orientation and offline place names.
-
-> If macOS says the `.command` file "can't be opened", right-click it, choose **Open**, then confirm. Or run `bash Setup.command` in Terminal.
-
-### Build a real `.app`
-
-```bash
-bash build_mac.sh
-```
-
-This produces `dist/clipdump.app` (drag it to Applications) and `dist/clipdump.dmg`. Python, ffmpeg, MediaInfo, ExifTool and the fonts are all bundled inside, so the app runs on another Mac without installing anything. It's built for **Apple silicon Macs on macOS 12 or later** (set in `clipdump.spec`).
-
-To check a build works (ffmpeg, MediaInfo, ExifTool, speech detection, interface and licence files):
-
-```bash
-dist/clipdump.app/Contents/MacOS/clipdump --check
-```
-
-### Logo and app icon
-
-The brand artwork is in `assets/`: `clipdump-icon-1024.png` (the app icon), `clipdump-icon.svg` (the same as a vector), `clipdump-mark.svg` (the one-colour mark) and `clipdump-wordmark-light.svg` / `-dark.svg` (the lettering). It's never redrawn by code. After replacing a file, run:
-
-```bash
-.venv/bin/python scripts/make_icons.py
-```
-
-That copies the app icon to `assets/icon.png` (which `build_mac.sh` turns into the `.icns`), makes the browser-tab icon (`ui/favicon.png`) and pastes the mark into the sidebar in `ui/index.html`, where CSS colours it with theme tokens (`--logo-mark` on `--logo-tile`: the app icon's white on #547AFD in both themes). Don't edit those by hand. `build_mac.sh` runs the script for you, and `python app.py` shows the same icon in the Dock.
-
-**Sharing it with other people:** an app you build yourself runs fine on your own Mac. Before strangers can open it without Gatekeeper warnings, it has to be signed with an Apple Developer ID ($99/year) and notarised. See "Shipping" below.
-
----
-
-## How it's built (the framework, in plain English)
-
-```
-┌───────────────────────── clipdump.app ─────────────────────────┐
-│                                                                │
-│   Native Mac window  (pywebview → Apple's WebKit, like Safari) │
-│        │ shows                                                 │
-│        ▼                                                       │
-│   ui/index.html + styles.css + app.js   ← the interface        │
-│        │ fetch("/api/scan") …                                  │
-│        ▼                                                       │
-│   clipsort/server.py   ← tiny local web server (127.0.0.1)     │
-│        │ calls                                                 │
-│        ▼                                                       │
-│   The Python engine                                            │
-│     scanner.py   find files, run analysis in parallel, shoots  │
-│     metadata.py  MediaInfo/ExifTool → camera, res, fps…        │
-│     logprofiles.py  log / HDR detection across camera brands   │
-│     speech.py    ffmpeg audio → WebRTC VAD → A/B roll          │
-│     autotag.py   optional: faces + steadiness + speech → tags  │
-│     scenes.py    optional: SigLIP scene tags (model downloaded) │
-│     thumbs.py    ffmpeg/sips thumbnails                        │
-│     preview.py   filmstrips, preview copies for the player     │
-│     geocode.py   GPS → place name (offline, or OpenStreetMap)  │
-│     organiser.py plan → copy/move → undo log → CSV exports     │
-└────────────────────────────────────────────────────────────────┘
-```
-
-**Why this stack?**
-
-- **Python for the engine.** It's the language you already know, and the strongest ecosystem for reading media metadata. Anything you want to add later (a new category, an AI tagger) is a few lines of Python.
-- **HTML/CSS for the interface.** It's the quickest way to build a modern, polished UI: cards, drag-and-drop, animations, a dark theme. **pywebview** shows it in a real native Mac window using the system's own WebKit, so the app stays light. It doesn't ship a whole Chrome the way Electron does.
-- **A small local server between them.** The UI and engine talk over `http://127.0.0.1` with a random per-launch token, so no other app or website can call it. The player streams clips from the same server (`/media/<clip id>`, with HTTP Range so scrubbing jumps straight to the right part of the file). It only serves clips from the current scan, looked up by their id: it never accepts a file path, so a web page can't use it to read anything else on your Mac. As a bonus, `python app.py --browser` runs the exact same app in your browser, which is handy for development.
-- **No system installs needed.** `pymediainfo` ships MediaInfo, `imageio-ffmpeg` ships ffmpeg, `webrtcvad-wheels` ships Google's speech detector, and ExifTool is in `vendor/`. PyInstaller packs it all into one `.app`.
-- **Typefaces:** the Mac's own system font (SF Pro) for the interface, and its monospace (SF Mono) only for timecodes, raw metadata and name-template tokens. Nothing is bundled or downloaded.
-
-**Where to change things**
-
-| I want to… | Edit |
-|---|---|
-| Tune A-Roll sensitivity | `A_ROLL_RATIO` / `A_ROLL_MIN_SECONDS` in `clipsort/speech.py` |
-| Change the misfire length | `MISFIRE_SECONDS` in `clipsort/scanner.py` |
-| Add a folder level / category | `LEVELS` + `level_value()` in `clipsort/organiser.py`, plus a facet in `ui/app.js` (`FACETS`) |
-| Change the built-in presets | `BUILTINS` in `clipsort/presets.py` (what a preset stores is `BASE`) |
-| Add or tweak a log profile | one line in `PROFILES` (and `BRAND_LOG` for a brand guess) in `clipsort/logprofiles.py`, then bump `RULES_VERSION` so cached clips are re-checked |
-| Change the Daylight / Night palettes | the two `:root[data-theme=…]` blocks at the top of `ui/styles.css` |
-| Tune people tags | the constants at the top of `clipsort/autotag.py`, rules in `suggest_tag()` |
-| Add, remove or reword scene tags | `SCENE_TAGS` at the top of `clipsort/scenes.py` (each tag has a few things to look for); thresholds just below it |
-| Rename cameras (e.g. "LUMIX S1M2ES" → "S1IIE") | `friendly_camera()` in `clipsort/metadata.py` |
-| Change which formats go straight to a preview copy | `needs_proxy()` in `clipsort/preview.py` |
-| Change the preview-copy size limit or quality | `PROXY_CACHE_LIMIT`, `PROXY_SHORT_SIDE` and `_proxy_cmd()` in `clipsort/preview.py` |
-
-The app's own data (settings, thumbnail cache, analysis cache, and the player's preview copies in `proxies/`) lives in `~/Library/Application Support/clipdump`. The app used to be called ClipSort: the first time it opens, it copies the old `Application Support/ClipSort` folder across (everything except the preview copies, which are remade when needed) and leaves the old folder as it was, so you can delete it yourself once you're happy. Runs organised before the rename keep their undo logs in `<destination>/.clipsort/`; clipdump still lists and undoes them there. Re-scanning the same files is near-instant because results are cached.
-
----
+Settings, thumbnails, analysis results and the player's preview copies live in `~/Library/Application Support/clipdump`. Re-scanning the same files is near-instant because results are cached. Every Organise run writes an undo log to `<destination>/.clipdump/`.
 
 ## Known limits (v1)
 
@@ -189,16 +110,6 @@ The app's own data (settings, thumbnail cache, analysis cache, and the player's 
 - **Colour profile:** some cameras don't record which log curve they used. When that happens clipdump makes an educated guess, and those clips show up under the *Profile guessed* filter. Select them and fix them in one go with *Colour profile ▾*.
 - **Location:** the LUMIX doesn't write GPS into video. Location comes from your iPhone clips in the same shoot, or you type it into the shoot header.
 - **Shoot names:** the date is always year-month-day (*2026-11-07*), so shoot folders sort by date in Finder. There's no setting for other date styles.
-
-## Shipping (when you're ready to sell or share)
-
-1. Join the Apple Developer Program and create a "Developer ID Application" certificate (Xcode › Settings › Accounts › Manage Certificates).
-2. Once, save your notarisation login in the keychain: `xcrun notarytool store-credentials clipdump-notary --apple-id you@example.com --team-id ABCDE12345` (it asks for an app-specific password).
-3. Every release: `bash build_mac.sh`, then `bash sign_and_notarise.sh`. The script signs every program and library inside the app with the hardened runtime, runs the self-check, makes a signed `dist/clipdump.dmg`, sends it to Apple, and staples the approval to it.
-4. Test the DMG on a Mac (or a new user account) without Homebrew or Python.
-5. Sell the DMG via Gumroad / Lemon Squeezy, the same way you would a LUT pack.
-
-No certificate yet? `bash sign_and_notarise.sh --test` does the same signing ad hoc and skips Apple, to prove the app still works once hardened.
 
 ## Licence
 
@@ -220,4 +131,3 @@ Open-source tools and typefaces are bundled with clipdump. Their licences are in
 - [SigLIP](https://huggingface.co/google/siglip-base-patch16-224) scene model by Google: Apache 2.0. **Not bundled**: downloaded only when the user presses *Download scene tagging model*, from a pinned version, checksum-verified (`licences/SigLIP.txt`)
 - [SentencePiece](https://github.com/google/sentencepiece): Apache 2.0
 
-`THIRD-PARTY-LICENSES` lists them all. When you add or upgrade one, update its file in `licences/`, its entry in `licences/licences.json`, and `THIRD-PARTY-LICENSES`.
