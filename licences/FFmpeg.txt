@@ -14,11 +14,20 @@ is below.
 
 Source code
 -----------
-FFmpeg 9.0:  https://ffmpeg.org/releases/ffmpeg-9.0.tar.xz
-x264:        https://code.videolan.org/videolan/x264
-x265:        https://bitbucket.org/multicoreware/x265_git
-Other libraries named in the configuration below are available from
-their own projects.
+The exact versions in this build of ffmpeg (found by running it):
+
+FFmpeg 9.0   https://ffmpeg.org/releases/ffmpeg-9.0.tar.xz
+             SHA-256 7f607a00dd0d28a729d5a4811205812eef01cf6ef6155025febb6f36a9062d52
+x264         core 164 r3190, commit 7ed753b
+             https://code.videolan.org/videolan/x264/-/archive/7ed753b/x264-7ed753b.tar.gz
+             SHA-256 033e00bea0ec625345328dc8e5bcff12c96266ebd8e98fd1d88181e27158a04f
+x265         4.1+1, commit 1d117be
+             https://bitbucket.org/multicoreware/x265_git/get/1d117be.tar.gz
+             SHA-256 7d23cdcdbd510728202c0dfbf7c51eda26a395de2096c504c2b10d6035711102
+
+Copies of these three archives are attached to each clipdump release on its GitHub
+releases page, so the source stays available even if the original sites go away.
+Other libraries named in the configuration below are available from their own projects.
 
 The program was configured with:
 

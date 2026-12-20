@@ -200,11 +200,15 @@ The app's own data (settings, thumbnail cache, analysis cache, and the player's 
 
 No certificate yet? `bash sign_and_notarise.sh --test` does the same signing ad hoc and skips Apple, to prove the app still works once hardened.
 
+## Licence
+
+clipdump is free and open source under the [GNU General Public License, version 3 or later](LICENSE). Copyright (C) 2026 tasvisuals. You may use, share and change it; versions you share must stay open under the same licence. There is no warranty. Always keep your own backup of footage before sorting it.
+
 ## Credits & licences
 
 Open-source tools and typefaces are bundled with clipdump. Their licences are in `licences/` and inside the app (Settings › Licences, or `clipdump.app/Contents/Resources/licences`).
 
-- [FFmpeg](https://ffmpeg.org) 9.0 (via imageio-ffmpeg): GPL 2.0 or later, because this build includes x264 and x265. It runs as a separate program, so clipdump's own code can stay closed. You must pass on the licence and make its source available (`licences/FFmpeg.txt`).
+- [FFmpeg](https://ffmpeg.org) 9.0 (via imageio-ffmpeg): GPL 2.0 or later, because this build includes x264 and x265. It runs as a separate program. Its licence and exact source versions, with checksums, are in `licences/FFmpeg.txt`, and copies of the source are attached to each release.
 - [ExifTool](https://exiftool.org) by Phil Harvey: same terms as Perl (Artistic License or GPL)
 - MediaInfoLib (via pymediainfo): BSD 2-Clause
 - WebRTC VAD (via webrtcvad-wheels): MIT and BSD 3-Clause

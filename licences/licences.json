@@ -1,4 +1,5 @@
 [
+  {"name": "clipdump", "version": "", "licence": "GPL 3.0 or later", "file": "clipdump.txt", "use": "This app. Free and open source: you may share and change it under the same licence", "url": "https://github.com/clipdumpsoftware-spec/clipdump"},
   {"name": "FFmpeg", "version": "9.0", "licence": "GPL 2.0 or later", "file": "FFmpeg.txt", "use": "Thumbnails, filmstrips, preview copies and audio for speech detection", "url": "https://ffmpeg.org", "source": "https://ffmpeg.org/releases/ffmpeg-9.0.tar.xz"},
   {"name": "ExifTool", "version": "13.60", "licence": "Perl Artistic License or GPL", "file": "ExifTool.txt", "use": "Camera models, maker notes, GPS and photo orientation", "url": "https://exiftool.org"},
   {"name": "MediaInfoLib", "version": "", "licence": "BSD 2-Clause", "file": "MediaInfoLib.txt", "use": "Codec, resolution, frame rate and other technical details", "url": "https://mediaarea.net/en/MediaInfo"},
