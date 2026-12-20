@@ -340,7 +340,7 @@
               <input id="dest-path" class="input" placeholder="Choose where the organised library goes" spellcheck="false">
               <button class="btn" id="btn-choose-dest"><svg class="i sm"><use href="#i-folder"/></svg>Choose</button>
             </div>
-            <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Saved with the preset and set again when you apply it</small></span></label>
+            <label class="tgl dest-remember"><input type="checkbox" id="opt-remember_destination"><span class="sw"></span><span><b>Remember with preset</b><small>Set again when you apply it</small></span></label>
             </div></div>
           </div>
 
@@ -408,11 +408,11 @@
           <div class="panel sec-more" id="org-extras">
             <h3 class="panel-h">Extras</h3>
             <div class="toggles">
-              <label class="tgl"><input type="checkbox" id="opt-skip_duplicates"><span class="sw"></span><span><b>Skip duplicates</b><small>Identical files found twice are copied once</small></span></label>
-              <label class="tgl"><input type="checkbox" id="opt-separate_misfires"><span class="sw"></span><span><b>Set aside misfires</b><small>Clips under 2s go to _Review</small></span></label>
-              <label class="tgl"><input type="checkbox" id="opt-keep_proxies"><span class="sw"></span><span><b>Bring camera proxy files along</b><small>DJI .LRF and GoPro .LRV low-res copies follow their clip</small></span></label>
-              <label class="tgl"><input type="checkbox" id="opt-verify"><span class="sw"></span><span><b>Verify copies</b><small>Checksum every file (slower, bulletproof)</small></span></label>
-              <label class="tgl"><input type="checkbox" id="opt-export_csv"><span class="sw"></span><span><b>Export catalogue + DaVinci Resolve CSV</b><small>Keywords per clip, ready to import into the Media Pool</small></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-skip_duplicates"><span class="sw"></span><span><b>Skip duplicates</b></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-separate_misfires"><span class="sw"></span><span><b>Set aside misfires</b><small>Clips under 2 s go to _Review</small></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-keep_proxies"><span class="sw"></span><span><b>Bring camera proxy files along</b><small>DJI .LRF, GoPro .LRV</small></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-verify"><span class="sw"></span><span><b>Verify copies</b><small>Slower</small></span></label>
+              <label class="tgl"><input type="checkbox" id="opt-export_csv"><span class="sw"></span><span><b>Export catalogue + DaVinci Resolve CSV</b></span></label>
             </div>
           </div>
           <div class="panel sec-more" id="org-presets">
@@ -457,11 +457,11 @@
             <label for="gap">Start a new shoot after a gap of</label>
             <div class="gap-row"><input type="range" id="gap" min="0.5" max="8" step="0.5"><span class="num" id="gap-val"></span></div>
           </div>
-          <label class="tgl"><input type="checkbox" id="opt-geocode"><span class="sw"></span><span><b>Neighbourhood names (online)</b><small>Shoots are always named offline from GPS (e.g. "Camden Town"). Turn this on to look up finer names like "South Bank" via OpenStreetMap — only coordinates are sent.</small></span></label>
+          <label class="tgl"><input type="checkbox" id="opt-geocode"><span class="sw"></span><span><b>Neighbourhood names (online)</b><small>Finer place names from OpenStreetMap. Only coordinates are sent.</small></span></label>
         </div>
         <div class="panel">
           <div class="panel-h"><span>Auto-tagging</span></div>
-          <label class="tgl"><input type="checkbox" id="opt-autotag"><span class="sw"></span><span><b>Suggest content tags</b><small>Suggests people tags (<i>Interview</i>, <i>Talking head</i>) and scene tags (<i>Landscape</i>, <i>Food</i> …). Runs on this Mac, nothing is uploaded, and faces are never identified. Suggestions are always marked as suggested, and you can change any of them.</small></span></label>
+          <label class="tgl"><input type="checkbox" id="opt-autotag"><span class="sw"></span><span><b>Suggest content tags</b><small>Interview, Talking head, Landscape and more. Runs on this Mac; faces are never identified.</small></span></label>
           <p class="hint" id="autotag-status"></p>
           <div class="scene-model" id="scene-model"></div>
         </div>
@@ -516,7 +516,7 @@
         </div>
         <div class="panel">
           <div class="panel-h"><span>Previews</span><button class="btn sm" id="btn-clear-previews" disabled>Clear previews</button></div>
-          <p class="hint">Some clips can't play directly in <span data-app-name></span> (MXF or AVCHD files, or footage too heavy to play smoothly). The first time you play one, a small 720p preview copy is made. Copies are kept in <span data-app-name></span>'s own folder, never next to your footage. Making one only reads your original.</p>
+          <p class="hint">Clips that can't play directly get a 720p preview copy the first time you play them. Copies stay in <span data-app-name></span>'s own folder, never next to your footage.</p>
           <p class="hint" id="preview-cache"></p>
         </div>
         <div class="panel licences-panel">

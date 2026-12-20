@@ -1027,6 +1027,16 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .org-config.more .org-more-row .hint { display: none; }
 .org-config:not(.more) .sec-more { display: none; }
 .org-config > .sec-more.panel:not(.sec) { border-top: var(--bw) solid var(--line); }
+/* Opened, More options is one group: its items are set in under the "More options" label, which is a
+   heading of its own once open. They carry no number or dot (they aren't steps) and smaller titles than the four steps. */
+.org-config > .sec-more { margin-left: calc(var(--h-sm) + var(--s-3)); padding-left: var(--s-3); }
+.org-config > .sec-more:last-child { border-bottom: 0; }
+.org-config > .sec-more.panel > :not(.panel-h) { margin-left: 0; }
+.org-config > .sec-more.panel > .panel-h { font-size: var(--t-md); line-height: var(--lh-md); font-weight: var(--w-bold); }
+.org-config > .sec-more .sec-btn::before, .org-config > .sec-more .sec-btn::after { display: none; }
+.org-config > .sec-more .sec-btn { gap: var(--s-2); }
+.org-config > .sec-more .sec-title { font-size: var(--t-md); font-weight: var(--w-bold); }
+.org-config > .sec-more.sec-add { padding-left: var(--s-3); }
 #org-presets { padding-bottom: var(--s-5); }
 .org-col { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .org-col > .org-config { flex: 1 1 auto; min-height: 0; padding-bottom: var(--s-4); }
@@ -1505,3 +1515,6 @@ input[type=range] { accent-color: var(--accent-line); width: var(--range-w); }
 .settings-adv { display: flex; flex-direction: column; }
 .settings-adv.hidden { display: none; }
 .shortcuts + .section-label { margin-top: var(--s-4); }
+
+.org-config.more .org-more-row .link { color: var(--text); font-weight: var(--w-bold); }
+.org-config.more .org-more-row { padding-bottom: var(--s-1); }
