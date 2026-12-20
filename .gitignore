@@ -27,3 +27,8 @@ scene_model/
 .claude/skills/impeccable/
 .claude/agents/impeccable-*
 .claude/settings.local.json
+
+# Design and product notes stay local
+PRODUCT.md
+DESIGN.md
+.impeccable/
