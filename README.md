@@ -115,6 +115,8 @@ Settings, thumbnails, analysis results and the player's preview copies live in `
 
 clipdump is free and open source under the [GNU General Public License, version 3 or later](LICENSE). Copyright (C) 2026 tasvisuals. You may use, share and change it; versions you share must stay open under the same licence. There is no warranty. Always keep your own backup of footage before sorting it.
 
+The name "clipdump" and the logo are not covered by this licence and are not licensed for reuse. See [TRADEMARKS.md](TRADEMARKS.md). If you share a modified version, please give it a different name and logo.
+
 ## Credits & licences
 
 Open-source tools and typefaces are bundled with clipdump. Their licences are in `licences/` and inside the app (Settings › Licences, or `clipdump.app/Contents/Resources/licences`).

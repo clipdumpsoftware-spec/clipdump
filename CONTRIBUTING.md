@@ -47,7 +47,7 @@ The tests are in `tests/`, each runnable on its own, for example `.venv/bin/pyth
 
 ## Logo and icon
 
-Brand artwork is in `assets/` and is not redrawn by code. If you change `clipdump-icon-1024.png`, run `.venv/bin/python scripts/make_icons.py` to refresh the app icon, the browser icon and the sidebar mark.
+Brand artwork is in `assets/` and is not redrawn by code. It is not under the GPL (see `TRADEMARKS.md`). If you change `clipdump-icon-1024.png`, run `.venv/bin/python scripts/make_icons.py` to refresh the app icon, the browser icon and the sidebar mark.
 
 ## Third-party licences
 
